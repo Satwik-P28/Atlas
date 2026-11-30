@@ -1,7 +1,7 @@
 # MCP: connecting an external assistant to Atlas
 
 Atlas ships a real Model Context Protocol server (`atlas mcp`). It speaks JSON-RPC 2.0 over
-stdio, exposes fourteen tools, and is **read-only by default**. It is a local process: it
+stdio, exposes seventeen tools, and is **read-only by default**. It is a local process: it
 binds no port, opens no network connection of its own, and cannot be reached from another
 host.
 
@@ -20,6 +20,9 @@ Point any MCP client at the command `atlas mcp --db <path>`. Protocol versions
 | Tool | What it returns |
 | --- | --- |
 | `search_companies` | Issuers in this database. Unknown symbols return an empty list. |
+| `search_columnar_companies` | The same search against a columnar mirror, when one has been built with the `open-data` extra. |
+| `query_columnar_evidence` | Point-in-time selections from the columnar mirror with the same availability semantics as the SQLite path. |
+| `screen_columnar` | Cross-sectional screening over the mirror; every row still carries its evidence id. |
 | `get_company_financials` | Point-in-time statements; every cell carries an evidence id, availability time and precision. |
 | `search_filings` | Archived documents, or passages for a query at a cutoff. |
 | `get_evidence` | Full provenance for one observation, including its revision chain. |
@@ -62,6 +65,72 @@ Point any MCP client at the command `atlas mcp --db <path>`. Protocol versions
   `isError: true` and `structuredContent.error.code` (`authorization_required`,
   `tool_timeout`, `result_too_large`, `document_too_large`, or a domain code such as
   `unknown_issuer`).
+
+## Standalone certification
+
+`experiments/phase11_1/mcp_standalone_certification.py` installs the **base wheel with no extras**
+into a fresh virtual environment and speaks JSON-RPC over stdio to `atlas mcp`. Recorded in
+`artifacts/phase11_1/mcp_standalone.json`. What it established:
+
+- protocol `2024-11-05`, `serverInfo` `atlas` `0.3.0b1`, **17 tools** discovered via `tools/list`;
+- `run_supported_model` compiled and executed a margin model, returning `margin = 0.3864851441759911`
+  with its run id and persisted outputs;
+- `save_research_object` without `--allow-mutations` was refused with
+  `structuredContent.error.code = authorization_required`;
+- an unknown company produced a refusal rather than a guess;
+- `verify_financial_answer` returned `SOURCE_VERIFIED` for a certificate whose source was pinned;
+- FastAPI, Uvicorn, DuckDB, PyArrow, scikit-learn and SciPy were **all absent** from that
+  environment, so no optional extra is required to serve MCP.
+
+Note for client authors: the server answers requests concurrently and therefore **not necessarily in
+request order**. Buffer responses by JSON-RPC `id`; do not assume the reply to `tools/call` #2
+arrives after the reply to #1.
+
+## Client configuration
+
+Every client below needs an absolute database path. Create the database first
+(`atlas --db /abs/path/atlas.db init` or `atlas demo --db-path /abs/path/demo.db`).
+
+Claude Desktop (`claude_desktop_config.json`):
+
+```json
+{
+  "mcpServers": {
+    "atlas": {
+      "command": "atlas",
+      "args": ["mcp", "--db", "/abs/path/atlas.db"]
+    }
+  }
+}
+```
+
+Claude Code:
+
+```console
+$ claude mcp add atlas -- atlas mcp --db /abs/path/atlas.db
+```
+
+Cursor (`.cursor/mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "atlas": {
+      "command": "atlas",
+      "args": ["mcp", "--db", "/abs/path/atlas.db"]
+    }
+  }
+}
+```
+
+If `atlas` is not on the client's `PATH`, use the virtual environment's interpreter:
+`{"command": "/abs/path/.venv/bin/atlas", "args": ["mcp", "--db", "/abs/path/atlas.db"]}`.
+
+**These configurations were not executed against any client.** The protocol was driven directly over
+stdio and is verified as described above; Claude Desktop, Claude Code and Cursor were not installed
+or run in this environment, so client-side discovery, approval prompts and rendering are unverified.
+There is no HTTP or SSE transport and no remote MCP endpoint: the server is a local child process by
+design, and adding a network transport would be a separate security surface.
 
 ## What this server is not
 

@@ -157,3 +157,78 @@ def test_ci_installs_the_optimization_extra_for_the_backend_suite() -> None:
         "the backend CI job runs the full suite, which includes the decision tests; it must "
         "install the optimization extra so the reference solvers are present"
     )
+
+
+TESTS = ROOT / "tests"
+
+# Distribution names whose importable module name differs, when importlib.metadata cannot
+# resolve the mapping in the running environment.
+FALLBACK_MODULES = {"yaml": "pyyaml", "sklearn": "scikit-learn", "zstandard": "zstandard"}
+
+
+def _declared_distributions() -> set[str]:
+    project = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))["project"]
+    declared = set()
+    groups = [project.get("dependencies", [])]
+    groups.extend(project.get("optional-dependencies", {}).values())
+    for requirements in groups:
+        for requirement in requirements:
+            name = requirement
+            for separator in (">", "<", "=", "!", "~", " ", ";", "["):
+                name = name.split(separator)[0]
+            declared.add(name.strip().lower())
+    return declared
+
+
+def _test_module_imports() -> dict[str, set[str]]:
+    imports: dict[str, set[str]] = {}
+    for path in sorted(TESTS.glob("test_*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                names = [alias.name.split(".")[0] for alias in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                names = [node.module.split(".")[0]]
+            else:
+                continue
+            for name in names:
+                imports.setdefault(name, set()).add(path.name)
+    return imports
+
+
+def test_every_third_party_test_import_is_declared() -> None:
+    """A test that imports an undeclared package only passes by accident.
+
+    ``tests/test_open_data_release.py`` imported ``yaml`` while PyYAML was declared nowhere. It
+    passed because the ``terminal`` extra pulls ``uvicorn[standard]``, which depends on PyYAML,
+    so the defect was invisible until a job installed only ``[dev]``. This test resolves every
+    module imported by the suite back to the distribution that provides it and requires that
+    distribution to appear in ``dependencies`` or in some extra.
+    """
+    from importlib.metadata import packages_distributions
+
+    declared = _declared_distributions()
+    providers = packages_distributions()
+    undeclared: list[str] = []
+    for module, files in sorted(_test_module_imports().items()):
+        if module == "atlas":
+            continue
+        candidates = [name.lower() for name in providers.get(module, [])]
+        if not candidates and module in FALLBACK_MODULES:
+            candidates = [FALLBACK_MODULES[module]]
+        if not candidates:
+            continue  # standard library, or a local module next to the tests
+        if not set(candidates) & declared:
+            undeclared.append(f"{module} -> {sorted(candidates)} imported by {sorted(files)}")
+    assert not undeclared, (
+        "the suite imports distributions that no extra declares, so it can only pass where "
+        f"something else happens to install them: {undeclared}"
+    )
+
+
+def test_pyyaml_is_declared_for_the_tests_that_parse_workflows() -> None:
+    _, extras = _declarations()
+    assert "pyyaml" in extras.get("dev", set()), (
+        "tests/test_open_data_release.py parses the release workflow with yaml; PyYAML must be "
+        "declared in the dev extra rather than inherited from uvicorn[standard]"
+    )

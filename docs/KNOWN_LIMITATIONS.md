@@ -1,4 +1,4 @@
-# Known limitations — v0.2.0-beta.2
+# Known limitations — v0.3.0-beta.1
 
 Every item here is a statement about this release, not about what Atlas is trying to become. Where a
 capability is absent it is named as absent, because a misleading "supported" label is worse than a
@@ -8,13 +8,22 @@ missing feature.
 
 | Limitation | Impact | Status |
 |---|---|---|
-| Nine Nasdaq and Alpha Vantage files remain reachable in the **development repository's** earlier history | Vendor terms do not permit redistribution; a clone of that repository taken before remediation can recover the blobs | **Not in any artifact** — the wheel, sdist, source snapshot and public candidate contain none. Development repository to be renamed to `Atlas-development` and made private; restricting visibility does not recall existing copies. See [REPOSITORY_MIGRATION.md](REPOSITORY_MIGRATION.md) |
-| Publication is not executed | No release page, Pages site or PyPI package exists yet | **Administrative only.** Every engineering and licensing gate passes; the sequence is in [PUBLIC_RELEASE_HANDOVER.md](PUBLIC_RELEASE_HANDOVER.md) |
+| Nine Nasdaq and Alpha Vantage files remain reachable in the **development repository's** earlier history | Vendor terms do not permit redistribution; a clone of that repository taken before remediation can recover the blobs | **Not in any artifact** — the wheel, sdist, source snapshot and public candidate contain none. The migration is complete: development pushes now go to `Atlas-development`, which is not publicly readable (unauthenticated API returns 404). Restricting visibility does not recall existing copies. See [REPOSITORY_MIGRATION.md](REPOSITORY_MIGRATION.md) |
+| One open-data bulk release has never been published or restored | The open-data engine's committed artefacts describe historical measurements of bytes that are not in the tree, so nobody has downloaded a published dataset and rebuilt from it | **Open.** Release pages, assets and the PyPI package for earlier betas exist (see below); what is missing is a bulk open-data release and an independent restore |
 | No external human usability evaluation | Claimed usability is author-tested only | **NOT RUN**; package prepared, results absent, and no release claim depends on it |
+
+## Publication state (verified 2026-11-29)
+
+| Surface | Verified state |
+| --- | --- |
+| GitHub releases | `v0.2.0-beta.1` (2026-11-26) and `v0.2.0-beta.2` (2026-11-27), both prereleases, each shipping wheel, sdist, sanitized source snapshot, SBOM and `SHA256SUMS` |
+| PyPI | `atlas-quant` 0.2.0b2 is published and resolvable from the PyPI JSON API |
+| Pages site | `https://satwik-p28.github.io/Atlas/` returns HTTP 200 |
+| Hosted CI | 14 runs recorded: 12 successful, 2 failed. Both failures are `Release to PyPI` runs (a tag release and one dispatch) that were superseded by a successful dispatch and by the `v0.2.0-beta.2` release. Pull request #1 carries the only currently failing workflow |
 
 ## Product gaps
 
-- **MCP is local, stdio-only and read-only by default.** Fourteen tools exist over the same
+- **MCP is local, stdio-only and read-only by default.** Seventeen tools exist over the same
   services as the browser; there is no network transport, no resources/prompts, and the single
   mutating tool refuses unless the server was started with `--allow-mutations`. See
   [MCP_GUIDE.md](MCP_GUIDE.md).
@@ -63,14 +72,44 @@ missing feature.
   available; price reconstructions are filtered by session date and reported as `unverified` at the
   cutoff rather than claimed as historically published values.
 
+## Open-data and financial-normalisation limits (v0.3.0-beta.1)
+
+- **No open-data bulk release has been published or restored.** The committed artefacts describe
+  measurements of bytes that are not in the tree; nobody has yet downloaded a published dataset and
+  rebuilt from it. The registry's rights decisions are recorded, not exercised end to end.
+- **The columnar benchmark stops at 1M rows.** 100k and 1M rows were measured on one host. The 10M
+  run was **not executed** (the host projected roughly 9 GB), and no result is reported for it.
+  Peak RSS is reported as unavailable on platforms without the `resource` module.
+- **Arelle is optional and DQC rules were not executed.** The adapter cross-checks an instance when
+  Arelle is installed. XBRL US DQC rules were not run, so no DQC conformance claim is made.
+- **The filing resolver needs an unambiguous label.** It refuses when the archive makes two fiscal
+  readings defensible, and it reports the convention it used rather than guessing. Issuers with
+  January/February year-ends and changed year-ends are the common refusal cases.
+- **As-reported versus restated is modelled from filings, not from a vendor revision ledger.**
+  Restatement is established by comparing facts across accession lineages; an amendment's existence
+  alone is not treated as a restatement.
+- **Coverage remains narrow.** The demonstrated corpus spans a small set of U.S. issuers. Broad market
+  coverage is neither claimed nor measured, and no institutional-accuracy or independent financial-QA
+  validation is claimed.
+- **The FinanceBench evaluation is not part of this release.** No questions, gold answers, derived
+  case artefacts or accuracy claims from it are included.
+- **The experimental research stack is absent by design.** The natural-language financial query
+  compiler, compositional query execution, semantic registry, source-anchored receipts, CDG
+  integration and model-based query planning are not supported functionality in this release.
+
 ## Engineering limits
 
-- **Windows and macOS are not tested in this environment.** The code avoids platform-specific paths and
-  the CLI is pure Python, but only Linux was executed here. Treat other platforms as unverified.
-- **Chromium is the certified browser.** The flagship journey is certified on Chromium; Firefox and
-  WebKit are attempted on hosted CI runners and their reports are kept with each run, but no
-  compatibility claim is made for an engine whose journey has not passed. Responsive checks are
-  limited to the viewports the acceptance scripts exercise.
+- **Windows and macOS are certified by hosted CI, not by the author's environment.** The release
+  wheel is installed on ubuntu, macOS and Windows runners. At `4ec8795` the Ubuntu and macOS jobs
+  pass; the Windows job failed because `atlas.open_data.benchmark` imported the POSIX-only
+  `resource` module at module scope, which broke every `atlas data …` command on Windows. That import
+  is now optional and reports peak RSS as unavailable rather than failing; the fix is verified by
+  simulating an absent `resource` module on Linux and **awaits the hosted Windows re-run**.
+  Author-side execution remains Linux only.
+- **Chromium is the required browser; Firefox and WebKit are reported, not required.** At
+  `4ec8795` all three hosted certification jobs passed (Chromium blocking, Firefox and WebKit
+  non-blocking by workflow design). Responsive checks are limited to the viewports the acceptance
+  scripts exercise, and no engine is claimed for a journey that did not run at the reported commit.
 - **Builds are reproducible for one toolchain, and no more.** Wheel and sdist members are stamped at
   the commit time, so two builds of the same commit with the same interpreter, setuptools and zlib
   produce identical bytes. A different toolchain may not. Artifacts are hashed, not signed and not

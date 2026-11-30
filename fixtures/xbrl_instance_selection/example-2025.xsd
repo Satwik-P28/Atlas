@@ -1,0 +1,11 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns:xbrli="http://www.xbrl.org/2003/instance"
+           targetNamespace="http://www.examplebancorp.com/20251231"
+           elementFormDefault="qualified">
+  <!-- The filer's own extension element: no other issuer's taxonomy defines it, which is what
+       makes it issuer-specific rather than a comparable concept. -->
+  <xs:import namespace="http://www.xbrl.org/2003/instance"
+             schemaLocation="http://www.xbrl.org/2003/xbrl-instance-2003-12-31.xsd"/>
+  <xs:element id="exb_AdjustedRevenue" name="AdjustedRevenue" type="xbrli:monetaryItemType"
+              substitutionGroup="xbrli:item"/>
+</xs:schema>

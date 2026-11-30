@@ -8,10 +8,10 @@ independent check of that computation — or it refuses with a reason you can ac
 
 Most financial tools give you a number. Atlas gives you a number you can challenge.
 
-> Release: **v0.2.0-beta.2** (`0.2.0b2`), Apache-2.0, an experimental public preview and a
+> Release: **v0.3.0-beta.1** (`0.3.0b1`), Apache-2.0, an experimental public preview and a
 > prerelease. This is a research system, not an investment product. It does not claim institutional
-> trading performance, terminal parity with commercial vendors, or hallucination-free answers, and no
-> independent human evaluation has been performed. Read
+> accuracy, broad market coverage, terminal parity with commercial vendors, or hallucination-free
+> answers, and no independent human evaluation or financial QA validation has been performed. Read
 > [known limitations](docs/KNOWN_LIMITATIONS.md) before using it for anything that matters.
 
 [![licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue.svg)](LICENSE)
@@ -62,11 +62,38 @@ evidence):
 | Price-movement investigation with publication-time integrity | Working; synthetic and user-imported price data |
 | Banking/institutional models, economic scenario models, decision certificates | Working, each with stated eligibility and limits |
 | Research memos | Export as Markdown, HTML, JSON and a paginated PDF |
-| External MCP interface | **Working**: local stdio server, 14 tools, read-only by default |
+| External MCP interface | **Working**: local stdio server, 17 tools, read-only by default; certified from a base install with no extras |
+| Open-data engine and rights-aware dataset registry | **Working**: acquisition, DuckDB/Parquet projection, and a registry that refuses a missing licence decision; shipped inside the wheel |
+| Historical filing and amendment resolver | **Working**: as-reported, latest-known and as-of policies; ambiguous fiscal labels are refused, not guessed |
+| XBRL instance selection and fact consistency checks | **Working**: cover/exhibit/instance selection, duplicate-fact classification, optional Arelle validation adapter |
+| DCF mid-year discounting | **Corrected**: the reference model and the operators now share one stated convention |
 | Answer certificates | Working: resolve, cite, export, verify independently |
 | Command palette | Working: ten entity classes over the live database |
 | Cross-company comparison | Working: 2–6 companies, one period, evidence per cell, blocking findings for incompatible currency/scale/scope |
 | Market-data onboarding | Working for CSV; licence declared and recorded per import |
+
+## Open data, provenance and repetition
+
+Atlas is built so that a published number can be traced and reproduced, not merely quoted.
+
+- **As reported is not as restated.** An amendment is a separate filing with its own accession and
+  acceptance time. Atlas keeps the original and the amendment in one lineage, answers as of a date
+  with the facts that were knowable then, and reports `revision_kind` and `revision_count` instead of
+  overwriting the record. The filing resolver distinguishes fiscal period, calendar period end,
+  filing date, acceptance time and acquisition time, and applies an explicit policy
+  (`as_reported`, `latest_known`, `as_of`). It refuses a label the archive cannot disambiguate.
+- **Rights are decided before acquisition.** `data/open_data/registry.json` gives every dataset
+  family a rights class, a redistribution decision and a review date. The registry is packaged into
+  the wheel and a missing registry raises an error; it is never read as "nothing is prohibited".
+- **Columnar storage keeps the evidence identifier.** The DuckDB and Parquet projections retain the
+  same `evidence_id` as the transactional store, so a fast analytical answer can still be traced to
+  the cell that produced it.
+- **Measurements state their conditions.** The columnar benchmark reports 100k and 1M rows on this
+  host and explicitly does not report the 10M run, which was not executed. Peak RSS is reported as
+  unavailable where the platform omits the `resource` module. Synthetic fixtures are labelled as
+  synthetic, and SEC-derived fixtures are derived measurements, not redistributed filing archives.
+- **Everything is local by default.** The terminal, the database and the MCP server run on the
+  machine; the MCP server is stdio-only, read-only by default and certified from a base install.
 
 ## Screenshots
 
@@ -83,13 +110,12 @@ Captured from the released build on Chromium at 1440×900; the same pages at 390
 
 ## Release status and launch materials
 
-- **Published.** v0.2.0-beta.2 is a GitHub prerelease and the package is published on PyPI as
-  `atlas-quant` `0.2.0b2`. All eleven engineering gates and the licensing and data-rights gates pass
-  on the exact artifacts (Apache-2.0 applied, licence metadata inside the wheel, zero restricted
-  vendor material in any artifact). Verdict: **PUBLIC RELEASE PUBLISHED — PRERELEASE, EXPERIMENTAL**
-  — see [`docs/RELEASE_GATES.json`](docs/RELEASE_GATES.json),
-  [`docs/RELEASE_READINESS.md`](docs/RELEASE_READINESS.md) and the runbook in
-  [`docs/PUBLIC_RELEASE_HANDOVER.md`](docs/PUBLIC_RELEASE_HANDOVER.md).
+- **Release candidate.** v0.3.0-beta.1 (`0.3.0b1`) is the candidate described in this README. It is
+  certified locally and through hosted CI before publication; `v0.2.0-beta.2` remains the latest
+  **published** prerelease until this candidate is explicitly authorised for release. The historical
+  beta.2 manifests, hashes and gate records are preserved unchanged in
+  [`docs/RELEASE_GATES.json`](docs/RELEASE_GATES.json) and
+  [`docs/RELEASE_READINESS.md`](docs/RELEASE_READINESS.md).
 - **Install guide:** [`docs/QUICKSTART.md`](docs/QUICKSTART.md) · **verify a release**:
   [`docs/RELEASE_VERIFICATION.md`](docs/RELEASE_VERIFICATION.md) · **landing page** (static, no
   server, published through GitHub Pages by `.github/workflows/pages.yml`):
@@ -107,12 +133,13 @@ Captured from the released build on Chromium at 1440×900; the same pages at 390
 
 Requires Python 3.12+. No Node, no database server, no paid data provider, no API key.
 
-Published on PyPI as [`atlas-quant` 0.2.0b2](https://pypi.org/project/atlas-quant/0.2.0b2/).
+The candidate version is `0.3.0b1`; it becomes installable from PyPI when the release is published.
+Until then, install the wheel or sdist from the release candidate's assets.
 
 ```bash
 python -m venv .venv
 . .venv/bin/activate            # Windows: .venv\Scripts\activate
-pip install "atlas-quant[terminal]==0.2.0b2"
+pip install "atlas-quant[terminal]==0.3.0b1"
 
 atlas --db var/atlas.db init          # create and migrate the database
 atlas --db var/atlas.db doctor        # schema, integrity and foreign-key checks
@@ -125,7 +152,7 @@ atlas serve --db-path var/atlas.db --port 8000
 global value. To install from the release assets instead of PyPI, download the wheel and
 `SHA256SUMS` from the release page and verify them first
 (`sha256sum -c SHA256SUMS`; macOS: `shasum -a 256 -c SHA256SUMS`), then
-`pip install "atlas_quant-0.2.0b2-py3-none-any.whl[terminal]"`.
+`pip install "atlas_quant-0.3.0b1-py3-none-any.whl[terminal]"`.
 
 Then open <http://127.0.0.1:8000>. The wheel bundles the built terminal and the small demonstration
 fixture set, so nothing else has to be installed. The API binds to loopback and refuses a
@@ -165,6 +192,31 @@ make focus-demo        # offline: cases, certificates, mutations, refusals
 Thirteen cases across Coca-Cola, JPMorgan and 3M: **10 answered, 3 refused**, each for a different
 reason (one unanswerable from the available statement, one historical-availability refusal, one
 known resolver gap). A refusal that happens to be correct is never counted as an answered question.
+
+## Point-in-time, concretely
+
+Two filings report the same quarter. Atlas answers as of the date you ask:
+
+```console
+$ atlas --db demo.db --json asof --cik 0009999901 --date 2024-06-03 --concept revenue
+value=100000000 unit=USD
+  evidence_id=EV-fe5ae56918bc572c901f67f9
+  accession_number=0009999901-24-000004 (10-Q)
+  excluded_not_yet_available=1
+
+$ atlas --db demo.db --json asof --cik 0009999901 --date 2024-09-03 --concept revenue
+value=92000000 unit=USD
+  evidence_id=EV-ed9f0edc6d7f58189589d332
+  accession_number=0009999901-24-000031 (10-Q/A)
+  revision_kind=restatement revision_count=2
+```
+
+Neither row overwrites the other: the amendment is revision 2 of the lineage, and the original stays
+addressable by its own evidence id, so a citation made in June still resolves in September. The
+first query reports `excluded_not_yet_available=1` — a fact existed but was not knowable yet, which is
+different from "no such fact". Generated from real CLI output by
+`experiments/phase11_1/point_in_time_demo.py`; walkthrough:
+[point-in-time retrieval](docs/examples/POINT_IN_TIME.md).
 
 ## What the evidence looks like
 
@@ -235,6 +287,9 @@ Start with [QUICKSTART.md](QUICKSTART.md). Then:
 - [Data rights audit](docs/DATA_RIGHTS_AUDIT.md) · [Source-rights inventory](docs/DATA_RIGHTS_INVENTORY.json) · [Security model](docs/APPLICATION_SECURITY_MODEL.md)
 - [Release readiness](docs/RELEASE_READINESS.md) · [Release gates](docs/RELEASE_GATES.json) · [Release notes](RELEASE_NOTES.md)
 - [Cohort v2 evaluation protocol](docs/ANSWER_SEMANTICS_COHORT_V2_PROTOCOL.md) · [Engineering history](docs/FINANCIAL_ANSWER_HARDENING.md)
+- Runnable examples: [point-in-time retrieval](docs/examples/POINT_IN_TIME.md) · [certificate walkthrough](docs/examples/CERTIFICATE_WALKTHROUGH.md)
+- Validation and integration evidence: [Phase 11.1 report](docs/institutional/PHASE11_1_REPORT.md) · [XBRL validation](docs/institutional/XBRL_VALIDATION.md) · [XBRL conformance](docs/institutional/XBRL_CONFORMANCE_REPORT.md) · [columnar scale](docs/institutional/COLUMNAR_SCALE_RESULTS.md) · [columnar integrity](docs/institutional/COLUMNAR_INTEGRITY_REPORT.md) · [packaging contract](docs/institutional/PACKAGING_CONTRACT.md) · [model validation](docs/institutional/MODEL_VALIDATION_REPORT.md)
+- Data model and integration: [data architecture](docs/institutional/DATA_ARCHITECTURE.md) · [standards matrix](docs/institutional/STANDARDS_MATRIX.md) · [taxonomy equivalence classes](docs/institutional/STANDARDS_MATRIX.md) · [point-in-time resolver](docs/institutional/POINT_IN_TIME_RESOLVER_SPEC.md) · [external integration guide](docs/institutional/EXTERNAL_INTEGRATION_GUIDE.md) · [stock-research example](examples/stock_research_integration/demo.py)
 
 ## Contributing, licence and citation
 

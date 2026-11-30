@@ -1,0 +1,180 @@
+{
+  "command": "atlas --json verify-certificate fixtures/certificate_walkthrough/certificate.json",
+  "exit": 0,
+  "payload": {
+    "certificate_fingerprint": "8190ebff771f2e69d59c116b0fe5e6d75a9904bffdbe96241388cdf30e4c7d69",
+    "checks": [
+      {
+        "check": "schema",
+        "detail": "expected atlas.research_certificate.v1, found 'atlas.research_certificate.v1'",
+        "passed": true
+      },
+      {
+        "check": "certificate_fingerprint",
+        "passed": true
+      },
+      {
+        "check": "bindings",
+        "detail": "no input bindings",
+        "passed": true
+      },
+      {
+        "check": "binding_objects",
+        "detail": "all input bindings must be objects",
+        "passed": true
+      },
+      {
+        "check": "operator",
+        "detail": "cannot resolve operator from {'operator': 'lookup', 'concept': 'revenue', 'metric': 'Net sales', 'period': '2022', 'answer_type': 'reported_value'}",
+        "passed": true
+      },
+      {
+        "check": "binding_count",
+        "detail": "lookup needs 1 inputs, certificate has 1",
+        "passed": true
+      },
+      {
+        "check": "result_fields_present",
+        "detail": [],
+        "passed": true
+      },
+      {
+        "check": "availability_present_0",
+        "detail": "binding has no availability time",
+        "passed": true
+      },
+      {
+        "check": "not_future_evidence_0",
+        "detail": "available 2023-02-10T12:15:00Z after cutoff 2024-01-01T00:00:00Z",
+        "passed": true
+      },
+      {
+        "check": "scale_present_0",
+        "detail": "scale must be an integer exponent between -12 and 18",
+        "passed": true
+      },
+      {
+        "check": "binding_scale_consistent",
+        "detail": "input scales ['6'] must agree",
+        "passed": true
+      },
+      {
+        "check": "independent_arithmetic",
+        "passed": true
+      },
+      {
+        "check": "exact_result",
+        "passed": true
+      },
+      {
+        "check": "economic_amount",
+        "detail": "claimed 34229000000, expected 34229000000",
+        "passed": true
+      },
+      {
+        "check": "binding_period_shape",
+        "detail": [
+          "2022"
+        ],
+        "passed": true
+      },
+      {
+        "check": "result_period",
+        "detail": "claimed '2022', inputs give '2022'",
+        "passed": true
+      },
+      {
+        "check": "binding_currency_consistent",
+        "detail": [
+          ""
+        ],
+        "passed": true
+      },
+      {
+        "check": "result_currency",
+        "detail": "claimed None, inputs carry None",
+        "passed": true
+      },
+      {
+        "check": "result_unit_scale",
+        "detail": "claimed 6, inputs give 6",
+        "passed": true
+      },
+      {
+        "check": "result_unit_kind",
+        "detail": "claimed None, expected ''",
+        "passed": true
+      },
+      {
+        "check": "requirement_objects",
+        "detail": "normalized_requirement and typed_computation must be objects",
+        "passed": true
+      },
+      {
+        "check": "operator_agreement",
+        "detail": "requirement 'lookup', computation 'lookup', resolved 'lookup'",
+        "passed": true
+      },
+      {
+        "check": "requirement_concept",
+        "detail": "requirement 'revenue', input 'revenue'",
+        "passed": true
+      },
+      {
+        "check": "requirement_period",
+        "detail": "requirement '2022', input '2022'",
+        "passed": true
+      },
+      {
+        "check": "financial_concepts",
+        "detail": "declared ['revenue'], bound ['revenue']",
+        "passed": true
+      },
+      {
+        "check": "answer_type",
+        "detail": "claimed 'reported_value' for 'lookup'",
+        "passed": true
+      },
+      {
+        "check": "reporting_scope",
+        "detail": "certificate 'consolidated', issuer 'consolidated', inputs ['consolidated']",
+        "passed": true
+      },
+      {
+        "check": "operator_version",
+        "detail": "operator_version missing",
+        "passed": true
+      },
+      {
+        "check": "execution_fingerprint",
+        "detail": "execution_fingerprint missing",
+        "passed": true
+      }
+    ],
+    "level": "ARITHMETIC_VERIFIED",
+    "limitations": [
+      "Requirement, computation, concept, scope and result metadata are checked for internal agreement only. Agreeing with each other does not establish that the concept or period is the economically correct reading of the statement.",
+      "No trusted source evidence was supplied. The computation matches the inputs the certificate carries; whether those inputs match the filing was not established."
+    ],
+    "method": "fraction_reimplementation_v2",
+    "path": "fixtures/certificate_walkthrough/certificate.json",
+    "problems": [],
+    "reasons": [],
+    "recomputed_value": "34229.00",
+    "schema": "atlas.research_certificate.verify.v1",
+    "semantic_status": {
+      "details": [
+        {
+          "binding": 0,
+          "column_label": "2022",
+          "period": "2022",
+          "state": "header_confirmed"
+        }
+      ],
+      "period_assignment": "header_confirmed"
+    },
+    "source_route": null,
+    "status": "arithmetic_only",
+    "verifier_version": "1.1.0"
+  }
+}

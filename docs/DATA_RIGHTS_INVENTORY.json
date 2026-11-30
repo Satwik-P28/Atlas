@@ -149,6 +149,21 @@
    "contains_executable_code": false
   },
   {
+    "id": "synthetic-xbrl-conformance-fixtures",
+    "description": "Synthetic inline-XBRL and instance documents used by the certificate walkthrough and by the Phase 11.2 instance-selection fixture, including a deliberately tampered certificate, an altered snapshot and two contradictory plain instances.",
+    "paths": [
+      "fixtures/certificate_walkthrough/**",
+      "fixtures/xbrl_instance_selection/**"
+    ],
+    "origin": "Project-authored: a fictional registrant with accession 0000000031-24-000099 and invented figures; the instance-selection fixture reuses US-GAAP element names with invented values.",
+    "rights_class": "project_authored",
+    "redistribution": "allowed",
+    "basis": "Written by this project for testing. No real filing bytes, no issuer narrative and no vendor data are included; element names come from the public US-GAAP taxonomy.",
+    "verification": "fixtures/xbrl_instance_selection/README.md and fixtures/certificate_walkthrough/walkthrough_report.json",
+    "contains_personal_data": false,
+    "contains_executable_code": false
+  },
+  {
    "id": "demonstration-synthetic-filing",
    "description": "The synthetic annual report the offline demonstration ingests so an installed Atlas can produce an answer certificate without a network call.",
    "paths": [

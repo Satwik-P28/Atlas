@@ -1,0 +1,2336 @@
+{
+  "steps": {
+    "install": {
+      "command": [
+        "/tmp/atlas-mcp-standalone-qm80s2lb/venv/bin/python",
+        "-m",
+        "pip",
+        "install",
+        "--disable-pip-version-check",
+        "--quiet",
+        "/workspace/chats/c6d13cb815817cfe2d9653d4/dist/atlas_quant-0.2.0b2-py3-none-any.whl"
+      ],
+      "exit": 0,
+      "duration_s": 4.44,
+      "stdout_tail": "",
+      "stdout": "",
+      "stderr_tail": "",
+      "ok": true
+    },
+    "presence": {
+      "command": [
+        "/tmp/atlas-mcp-standalone-qm80s2lb/venv/bin/python",
+        "-c",
+        "import importlib.util as u, json;print(json.dumps({n: bool(u.find_spec(n)) for n in ['fastapi','uvicorn','nodejs','sklearn','scipy','duckdb','pyarrow']}))"
+      ],
+      "exit": 0,
+      "duration_s": 0.09,
+      "stdout_tail": "{\"fastapi\": false, \"uvicorn\": false, \"nodejs\": false, \"sklearn\": false, \"scipy\": false, \"duckdb\": false, \"pyarrow\": false}\n",
+      "stdout": "{\"fastapi\": false, \"uvicorn\": false, \"nodejs\": false, \"sklearn\": false, \"scipy\": false, \"duckdb\": false, \"pyarrow\": false}\n",
+      "stderr_tail": "",
+      "ok": true
+    },
+    "demo": {
+      "command": [
+        "/tmp/atlas-mcp-standalone-qm80s2lb/venv/bin/atlas",
+        "--db",
+        "/tmp/atlas-mcp-standalone-qm80s2lb/demo.db",
+        "demo",
+        "--keep"
+      ],
+      "exit": 0,
+      "duration_s": 3.6,
+      "stdout_tail": ",\n          \"selling_general_administrative\": 234,\n          \"research_and_development\": 234,\n          \"pretax_income\": 234,\n          \"operating_income\": 234,\n          \"operating_expenses\": 234,\n          \"income_tax_expense\": 234,\n          \"cost_of_revenue\": 234,\n          \"shares_outstanding\": 213,\n          \"operating_cash_flow\": 165,\n          \"capex\": 165,\n          \"investing_cash_flow\": 164,\n          \"financing_cash_flow\": 164,\n          \"depreciation_amortization\": 164,\n          \"assets\": 147,\n          \"receivables\": 144,\n          \"liabilities\": 144,\n          \"inventory\": 144,\n          \"interest_expense\": 136,\n          \"share_repurchases\": 126,\n          \"long_term_debt\": 109,\n          \"short_term_debt\": 101,\n          \"short_term_investments\": 70\n        },\n        \"by_quality\": {\n          \"suspect\": 271,\n          \"verified\": 6253\n        },\n        \"by_derivation\": {\n          \"normalized_source_observation\": 539,\n          \"source_observation\": 5985\n        }\n      },\n      \"issues\": {\n        \"error\": 0,\n        \"warning\": 0,\n        \"info\": 0\n      },\n      \"documents_by_source\": {\n        \"sec-edgar\": 4\n      },\n      \"integrity_check\": \"ok\"\n    }\n  }\n}\n",
+      "stdout": "Atlas Phase 1 demonstration - database /tmp/atlas-mcp-standalone-qm80s2lb/demo.db (schema v17)\n\n==============================================================================\nA. Company research: Apple Inc. (real SEC data, archived payload)\n==============================================================================\nissuer           : ISS-CIK0000320193  (Apple Inc.)\nfilings stored   : 1001\nXBRL tags seen   : 505   mapped: 47\nfacts used       : 6513   deduplicated: 216\navailability     : exact=4048 date-only=2465 unknown=0\nsecurity         : SEC-e5a386bfda8e5d8f951b AAPL@XNAS (probable, confidence 0.6)\n\nconcept        period end                value unit         accession              form\nrevenue        2026-03-28         111184000000 USD          0000320193-26-000013   10-Q\nassets         2026-06-27         383266000000 USD          0000320193-26-000020   10-Q\neps_diluted    2026-06-27                 6.88 USD/shares   0000320193-26-000020   10-Q\nnet_income     2026-06-27         101464000000 USD          0000320193-26-000020   10-Q\nrevenue        2026-06-27         364357000000 USD          0000320193-26-000020   10-Q\neps_diluted    2026-06-27                 2.02 USD/shares   0000320193-26-000020   10-Q\nnet_income     2026-06-27          29789000000 USD          0000320193-26-000020   10-Q\nrevenue        2026-06-27         109417000000 USD          0000320193-26-000020   10-Q\ncompleteness: complete_for_query\n\n==============================================================================\nB. Historical reconstruction: an amendment must not leak backwards\n==============================================================================\nFixture: Atlas Synthetic Restatement Corp (synthetic, CIK 1999999).\nQ1 2024 revenue was first reported 2024-05-01 at 100,000,000 USD and restated\n2024-08-15 in a 10-Q/A at 90,000,000 USD. Both filings are real-shaped SEC payloads.\n\nas of 2024-06-01 :    100000000 USD  evidence EV-54d313f31bce58a5b0b01c31  accession 0001999999-24-000004\nas of 2024-09-01 :     90000000 USD  evidence EV-f86495455e4f5bff98841b2e  accession 0001999999-24-000009\nrecords withheld because they were not yet public at 2024-06-01: 1\nno look-ahead leakage: PASS\n\nFull disclosure history retained (nothing overwritten):\n  EV-54d313f31bce58a5b0b01c31  value= 100000000 USD  available=2024-05-01T16:05:12Z  revision=original  accession=0001999999-24-000004\n  EV-6efe90a5ef155b9b90d26bab  value=  92500000 EUR  available=2024-05-01T16:05:12Z  revision=original  accession=0001999999-24-000004\n  EV-f86495455e4f5bff98841b2e  value=  90000000 USD  available=2024-08-15T20:31:44Z  revision=amendment  accession=0001999999-24-000009\nsupersession links: 1 (EV-54d313f31bce58a5b0b01c31 -> EV-f86495455e4f5bff98841b2e)\nobservations rejected for a non-monetary unit kind: 1\nconcepts reported in multiple currencies (kept separate): {'revenue': ['EUR', 'USD']}\n\n==============================================================================\nC. Security identity: ticker change, ticker reuse, no silent merges\n==============================================================================\nticker change recorded: FB closed 2022-06-08, META from 2022-06-09\n2021 (before rename)         FB    -> SEC-722c33ba4f3b59d9ae23 (Meta Platforms Demo Inc., Class A common stock)  [confidence: confirmed]\n2024 (after reuse)           FB    -> SEC-591443842f68560d9063 (Unrelated Robotics Demo Corp, common stock)  [confidence: probable]\n2022-12 (gap between owners) FB    -> no match  [confidence: none]\n2020 (before rename, META)   META  -> no match  [confidence: none]\ncurrent FB resolves to: SEC-591443842f68560d9063 (probable)\noverlap conflicts stored for FB: 0 (ranges do not overlap, so none)\nA ticker is time-bounded: the 2021 and 2024 answers are different securities with different ids.\n\n==============================================================================\nD. Corporate actions: raw observations preserved, adjusted views derived\n==============================================================================\nimported 8 synthetic daily bars into SEC-e5a386bfda8e5d8f951b (XNAS); inserted=8 revisions=0\nactions recorded: ACT-1aba7d4bc4165c5fa08d (4:1 split), ACT-e26525d0bfc656c3b671 (0.205 USD dividend)\n\nsession       raw close  factor    split-adj  dividend   TR index\n2020-08-24       503.43       4     125.8575         0          1\n2020-08-25        499.3       4     124.8250         0 0.9917962775361023379615835369\n2020-08-26       506.09       4     126.5225         0 1.005283753451323917923047891\n2020-08-27       500.04       4     125.0100         0 0.9932661939097789166319051304\n2020-08-28       499.23       4     124.8075         0 0.9916572313926464453846612236\n2020-08-31       129.04       1     129.0400         0 1.025286534374193035774586337\n2020-09-01       134.18       1     134.1800     0.205 1.06775519933257851141171563\n2020-09-02        131.4       1     131.4000         0 1.045632979522289584136975956\n\nsplit continuity check: PASS (0 discrepancies)\nraw table unchanged after deriving views: PASS\nknowledge-filtered view (as of 2020-08-30) withholds 1 action(s): the split announced 2020-08-28 is applied, nothing later is.\n\n==============================================================================\nE. Financial X-Ray: value -> transformation -> source filing -> raw document\n==============================================================================\n  capex = 6799000000 USD for period 2025-09-28..2026-06-27.\n  Asserted by source 'sec-edgar' as element us-gaap:PaymentsToAcquirePropertyPlantAndEquipment.\n  Filing 0000320193-26-000020 (10-Q) filed 2026-07-31, accepted 2026-07-31T10:01:02Z.\n  Public availability: 2026-07-31T10:01:02Z (precision exact, basis sec_submissions.acceptance_datetime).\n  Atlas observed this record at 2026-11-29T23:24:47Z (derivation: normalized_source_observation).\n  Transformation: assert_positive_outflow_magnitude - capex kept at reported value 6799000000\n  Raw document DOC-c465a397fc3a54829849 retrieved 2026-11-29T23:24:47Z (sha256 73a86c6aedc31f77..., 3789099 bytes).\n\nderivation_kind: normalized_source_observation  rule: atlas.normalize.magnitude_outflow.v1\n\n==============================================================================\nF. Incremental synchronisation: re-running ingestion must not duplicate\n==============================================================================\nsecond sync: inserted=0 duplicates=6513 superseding=0\nevidence records before=6524 after=6524 -> PASS (no duplication)\nrestatement company versions before=2 after=2 -> PASS (history preserved)\n\n==============================================================================\nG. Evidence-first answer: a certificate over a synthetic filing\n==============================================================================\nissuer     : Atlas Demonstration Industries, Inc. (synthetic registrant,\n             no CIK, no securities, every figure invented)\ndocument   : DOC-808f57a5e99c473e  10-K filed 2024-02-15  tables=3 units=16  availability=unknown\nquestion   : what was gross profit in fiscal 2023?\nanswer     : 21690.00 USD (Gross profit, 2023, CONSOLIDATED STATEMENTS OF INCOME)\noutcome    : answered  verification={'independent_recomputation': True, 'method': 'Fraction verifier over raw text vs FEC execution', 'verifier_version': '9.6.4', 'rounding_policy': 'typed_half_up_by_answer_type', 'display_places': 2}\nsource     : 0000000000-24-000900 income table TAB-0a9a102604a9aa3c cell CELL-e76fbf5c25129522 row 3 column 1\ncertificate: c81abfd603a60798...  level=ARITHMETIC_VERIFIED\nsemantics  : the cell is verified against its source table and the arithmetic\n             is checked; the economic interpretation is the analyst's job.\n\n==============================================================================\nH. Dataset integrity and statistics\n==============================================================================\nvalidation: 0 error(s), 0 warning(s)\n  [info] issuer_without_security: issuer has no securities recorded\n\nstored rows:\n  issuer                 5\n  security               4\n  listing                4\n  ticker_assignment      5\n  filing                 1003\n  evidence               6524\n  raw_document           4\n  bar                    8\n  corporate_action       2\n  trading_session        8\n  source                 4\nintegrity_check: ok\ndata-quality issues by severity: {'error': 0, 'warning': 0, 'info': 0}\n{\n  \"database\": \"/tmp/atlas-mcp-standalone-qm80s2lb/demo.db\",\n  \"company_research\": {\n    \"issuer_id\": \"ISS-CIK0000320193\",\n    \"filings\": 1001,\n    \"facts\": 6513,\n    \"securities\": [\n      {\n        \"security_id\": \"SEC-e5a386bfda8e5d8f951b\",\n        \"listing_id\": \"LST-263ad36f96575e8b\",\n        \"ticker\": \"AAPL\",\n        \"mic\": \"XNAS\",\n        \"status\": \"probable\",\n        \"confidence\": 0.6,\n        \"note\": \"single ticker on the SEC cover page; share class inferred as common stock\"\n      }\n    ],\n    \"sample_concepts\": [\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"assets\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\",\n      \"eps_diluted\",\n      \"net_income\",\n      \"revenue\"\n    ]\n  },\n  \"historical_reconstruction\": {\n    \"as_of_2024_06_01\": {\n      \"value\": \"100000000\",\n      \"evidence_id\": \"EV-54d313f31bce58a5b0b01c31\",\n      \"accession\": \"0001999999-24-000004\"\n    },\n    \"as_of_2024_09_01\": {\n      \"value\": \"90000000\",\n      \"evidence_id\": \"EV-f86495455e4f5bff98841b2e\",\n      \"accession\": \"0001999999-24-000009\"\n    },\n    \"look_ahead_leak\": false,\n    \"withheld\": 1,\n    \"versions\": 2,\n    \"unit_mismatches_rejected\": 1,\n    \"multi_currency\": {\n      \"revenue\": [\n        \"EUR\",\n        \"USD\"\n      ]\n    }\n  },\n  \"identity\": {\n    \"meta_security\": \"SEC-722c33ba4f3b59d9ae23\",\n    \"reuse_security\": \"SEC-591443842f68560d9063\",\n    \"ticker_change\": {\n      \"security_id\": \"SEC-722c33ba4f3b59d9ae23\",\n      \"previous_ticker\": \"FB\",\n      \"previous_closed_on\": \"2022-06-08\",\n      \"new_ticker\": \"META\",\n      \"new_assignment_id\": \"TKR-c96187425f4e5e06\",\n      \"effective_date\": \"2022-06-09\"\n    },\n    \"current_fb\": {\n      \"query\": {\n        \"ticker\": \"FB\",\n        \"as_of\": null\n      },\n      \"method\": \"ticker_assignment\",\n      \"confidence\": \"probable\",\n      \"ambiguous\": false,\n      \"reasoning\": [\n        \"FB resolved to SEC-591443842f68560d9063 (Unrelated Robotics Demo Corp, common stock) via assignment valid 2023-01-10..present.\",\n        \"Assignment status is 'probable', not 'confirmed'.\"\n      ],\n      \"candidates\": [\n        {\n          \"security_id\": \"SEC-591443842f68560d9063\",\n          \"issuer_id\": \"ISS-CIK0001900002\",\n          \"legal_name\": \"Unrelated Robotics Demo Corp\",\n          \"class_designation\": \"common stock\",\n          \"mic\": \"XNAS\",\n          \"ticker\": \"FB\",\n          \"valid_from\": \"2023-01-10\",\n          \"valid_to\": null,\n          \"confidence\": 0.8,\n          \"status\": \"probable\",\n          \"evidence_note\": \"demo: the FB symbol was later reused by a different issuer\"\n        }\n      ]\n    },\n    \"conflicts\": []\n  },\n  \"market\": {\n    \"security_id\": \"SEC-e5a386bfda8e5d8f951b\",\n    \"bars\": 8,\n    \"split_action\": \"ACT-1aba7d4bc4165c5fa08d\",\n    \"dividend_action\": \"ACT-e26525d0bfc656c3b671\",\n    \"adjustment_discrepancies\": [],\n    \"total_return_index\": {\n      \"2020-08-24\": \"1\",\n      \"2020-08-25\": \"0.9917962775361023379615835369\",\n      \"2020-08-26\": \"1.005283753451323917923047891\",\n      \"2020-08-27\": \"0.9932661939097789166319051304\",\n      \"2020-08-28\": \"0.9916572313926464453846612236\",\n      \"2020-08-31\": \"1.025286534374193035774586337\",\n      \"2020-09-01\": \"1.06775519933257851141171563\",\n      \"2020-09-02\": \"1.045632979522289584136975956\"\n    },\n    \"raw_snapshot\": [\n      {\n        \"security_id\": \"SEC-e5a386bfda8e5d8f951b\",\n        \"mic\": \"XNAS\",\n        \"interval\": \"1d\",\n        \"ts_utc\": \"2020-08-24T20:00:00Z\",\n        \"session_date\": \"2020-08-24\",\n        \"open\": \"495\",\n        \"high\": \"505\",\n        \"low\": \"492\",\n        \"close\": \"503.43\",\n        \"volume\": \"1200000\",\n        \"trades\": null,\n        \"vwap\": null,\n        \"currency\": \"USD\",\n        \"adjustment_status\": \"raw\",\n        \"source_id\": \"atlas-synthetic-market-fixture\",\n        \"observed_at\": \"2026-11-29T23:24:49Z\",\n        \"ingested_at\": \"2026-11-29T23:24:49Z\",\n        \"revision_seq\": 1,\n        \"supersedes_bar\": null,\n        \"quality_flags\": []\n      },\n      {\n        \"security_id\": \"SEC-e5a386bfda8e5d8f951b\",\n        \"mic\": \"XNAS\",\n        \"interval\": \"1d\",\n        \"ts_utc\": \"2020-08-25T20:00:00Z\",\n        \"session_date\": \"2020-08-25\",\n        \"open\": \"503.43\",\n        \"high\": \"507\",\n        \"low\": \"494\",\n        \"close\": \"499.3\",\n        \"volume\": \"1500000\",\n        \"trades\": null,\n        \"vwap\": null,\n        \"currency\": \"USD\",\n        \"adjustment_status\": \"raw\",\n        \"source_id\": \"atlas-synthetic-market-fixture\",\n        \"observed_at\": \"2026-11-29T23:24:49Z\",\n        \"ingested_at\": \"2026-11-29T23:24:49Z\",\n        \"revision_seq\": 1,\n        \"supersedes_bar\": null,\n        \"quality_flags\": []\n      },\n      {\n        \"security_id\": \"SEC-e5a386bfda8e5d8f951b\",\n        \"mic\": \"XNAS\",\n        \"interval\": \"1d\",\n        \"ts_utc\": \"2020-08-26T20:00:00Z\",\n        \"session_date\": \"2020-08-26\",\n        \"open\": \"499.3\",\n        \"high\": \"507\",\n        \"low\": \"496\",\n        \"close\": \"506.09\",\n        \"volume\": \"1400000\",\n        \"trades\": null,\n        \"vwap\": null,\n        \"currency\": \"USD\",\n        \"adjustment_status\": \"raw\",\n        \"source_id\": \"atlas-synthetic-market-fixture\",\n        \"observed_at\": \"2026-11-29T23:24:49Z\",\n        \"ingested_at\": \"2026-11-29T23:24:49Z\",\n        \"revision_seq\": 1,\n        \"supersedes_bar\": null,\n        \"quality_flags\": []\n      },\n      {\n        \"security_id\": \"SEC-e5a386bfda8e5d8f951b\",\n        \"mic\": \"XNAS\",\n        \"interval\": \"1d\",\n        \"ts_utc\": \"2020-08-27T20:00:00Z\",\n        \"session_date\": \"2020-08-27\",\n        \"open\": \"506.09\",\n        \"high\": \"510\",\n        \"low\": \"498\",\n        \"close\": \"500.04\",\n        \"volume\": \"1600000\",\n        \"trades\": null,\n        \"vwap\": null,\n        \"currency\": \"USD\",\n        \"adjustment_status\": \"raw\",\n        \"source_id\": \"atlas-synthetic-market-fixture\",\n        \"observed_at\": \"2026-11-29T23:24:49Z\",\n        \"ingested_at\": \"2026-11-29T23:24:49Z\",\n        \"revision_seq\": 1,\n        \"supersedes_bar\": null,\n        \"quality_flags\": []\n      },\n      {\n        \"security_id\": \"SEC-e5a386bfda8e5d8f951b\",\n        \"mic\": \"XNAS\",\n        \"interval\": \"1d\",\n        \"ts_utc\": \"2020-08-28T20:00:00Z\",\n        \"session_date\": \"2020-08-28\",\n        \"open\": \"500.04\",\n        \"high\": \"505\",\n        \"low\": \"495\",\n        \"close\": \"499.23\",\n        \"volume\": \"1800000\",\n        \"trades\": null,\n        \"vwap\": null,\n        \"currency\": \"USD\",\n        \"adjustment_status\": \"raw\",\n        \"source_id\": \"atlas-synthetic-market-fixture\",\n        \"observed_at\": \"2026-11-29T23:24:49Z\",\n        \"ingested_at\": \"2026-11-29T23:24:49Z\",\n        \"revision_seq\": 1,\n        \"supersedes_bar\": null,\n        \"quality_flags\": []\n      },\n      {\n        \"security_id\": \"SEC-e5a386bfda8e5d8f951b\",\n        \"mic\": \"XNAS\",\n        \"interval\": \"1d\",\n        \"ts_utc\": \"2020-08-31T20:00:00Z\",\n        \"session_date\": \"2020-08-31\",\n        \"open\": \"127\",\n        \"high\": \"131\",\n        \"low\": \"126\",\n        \"close\": \"129.04\",\n        \"volume\": \"4000000\",\n        \"trades\": null,\n        \"vwap\": null,\n        \"currency\": \"USD\",\n        \"adjustment_status\": \"raw\",\n        \"source_id\": \"atlas-synthetic-market-fixture\",\n        \"observed_at\": \"2026-11-29T23:24:49Z\",\n        \"ingested_at\": \"2026-11-29T23:24:49Z\",\n        \"revision_seq\": 1,\n        \"supersedes_bar\": null,\n        \"quality_flags\": []\n      },\n      {\n        \"security_id\": \"SEC-e5a386bfda8e5d8f951b\",\n        \"mic\": \"XNAS\",\n        \"interval\": \"1d\",\n        \"ts_utc\": \"2020-09-01T20:00:00Z\",\n        \"session_date\": \"2020-09-01\",\n        \"open\": \"129.04\",\n        \"high\": \"135\",\n        \"low\": \"128\",\n        \"close\": \"134.18\",\n        \"volume\": \"3500000\",\n        \"trades\": null,\n        \"vwap\": null,\n        \"currency\": \"USD\",\n        \"adjustment_status\": \"raw\",\n        \"source_id\": \"atlas-synthetic-market-fixture\",\n        \"observed_at\": \"2026-11-29T23:24:49Z\",\n        \"ingested_at\": \"2026-11-29T23:24:49Z\",\n        \"revision_seq\": 1,\n        \"supersedes_bar\": null,\n        \"quality_flags\": []\n      },\n      {\n        \"security_id\": \"SEC-e5a386bfda8e5d8f951b\",\n        \"mic\": \"XNAS\",\n        \"interval\": \"1d\",\n        \"ts_utc\": \"2020-09-02T20:00:00Z\",\n        \"session_date\": \"2020-09-02\",\n        \"open\": \"134.18\",\n        \"high\": \"137.5\",\n        \"low\": \"130\",\n        \"close\": \"131.4\",\n        \"volume\": \"3000000\",\n        \"trades\": null,\n        \"vwap\": null,\n        \"currency\": \"USD\",\n        \"adjustment_status\": \"raw\",\n        \"source_id\": \"atlas-synthetic-market-fixture\",\n        \"observed_at\": \"2026-11-29T23:24:49Z\",\n        \"ingested_at\": \"2026-11-29T23:24:49Z\",\n        \"revision_seq\": 1,\n        \"supersedes_bar\": null,\n        \"quality_flags\": []\n      }\n    ]\n  },\n  \"xray\": {\n    \"evidence_id\": \"EV-c8e6707eb0d054179c897913\",\n    \"concept\": \"capex\",\n    \"value\": \"6799000000\",\n    \"unit\": \"USD\",\n    \"accession\": \"0000320193-26-000020\",\n    \"raw_doc_id\": \"DOC-c465a397fc3a54829849\",\n    \"narrative\": [\n      \"capex = 6799000000 USD for period 2025-09-28..2026-06-27.\",\n      \"Asserted by source 'sec-edgar' as element us-gaap:PaymentsToAcquirePropertyPlantAndEquipment.\",\n      \"Filing 0000320193-26-000020 (10-Q) filed 2026-07-31, accepted 2026-07-31T10:01:02Z.\",\n      \"Public availability: 2026-07-31T10:01:02Z (precision exact, basis sec_submissions.acceptance_datetime).\",\n      \"Atlas observed this record at 2026-11-29T23:24:47Z (derivation: normalized_source_observation).\",\n      \"Transformation: assert_positive_outflow_magnitude - capex kept at reported value 6799000000\",\n      \"Raw document DOC-c465a397fc3a54829849 retrieved 2026-11-29T23:24:47Z (sha256 73a86c6aedc31f77..., 3789099 bytes).\"\n    ],\n    \"limitations\": []\n  },\n  \"incremental\": {\n    \"evidence_before\": 6524,\n    \"evidence_after\": 6524,\n    \"duplicates\": 6513,\n    \"inserted\": 0,\n    \"restatement_versions_before\": 2,\n    \"restatement_versions_after\": 2\n  },\n  \"financial_answer\": {\n    \"status\": \"answered\",\n    \"issuer_id\": \"ISS-CIK0001900003\",\n    \"document_id\": \"DOC-808f57a5e99c473e\",\n    \"concept\": \"gross_profit\",\n    \"period\": \"2023\",\n    \"value\": \"21690\",\n    \"verification\": \"ARITHMETIC_VERIFIED\",\n    \"answer_outcome\": \"answered\",\n    \"certificate_fingerprint\": \"c81abfd603a607986f2eb91fde3398d7269c680e1638bf1462d63eea48a80327\",\n    \"accession\": \"0000000000-24-000900\"\n  },\n  \"validation\": {\n    \"errors\": 0,\n    \"warnings\": 0,\n    \"findings\": [\n      {\n        \"code\": \"issuer_without_security\",\n        \"severity\": \"info\",\n        \"scope\": \"identity\",\n        \"subject\": \"ISS-CIK0001900003\",\n        \"detail\": \"issuer has no securities recorded\"\n      }\n    ],\n    \"stats\": {\n      \"schema_version\": 17,\n      \"path\": \"/tmp/atlas-mcp-standalone-qm80s2lb/demo.db\",\n      \"tables\": {\n        \"issuer\": 5,\n        \"security\": 4,\n        \"listing\": 4,\n        \"ticker_assignment\": 5,\n        \"security_identifier\": 0,\n        \"filing\": 1003,\n        \"evidence\": 6524,\n        \"raw_document\": 4,\n        \"bar\": 8,\n        \"corporate_action\": 2,\n        \"trading_session\": 8,\n        \"data_quality_issue\": 0,\n        \"source\": 4\n      },\n      \"evidence\": {\n        \"entity_id\": null,\n        \"evidence_records\": 6524,\n        \"distinct_accessions\": 74,\n        \"supersession_links\": 458,\n        \"unknown_availability\": 0,\n        \"by_concept\": {\n          \"revenue\": 341,\n          \"net_income\": 340,\n          \"eps_diluted\": 339,\n          \"gross_profit\": 338,\n          \"eps_basic\": 338,\n          \"cash_and_equivalents\": 288,\n          \"equity\": 264,\n          \"dividends_paid\": 248,\n          \"weighted_average_shares_diluted\": 234,\n          \"selling_general_administrative\": 234,\n          \"research_and_development\": 234,\n          \"pretax_income\": 234,\n          \"operating_income\": 234,\n          \"operating_expenses\": 234,\n          \"income_tax_expense\": 234,\n          \"cost_of_revenue\": 234,\n          \"shares_outstanding\": 213,\n          \"operating_cash_flow\": 165,\n          \"capex\": 165,\n          \"investing_cash_flow\": 164,\n          \"financing_cash_flow\": 164,\n          \"depreciation_amortization\": 164,\n          \"assets\": 147,\n          \"receivables\": 144,\n          \"liabilities\": 144,\n          \"inventory\": 144,\n          \"interest_expense\": 136,\n          \"share_repurchases\": 126,\n          \"long_term_debt\": 109,\n          \"short_term_debt\": 101,\n          \"short_term_investments\": 70\n        },\n        \"by_quality\": {\n          \"suspect\": 271,\n          \"verified\": 6253\n        },\n        \"by_derivation\": {\n          \"normalized_source_observation\": 539,\n          \"source_observation\": 5985\n        }\n      },\n      \"issues\": {\n        \"error\": 0,\n        \"warning\": 0,\n        \"info\": 0\n      },\n      \"documents_by_source\": {\n        \"sec-edgar\": 4\n      },\n      \"integrity_check\": \"ok\"\n    }\n  }\n}\n",
+      "stderr_tail": "",
+      "ok": true
+    },
+    "node_absent_from_path_probe": {
+      "node_on_path": true
+    },
+    "certificate": {
+      "command": [
+        "/tmp/atlas-mcp-standalone-qm80s2lb/venv/bin/atlas",
+        "--json",
+        "verify-certificate",
+        "/tmp/atlas-mcp-standalone-qm80s2lb/certificate/certificate.json",
+        "--manifest",
+        "/tmp/atlas-mcp-standalone-qm80s2lb/certificate/manifest.json",
+        "--snapshots",
+        "/tmp/atlas-mcp-standalone-qm80s2lb/certificate/snapshots",
+        "--strict"
+      ],
+      "exit": 0,
+      "duration_s": 0.62,
+      "stdout_tail": "etail\": \"source 34229.00 vs certificate 34229.00\",\n      \"passed\": true\n    }\n  ],\n  \"level\": \"SOURCE_VERIFIED\",\n  \"limitations\": [\n    \"Requirement, computation, concept, scope and result metadata are checked for internal agreement only. Agreeing with each other does not establish that the concept or period is the economically correct reading of the statement.\",\n    \"Source verification authenticates the printed cell, its coordinates, the document digest and the arithmetic. It does not prove the filing's publication time, that the resolved concept is the economically intended one, or that an unsigned manifest was authored honestly.\"\n  ],\n  \"method\": \"fraction_reimplementation_v2\",\n  \"path\": \"/tmp/atlas-mcp-standalone-qm80s2lb/certificate/certificate.json\",\n  \"problems\": [],\n  \"reasons\": [],\n  \"recomputed_value\": \"34229.00\",\n  \"schema\": \"atlas.research_certificate.verify.v1\",\n  \"semantic_status\": {\n    \"details\": [\n      {\n        \"binding\": 0,\n        \"column_label\": \"2022\",\n        \"period\": \"2022\",\n        \"state\": \"header_confirmed\"\n      }\n    ],\n    \"period_assignment\": \"header_confirmed\"\n  },\n  \"source_route\": \"snapshot\",\n  \"status\": \"valid\",\n  \"verifier_version\": \"1.1.0\"\n}\n",
+      "stdout": "{\n  \"certificate_fingerprint\": \"8190ebff771f2e69d59c116b0fe5e6d75a9904bffdbe96241388cdf30e4c7d69\",\n  \"checks\": [\n    {\n      \"check\": \"schema\",\n      \"detail\": \"expected atlas.research_certificate.v1, found 'atlas.research_certificate.v1'\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"certificate_fingerprint\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"bindings\",\n      \"detail\": \"no input bindings\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"binding_objects\",\n      \"detail\": \"all input bindings must be objects\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"operator\",\n      \"detail\": \"cannot resolve operator from {'operator': 'lookup', 'concept': 'revenue', 'metric': 'Net sales', 'period': '2022', 'answer_type': 'reported_value'}\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"binding_count\",\n      \"detail\": \"lookup needs 1 inputs, certificate has 1\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"result_fields_present\",\n      \"detail\": [],\n      \"passed\": true\n    },\n    {\n      \"check\": \"availability_present_0\",\n      \"detail\": \"binding has no availability time\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"not_future_evidence_0\",\n      \"detail\": \"available 2023-02-10T12:15:00Z after cutoff 2024-01-01T00:00:00Z\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"scale_present_0\",\n      \"detail\": \"scale must be an integer exponent between -12 and 18\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"binding_scale_consistent\",\n      \"detail\": \"input scales ['6'] must agree\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"independent_arithmetic\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"exact_result\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"economic_amount\",\n      \"detail\": \"claimed 34229000000, expected 34229000000\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"binding_period_shape\",\n      \"detail\": [\n        \"2022\"\n      ],\n      \"passed\": true\n    },\n    {\n      \"check\": \"result_period\",\n      \"detail\": \"claimed '2022', inputs give '2022'\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"binding_currency_consistent\",\n      \"detail\": [\n        \"\"\n      ],\n      \"passed\": true\n    },\n    {\n      \"check\": \"result_currency\",\n      \"detail\": \"claimed None, inputs carry None\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"result_unit_scale\",\n      \"detail\": \"claimed 6, inputs give 6\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"result_unit_kind\",\n      \"detail\": \"claimed None, expected ''\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"requirement_objects\",\n      \"detail\": \"normalized_requirement and typed_computation must be objects\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"operator_agreement\",\n      \"detail\": \"requirement 'lookup', computation 'lookup', resolved 'lookup'\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"requirement_concept\",\n      \"detail\": \"requirement 'revenue', input 'revenue'\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"requirement_period\",\n      \"detail\": \"requirement '2022', input '2022'\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"financial_concepts\",\n      \"detail\": \"declared ['revenue'], bound ['revenue']\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"answer_type\",\n      \"detail\": \"claimed 'reported_value' for 'lookup'\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"reporting_scope\",\n      \"detail\": \"certificate 'consolidated', issuer 'consolidated', inputs ['consolidated']\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"operator_version\",\n      \"detail\": \"operator_version missing\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"execution_fingerprint\",\n      \"detail\": \"execution_fingerprint missing\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"single_source_document\",\n      \"detail\": \"all inputs must refer to the same accession, issuer and document\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"manifest_document\",\n      \"detail\": \"accession is not pinned in the source manifest\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"manifest_issuer_id\",\n      \"detail\": \"certificate issuer_id differs from pinned source\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"manifest_cik\",\n      \"detail\": \"certificate cik differs from pinned source\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"manifest_issuer_name\",\n      \"detail\": \"certificate issuer_name differs from pinned source\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"binding_issuer\",\n      \"detail\": \"input binding issuer differs from pinned source\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"selected_source_count\",\n      \"detail\": \"selected source records do not match bound inputs\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"selected_accession_0\",\n      \"detail\": \"selected source accession differs from bound input\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"selected_document_sha256_0\",\n      \"detail\": \"selected source document_sha256 differs from bound input\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"selected_source_table_sha256_0\",\n      \"detail\": \"selected source source_table_sha256 differs from bound input\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"selected_document_id_0\",\n      \"detail\": \"selected source document_id differs from bound input\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"selected_table_id_0\",\n      \"detail\": \"selected source table_id differs from bound input\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"selected_unit_id_0\",\n      \"detail\": \"selected source unit_id differs from bound input\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"selected_cell_id_0\",\n      \"detail\": \"selected source cell_id differs from bound input\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"selected_availability_time_0\",\n      \"detail\": \"selected source availability_time differs from bound input\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"selected_rights_0\",\n      \"detail\": \"selected source rights differs from bound input\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"manifest_source_form_type_0\",\n      \"detail\": \"selected source form_type differs from pinned document\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"manifest_source_primary_document_url_0\",\n      \"detail\": \"selected source primary_document_url differs from pinned document\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"document_digest_present\",\n      \"detail\": \"certificate does not record a document digest\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"manifest_document_sha256\",\n      \"detail\": \"document digest differs from the pinned manifest\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"manifest_issuer_id\",\n      \"detail\": \"pinned 'ISS-FOCUS-CERT' claimed 'ISS-FOCUS-CERT'\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"manifest_cik\",\n      \"detail\": \"pinned '0000000031' claimed '0000000031'\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"manifest_cell_0\",\n      \"detail\": \"cell ('27ae822310ad44a1ce4fd06c29769a07be4f235b0918603a67303c56cf196179', 1, 1) is not pinned\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"manifest_raw_0\",\n      \"detail\": \"pinned '34,229' claimed '34,229'\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"manifest_value_0\",\n      \"detail\": \"pinned '34229' claimed '34229'\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"manifest_row_label_0\",\n      \"detail\": \"pinned 'Net sales' claimed 'Net sales'\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"manifest_column_label_0\",\n      \"detail\": \"pinned '2022' claimed '2022'\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"manifest_period_0\",\n      \"detail\": \"pinned '2022' claimed '2022'\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"manifest_scale_0\",\n      \"detail\": \"pinned 6 claimed 6\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"manifest_currency_0\",\n      \"detail\": \"pinned None claimed None\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"manifest_concept_0\",\n      \"detail\": \"pinned 'revenue' claimed 'revenue'\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"manifest_statement_family_0\",\n      \"detail\": \"pinned 'income' claimed 'income'\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"manifest_availability_time_0\",\n      \"detail\": \"pinned '2023-02-10T12:15:00Z' claimed '2023-02-10T12:15:00Z'\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"source_bytes_sha256\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"source_table_0\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"source_coordinates_0\",\n      \"detail\": \"row 1 column 1 outside the source table\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"source_cell_text_0\",\n      \"detail\": \"source prints '34,229', certificate claims '34,229'\",\n      \"passed\": true\n    },\n    {\n      \"check\": \"source_arithmetic\",\n      \"detail\": \"source 34229.00 vs certificate 34229.00\",\n      \"passed\": true\n    }\n  ],\n  \"level\": \"SOURCE_VERIFIED\",\n  \"limitations\": [\n    \"Requirement, computation, concept, scope and result metadata are checked for internal agreement only. Agreeing with each other does not establish that the concept or period is the economically correct reading of the statement.\",\n    \"Source verification authenticates the printed cell, its coordinates, the document digest and the arithmetic. It does not prove the filing's publication time, that the resolved concept is the economically intended one, or that an unsigned manifest was authored honestly.\"\n  ],\n  \"method\": \"fraction_reimplementation_v2\",\n  \"path\": \"/tmp/atlas-mcp-standalone-qm80s2lb/certificate/certificate.json\",\n  \"problems\": [],\n  \"reasons\": [],\n  \"recomputed_value\": \"34229.00\",\n  \"schema\": \"atlas.research_certificate.verify.v1\",\n  \"semantic_status\": {\n    \"details\": [\n      {\n        \"binding\": 0,\n        \"column_label\": \"2022\",\n        \"period\": \"2022\",\n        \"state\": \"header_confirmed\"\n      }\n    ],\n    \"period_assignment\": \"header_confirmed\"\n  },\n  \"source_route\": \"snapshot\",\n  \"status\": \"valid\",\n  \"verifier_version\": \"1.1.0\"\n}\n",
+      "stderr_tail": "",
+      "ok": true
+    }
+  },
+  "mcp": {
+    "server_name": "atlas",
+    "protocol_version": "2024-11-05",
+    "tool_count": 17,
+    "tools": [
+      "search_companies",
+      "search_columnar_companies",
+      "query_columnar_evidence",
+      "screen_columnar",
+      "get_company_financials",
+      "search_filings",
+      "get_evidence",
+      "resolve_financial_question",
+      "verify_financial_answer",
+      "compare_companies",
+      "inspect_model",
+      "run_supported_model",
+      "run_scenario",
+      "get_research_workspace",
+      "verify_research_artifact",
+      "inspect_data_health",
+      "save_research_object"
+    ],
+    "health_keys": [],
+    "identifier_used": "AAPL",
+    "financials_schema": "atlas.mcp.company_financials.v1",
+    "model_run_keys": [
+      "compiled",
+      "persisted",
+      "run",
+      "schema"
+    ],
+    "model_outputs": {
+      "margin": 0.3864851441759911
+    },
+    "refusals": {
+      "mutation": "authorization_required",
+      "unknown_company": true
+    },
+    "certificate_level": "SOURCE_VERIFIED",
+    "stderr_tail": ""
+  },
+  "modules_present": {
+    "fastapi": false,
+    "uvicorn": false,
+    "nodejs": false,
+    "sklearn": false,
+    "scipy": false,
+    "duckdb": false,
+    "pyarrow": false
+  },
+  "node": "/usr/local/bin/node",
+  "failures": [],
+  "ok": true,
+  "transcript": [
+    {
+      "method": "initialize",
+      "id": 1,
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "protocolVersion": "2024-11-05",
+          "capabilities": {
+            "tools": {
+              "listChanged": false
+            },
+            "resources": {
+              "listChanged": false,
+              "subscribe": false
+            }
+          },
+          "serverInfo": {
+            "name": "atlas",
+            "version": "0.2.0b2"
+          },
+          "instructions": "Atlas is an evidence-first financial research system. Every financial value returned here carries the evidence identifiers, availability semantics, units and scale that produced it. Quote those identifiers rather than restating numbers, and never treat a refusal as a missing answer to be filled in: Atlas refuses when it cannot resolve exactly one verified source cell. Availability reported as an estimate is a modelled bound, not an observed public-release instant. This server is local and read-only by default."
+        }
+      }
+    },
+    {
+      "method": "notifications/initialized",
+      "notification": true
+    },
+    {
+      "method": "tools/list",
+      "id": 2,
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": {
+          "tools": [
+            {
+              "name": "search_companies",
+              "title": "Search companies",
+              "description": "Find issuers in this Atlas database by ticker, name or CIK. Unknown symbols return an empty list: Atlas does not invent a security.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "q": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              },
+              "annotations": {
+                "title": "Search companies",
+                "readOnlyHint": true,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": false
+              }
+            },
+            {
+              "name": "search_columnar_companies",
+              "title": "Search the full-universe index",
+              "description": "Find issuers in the configured columnar build (the full SEC company universe) by name. This index answers without importing it into SQLite.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "q": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              },
+              "annotations": {
+                "title": "Search the full-universe index",
+                "readOnlyHint": true,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": false
+              }
+            },
+            {
+              "name": "query_columnar_evidence",
+              "title": "Query columnar evidence",
+              "description": "Point-in-time facts for one issuer from the columnar index, with the same availability and adjudication semantics as the evidence kernel: unknown or modelled availability is excluded from a historical cut-off and counted.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "cik": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20
+                  },
+                  "as_of": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 40,
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}"
+                  }
+                },
+                "required": [
+                  "cik"
+                ],
+                "additionalProperties": false
+              },
+              "annotations": {
+                "title": "Query columnar evidence",
+                "readOnlyHint": true,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": false
+              }
+            },
+            {
+              "name": "screen_columnar",
+              "title": "Screen the full universe",
+              "description": "Rank issuers on one concept and fiscal year. Mixed currencies, units, durations or scopes are refused rather than ranked; every refusal is returned with its reason.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "concept": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "fiscal_year": {
+                    "type": "integer",
+                    "minimum": 1990,
+                    "maximum": 2100
+                  },
+                  "period": {
+                    "type": "string",
+                    "enum": [
+                      "auto",
+                      "annual",
+                      "quarter",
+                      "instant"
+                    ]
+                  },
+                  "currency": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 3
+                  },
+                  "unit": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 24
+                  },
+                  "as_of": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 40,
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}"
+                  },
+                  "minimum": {
+                    "type": "number"
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 200
+                  }
+                },
+                "required": [
+                  "concept"
+                ],
+                "additionalProperties": false
+              },
+              "annotations": {
+                "title": "Screen the full universe",
+                "readOnlyHint": true,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": false
+              }
+            },
+            {
+              "name": "get_company_financials",
+              "title": "Get company financial statements",
+              "description": "Point-in-time income, balance or cash-flow statements. Every cell carries an evidence id, availability time and precision; facts whose availability is unknown are excluded.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "identifier": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "statement": {
+                    "type": "string",
+                    "enum": [
+                      "income",
+                      "balance",
+                      "cashflow"
+                    ]
+                  },
+                  "period": {
+                    "type": "string",
+                    "enum": [
+                      "FY",
+                      "Q"
+                    ]
+                  },
+                  "as_of": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 40,
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "public_available",
+                      "atlas_ingested"
+                    ]
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12
+                  }
+                },
+                "required": [
+                  "identifier"
+                ],
+                "additionalProperties": false
+              },
+              "annotations": {
+                "title": "Get company financial statements",
+                "readOnlyHint": true,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": false
+              }
+            },
+            {
+              "name": "search_filings",
+              "title": "Search archived filings",
+              "description": "List archived SEC filings for an issuer, or retrieve passages for a query with the active information cutoff. A filing without archived text returns no excerpt.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "issuer_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "query": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 400
+                  },
+                  "as_of": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 40,
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}"
+                  },
+                  "policy": {
+                    "type": "string",
+                    "enum": [
+                      "public_available",
+                      "atlas_ingested"
+                    ]
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 30
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              },
+              "annotations": {
+                "title": "Search archived filings",
+                "readOnlyHint": true,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": false
+              }
+            },
+            {
+              "name": "get_evidence",
+              "title": "Inspect one evidence record",
+              "description": "Full provenance for one immutable observation: source document, filing context, availability precision and revision chain.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "evidence_id": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 120
+                  }
+                },
+                "required": [
+                  "evidence_id"
+                ],
+                "additionalProperties": false
+              },
+              "annotations": {
+                "title": "Inspect one evidence record",
+                "readOnlyHint": true,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": false
+              }
+            },
+            {
+              "name": "resolve_financial_question",
+              "title": "Resolve a financial question",
+              "description": "Map a registered concept and period to exactly one verified consolidated cell and return the answer with its evidence, units, scale and availability. Ambiguity is refused, never approximated.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "issuer_id": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 80
+                  },
+                  "concept": {
+                    "type": "string",
+                    "enum": [
+                      "capital_expenditures",
+                      "cash_and_equivalents",
+                      "gross_profit",
+                      "net_income",
+                      "net_income_attributable",
+                      "net_sales",
+                      "operating_cash_flow",
+                      "operating_income",
+                      "revenue",
+                      "shares_basic",
+                      "shares_diluted",
+                      "total_assets",
+                      "total_liabilities",
+                      "total_revenue"
+                    ]
+                  },
+                  "period": {
+                    "type": "string",
+                    "minLength": 4,
+                    "maxLength": 20
+                  },
+                  "as_of": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 40,
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}"
+                  },
+                  "scope": {
+                    "type": "string",
+                    "enum": [
+                      "consolidated",
+                      "any"
+                    ]
+                  }
+                },
+                "required": [
+                  "issuer_id",
+                  "concept",
+                  "period"
+                ],
+                "additionalProperties": false
+              },
+              "annotations": {
+                "title": "Resolve a financial question",
+                "readOnlyHint": true,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": false
+              }
+            },
+            {
+              "name": "verify_financial_answer",
+              "title": "Verify an answer certificate",
+              "description": "Independently verify an Atlas research certificate: identity, availability, types, arithmetic and fingerprints. Returns the verification level and every diagnostic.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "certificate": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "certificate"
+                ],
+                "additionalProperties": false
+              },
+              "annotations": {
+                "title": "Verify an answer certificate",
+                "readOnlyHint": true,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": false
+              }
+            },
+            {
+              "name": "compare_companies",
+              "title": "Compare two companies",
+              "description": "Compare one statement across two issuers, enforcing identical row definitions, units and period ends. Incompatible operands are refused with the reason.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "left": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "right": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "statement": {
+                    "type": "string",
+                    "enum": [
+                      "income",
+                      "balance",
+                      "cashflow"
+                    ]
+                  },
+                  "period": {
+                    "type": "string",
+                    "enum": [
+                      "FY",
+                      "Q"
+                    ]
+                  },
+                  "as_of": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 40,
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "public_available",
+                      "atlas_ingested"
+                    ]
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8
+                  }
+                },
+                "required": [
+                  "left",
+                  "right"
+                ],
+                "additionalProperties": false
+              },
+              "annotations": {
+                "title": "Compare two companies",
+                "readOnlyHint": true,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": false
+              }
+            },
+            {
+              "name": "inspect_model",
+              "title": "Inspect registered models",
+              "description": "List the allowlisted FEC operators with their versions, arity and formula, or inspect one by key.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "model": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              },
+              "annotations": {
+                "title": "Inspect registered models",
+                "readOnlyHint": true,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": false
+              }
+            },
+            {
+              "name": "run_supported_model",
+              "title": "Run a supported model",
+              "description": "Compile and execute an atlas.model.v1 specification against typed inputs. Persisting a run is a mutation and requires explicit server authorization.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "spec": {
+                    "type": "object"
+                  },
+                  "inputs": {
+                    "type": "object"
+                  },
+                  "persist": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "spec"
+                ],
+                "additionalProperties": false
+              },
+              "annotations": {
+                "title": "Run a supported model",
+                "readOnlyHint": true,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": false
+              }
+            },
+            {
+              "name": "run_scenario",
+              "title": "Run valuation scenarios",
+              "description": "Run the DCF scenario set (base, bull, bear or caller-supplied overrides) for an issuer and return each value with the assumptions that produced it.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "identifier": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "assumptions": {
+                    "type": "object"
+                  },
+                  "as_of": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 40,
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "public_available",
+                      "atlas_ingested"
+                    ]
+                  }
+                },
+                "required": [
+                  "identifier"
+                ],
+                "additionalProperties": false
+              },
+              "annotations": {
+                "title": "Run valuation scenarios",
+                "readOnlyHint": true,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": false
+              }
+            },
+            {
+              "name": "get_research_workspace",
+              "title": "Read a saved research object",
+              "description": "Return one stored research object exactly as saved, with its content hash and version.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "object_id": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 120
+                  }
+                },
+                "required": [
+                  "object_id"
+                ],
+                "additionalProperties": false
+              },
+              "annotations": {
+                "title": "Read a saved research object",
+                "readOnlyHint": true,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": false
+              }
+            },
+            {
+              "name": "verify_research_artifact",
+              "title": "Verify a research artifact",
+              "description": "Recompute an artifact's canonical content hash, validate its structure and check that every cited evidence id exists in this database.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "artifact": {
+                    "type": "object"
+                  },
+                  "content_hash": {
+                    "type": "string",
+                    "minLength": 64,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "artifact"
+                ],
+                "additionalProperties": false
+              },
+              "annotations": {
+                "title": "Verify a research artifact",
+                "readOnlyHint": true,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": false
+              }
+            },
+            {
+              "name": "inspect_data_health",
+              "title": "Inspect data health",
+              "description": "Report schema version, SQLite integrity and row counts for this local database.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": false
+              },
+              "annotations": {
+                "title": "Inspect data health",
+                "readOnlyHint": true,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": false
+              }
+            },
+            {
+              "name": "save_research_object",
+              "title": "Save a research object",
+              "description": "Persist a versioned research object. This is the only mutating tool and it refuses unless the server was started with --allow-mutations.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "document": {
+                    "type": "object"
+                  },
+                  "owner_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  }
+                },
+                "required": [
+                  "document"
+                ],
+                "additionalProperties": false
+              },
+              "annotations": {
+                "title": "Save a research object",
+                "readOnlyHint": false,
+                "destructiveHint": false,
+                "idempotentHint": false,
+                "openWorldHint": false
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "method": "tools/call",
+      "id": 3,
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"schema\": \"atlas.mcp.data_health.v1\",\n  \"database\": \"/tmp/atlas-mcp-standalone-qm80s2lb/demo.db\",\n  \"schema_version\": 17,\n  \"integrity_check\": \"ok\",\n  \"counts\": {\n    \"evidence\": 6524,\n    \"issuer\": 5,\n    \"security\": 4,\n    \"bar\": 8,\n    \"knowledge_document\": 1,\n    \"knowledge_unit\": 16,\n    \"knowledge_table\": 3,\n    \"research_object\": 0,\n    \"economic_observation\": 0\n  },\n  \"policy\": \"counts describe this local database only; no coverage claim is implied\"\n}"
+            }
+          ],
+          "structuredContent": {
+            "schema": "atlas.mcp.data_health.v1",
+            "database": "/tmp/atlas-mcp-standalone-qm80s2lb/demo.db",
+            "schema_version": 17,
+            "integrity_check": "ok",
+            "counts": {
+              "evidence": 6524,
+              "issuer": 5,
+              "security": 4,
+              "bar": 8,
+              "knowledge_document": 1,
+              "knowledge_unit": 16,
+              "knowledge_table": 3,
+              "research_object": 0,
+              "economic_observation": 0
+            },
+            "policy": "counts describe this local database only; no coverage claim is implied"
+          },
+          "isError": false
+        }
+      }
+    },
+    {
+      "method": "tools/call",
+      "id": 4,
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 4,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"schema\": \"atlas.mcp.company_search.v1\",\n  \"query\": \"Apple\",\n  \"count\": 1,\n  \"items\": [\n    {\n      \"issuer_id\": \"ISS-CIK0000320193\",\n      \"cik\": \"0000320193\",\n      \"legal_name\": \"Apple Inc.\",\n      \"entity_type\": \"operating\",\n      \"sic\": \"3571\",\n      \"fiscal_year_end\": \"0926\",\n      \"domicile_country\": \"US\",\n      \"securities\": [\n        {\n          \"security_id\": \"SEC-e5a386bfda8e5d8f951b\",\n          \"issuer_id\": \"ISS-CIK0000320193\",\n          \"class_designation\": \"common stock\",\n          \"security_type\": \"common_stock\",\n          \"currency\": \"USD\",\n          \"status\": null,\n          \"tickers\": [\n            {\n              \"ticker\": \"AAPL\",\n              \"mic\": \"XNAS\",\n              \"valid_from\": \"2026-11-29\",\n              \"status\": \"probable\",\n              \"confidence\": 0.6\n            }\n          ],\n          \"mic\": \"XNAS\",\n          \"last_close\": \"131.4\",\n          \"last_bar_date\": \"2020-09-02\",\n          \"sessions\": 8,\n          \"data_status\": \"synthetic\"\n        }\n      ],\n      \"evidence_count\": 6513,\n      \"filing_count\": 1001\n    }\n  ],\n  \"policy\": \"only issuers present in this Atlas database are returned; nothing is invented\"\n}"
+            }
+          ],
+          "structuredContent": {
+            "schema": "atlas.mcp.company_search.v1",
+            "query": "Apple",
+            "count": 1,
+            "items": [
+              {
+                "issuer_id": "ISS-CIK0000320193",
+                "cik": "0000320193",
+                "legal_name": "Apple Inc.",
+                "entity_type": "operating",
+                "sic": "3571",
+                "fiscal_year_end": "0926",
+                "domicile_country": "US",
+                "securities": [
+                  {
+                    "security_id": "SEC-e5a386bfda8e5d8f951b",
+                    "issuer_id": "ISS-CIK0000320193",
+                    "class_designation": "common stock",
+                    "security_type": "common_stock",
+                    "currency": "USD",
+                    "status": null,
+                    "tickers": [
+                      {
+                        "ticker": "AAPL",
+                        "mic": "XNAS",
+                        "valid_from": "2026-11-29",
+                        "status": "probable",
+                        "confidence": 0.6
+                      }
+                    ],
+                    "mic": "XNAS",
+                    "last_close": "131.4",
+                    "last_bar_date": "2020-09-02",
+                    "sessions": 8,
+                    "data_status": "synthetic"
+                  }
+                ],
+                "evidence_count": 6513,
+                "filing_count": 1001
+              }
+            ],
+            "policy": "only issuers present in this Atlas database are returned; nothing is invented"
+          },
+          "isError": false
+        }
+      }
+    },
+    {
+      "method": "tools/call",
+      "id": 5,
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 5,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"schema\": \"atlas.mcp.company_financials.v1\",\n  \"statement\": {\n    \"issuer\": {\n      \"issuer_id\": \"ISS-CIK0000320193\",\n      \"legal_name\": \"Apple Inc.\",\n      \"cik\": \"0000320193\"\n    },\n    \"statement\": \"income\",\n    \"period\": \"FY\",\n    \"as_of\": \"2026-11-29T23:24:51Z\",\n    \"mode\": \"public_available\",\n    \"policy\": \"atlas.select.point_in_time.v2\",\n    \"completeness\": \"complete_for_query\",\n    \"excluded_not_yet_available\": 0,\n    \"excluded_unknown_availability\": 0,\n    \"contradictions\": [],\n    \"notes\": [],\n    \"columns\": [\n      {\n        \"period_end\": \"2025-09-27\",\n        \"period_start\": \"2024-09-29\",\n        \"fiscal_year\": 2025,\n        \"fiscal_period\": \"FY\",\n        \"revision_kind\": \"original\",\n        \"accession_number\": \"0000320193-25-000079\"\n      },\n      {\n        \"period_end\": \"2024-09-28\",\n        \"period_start\": \"2023-10-01\",\n        \"fiscal_year\": 2024,\n        \"fiscal_period\": \"FY\",\n        \"revision_kind\": \"original\",\n        \"accession_number\": \"0000320193-24-000123\"\n      },\n      {\n        \"period_end\": \"2023-09-30\",\n        \"period_start\": \"2022-09-25\",\n        \"fiscal_year\": 2023,\n        \"fiscal_period\": \"FY\",\n        \"revision_kind\": \"original\",\n        \"accession_number\": \"0000320193-23-000106\"\n      },\n      {\n        \"period_end\": \"2022-09-24\",\n        \"period_start\": \"2021-09-26\",\n        \"fiscal_year\": 2022,\n        \"fiscal_period\": \"FY\",\n        \"revision_kind\": \"original\",\n        \"accession_number\": \"0000320193-22-000108\"\n      }\n    ],\n    \"rows\": [\n      {\n        \"concept\": \"revenue\",\n        \"label\": \"Revenue\",\n        \"unit\": null,\n        \"axis\": \"duration\",\n        \"cells\": [\n          {\n            \"value\": \"416161000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-9dcdc944204c5bf9814362f4\",\n            \"missing\": false,\n            \"flags\": [],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 1,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2025-10-31T10:01:26Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-25-000079\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"391035000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-da629b4520aa515e99090a1e\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 2,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2024-11-01T10:01:36Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-24-000123\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"383285000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-1c05d7f4861450ff8b49698f\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 3,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2023-11-02T22:08:27Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-23-000106\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"394328000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-a3364c1d488f500698970e65\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 3,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2022-10-27T22:01:14Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-22-000108\",\n            \"form_type\": \"10-K\"\n          }\n        ]\n      },\n      {\n        \"concept\": \"cost_of_revenue\",\n        \"label\": \"Cost of revenue\",\n        \"unit\": null,\n        \"axis\": \"duration\",\n        \"cells\": [\n          {\n            \"value\": \"220960000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-4f18a77b055b5d508e0f04a2\",\n            \"missing\": false,\n            \"flags\": [],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 1,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2025-10-31T10:01:26Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-25-000079\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"210352000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-21981aac4bf4587e950152c9\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 2,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2024-11-01T10:01:36Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-24-000123\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"214137000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-73497dc0927c5c1da63f4e1a\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 3,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2023-11-02T22:08:27Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-23-000106\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"223546000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-447e8720465f526a9364ece7\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 3,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2022-10-27T22:01:14Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-22-000108\",\n            \"form_type\": \"10-K\"\n          }\n        ]\n      },\n      {\n        \"concept\": \"gross_profit\",\n        \"label\": \"Gross profit\",\n        \"unit\": null,\n        \"axis\": \"duration\",\n        \"cells\": [\n          {\n            \"value\": \"195201000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-ccf03eb526c451d38627eba9\",\n            \"missing\": false,\n            \"flags\": [],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 1,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2025-10-31T10:01:26Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-25-000079\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"180683000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-4495591979485294ab8e54b6\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 2,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2024-11-01T10:01:36Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-24-000123\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"169148000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-9871efcd7b5352eba1dabe30\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 3,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2023-11-02T22:08:27Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-23-000106\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"170782000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-f206143876115dfe882464ca\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 3,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2022-10-27T22:01:14Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-22-000108\",\n            \"form_type\": \"10-K\"\n          }\n        ]\n      },\n      {\n        \"concept\": \"operating_expenses\",\n        \"label\": \"Operating expenses\",\n        \"unit\": null,\n        \"axis\": \"duration\",\n        \"cells\": [\n          {\n            \"value\": \"62151000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-fc1cfeded6a45965a67ce36a\",\n            \"missing\": false,\n            \"flags\": [],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 1,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2025-10-31T10:01:26Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-25-000079\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"57467000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-3cae295da11d59a099d78b10\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 2,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2024-11-01T10:01:36Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-24-000123\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"54847000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-f529247f3cd65d9abbaa0c13\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 3,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2023-11-02T22:08:27Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-23-000106\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"51345000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-478ec4f48cd35c8682e6a308\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 3,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2022-10-27T22:01:14Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-22-000108\",\n            \"form_type\": \"10-K\"\n          }\n        ]\n      },\n      {\n        \"concept\": \"research_and_development\",\n        \"label\": \"Research and development expense\",\n        \"unit\": null,\n        \"axis\": \"duration\",\n        \"cells\": [\n          {\n            \"value\": \"34550000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-48d7d9cb9e245914b3106f28\",\n            \"missing\": false,\n            \"flags\": [],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 1,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2025-10-31T10:01:26Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-25-000079\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"31370000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-47943e45ca9b53f4b3cb0b6c\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 2,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2024-11-01T10:01:36Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-24-000123\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"29915000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-8678a9ee494e545eaafe1f29\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 3,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2023-11-02T22:08:27Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-23-000106\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"26251000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-d6fc37c258155dbc998e97f2\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 3,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2022-10-27T22:01:14Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-22-000108\",\n            \"form_type\": \"10-K\"\n          }\n        ]\n      },\n      {\n        \"concept\": \"selling_general_administrative\",\n        \"label\": \"Selling, general and administrative expense\",\n        \"unit\": null,\n        \"axis\": \"duration\",\n        \"cells\": [\n          {\n            \"value\": \"27601000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-34c205e721ec55058172e6a9\",\n            \"missing\": false,\n            \"flags\": [],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 1,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2025-10-31T10:01:26Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-25-000079\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"26097000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-a19debe0aff55b6cba0ae523\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 2,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2024-11-01T10:01:36Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-24-000123\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"24932000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-4f4d3f28e3ca5e348434436b\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 3,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2023-11-02T22:08:27Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-23-000106\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"25094000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-331610ee7c38537fb3bbda64\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 3,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2022-10-27T22:01:14Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-22-000108\",\n            \"form_type\": \"10-K\"\n          }\n        ]\n      },\n      {\n        \"concept\": \"operating_income\",\n        \"label\": \"Operating income\",\n        \"unit\": null,\n        \"axis\": \"duration\",\n        \"cells\": [\n          {\n            \"value\": \"133050000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-51bbad65c3065a1dbbab32d8\",\n            \"missing\": false,\n            \"flags\": [],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 1,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2025-10-31T10:01:26Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-25-000079\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"123216000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-cf002d0753e851b1b56ea591\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 2,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2024-11-01T10:01:36Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-24-000123\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"114301000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-dc64a586b95e57769c162f2d\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 3,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2023-11-02T22:08:27Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-23-000106\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"119437000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-87c0eaaf7b8454359161e5d9\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 3,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2022-10-27T22:01:14Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-22-000108\",\n            \"form_type\": \"10-K\"\n          }\n        ]\n      },\n      {\n        \"concept\": \"pretax_income\",\n        \"label\": \"Income before income taxes\",\n        \"unit\": null,\n        \"axis\": \"duration\",\n        \"cells\": [\n          {\n            \"value\": \"132729000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-2563dd0ccd0158aaaee40df3\",\n            \"missing\": false,\n            \"flags\": [],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 1,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2025-10-31T10:01:26Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-25-000079\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"123485000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-03385453eb5a51c0847259ef\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 2,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2024-11-01T10:01:36Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-24-000123\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"113736000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-a755451f6353534784ead697\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 3,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2023-11-02T22:08:27Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-23-000106\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"119103000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-b46fb982d1c05d9b9285ea10\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 3,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2022-10-27T22:01:14Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-22-000108\",\n            \"form_type\": \"10-K\"\n          }\n        ]\n      },\n      {\n        \"concept\": \"income_tax_expense\",\n        \"label\": \"Income tax expense\",\n        \"unit\": null,\n        \"axis\": \"duration\",\n        \"cells\": [\n          {\n            \"value\": \"20719000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-16821874e4d35847bbf300c8\",\n            \"missing\": false,\n            \"flags\": [],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 1,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2025-10-31T10:01:26Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-25-000079\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"29749000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-86d4741848115fb098a884c8\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 2,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2024-11-01T10:01:36Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-24-000123\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"16741000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-87619a7166b25f5ea1d0fb9f\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 3,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2023-11-02T22:08:27Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-23-000106\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"19300000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-c675beaa83db5b20809dedb0\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 3,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2022-10-27T22:01:14Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-22-000108\",\n            \"form_type\": \"10-K\"\n          }\n        ]\n      },\n      {\n        \"concept\": \"net_income\",\n        \"label\": \"Net income\",\n        \"unit\": null,\n        \"axis\": \"duration\",\n        \"cells\": [\n          {\n            \"value\": \"112010000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-181895810e5e5821980d576d\",\n            \"missing\": false,\n            \"flags\": [],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 1,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2025-10-31T10:01:26Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-25-000079\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"93736000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-9f20cb634d4e57cd999cc883\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 2,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2024-11-01T10:01:36Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-24-000123\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"96995000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-461b38ce628f56e7b6ce5ec7\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 3,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2023-11-02T22:08:27Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-23-000106\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"99803000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-c1a1c09a318f57229578e67c\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 3,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2022-10-27T22:01:14Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-22-000108\",\n            \"form_type\": \"10-K\"\n          }\n        ]\n      },\n      {\n        \"concept\": \"eps_basic\",\n        \"label\": \"Basic earnings per share\",\n        \"unit\": null,\n        \"axis\": \"duration\",\n        \"cells\": [\n          {\n            \"value\": \"7.49\",\n            \"unit\": \"USD/shares\",\n            \"evidence_id\": \"EV-d2daaad81a4d55ffa2ec7c0c\",\n            \"missing\": false,\n            \"flags\": [],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 1,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2025-10-31T10:01:26Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-25-000079\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"6.11\",\n            \"unit\": \"USD/shares\",\n            \"evidence_id\": \"EV-1b6a27b1d56c56d99600b270\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 2,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2024-11-01T10:01:36Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-24-000123\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"6.16\",\n            \"unit\": \"USD/shares\",\n            \"evidence_id\": \"EV-8896fd3962215bcbb2b8eaf7\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 3,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2023-11-02T22:08:27Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-23-000106\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"6.15\",\n            \"unit\": \"USD/shares\",\n            \"evidence_id\": \"EV-14ee6a35ff3653df935faa58\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 3,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2022-10-27T22:01:14Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-22-000108\",\n            \"form_type\": \"10-K\"\n          }\n        ]\n      },\n      {\n        \"concept\": \"eps_diluted\",\n        \"label\": \"Diluted earnings per share\",\n        \"unit\": null,\n        \"axis\": \"duration\",\n        \"cells\": [\n          {\n            \"value\": \"7.46\",\n            \"unit\": \"USD/shares\",\n            \"evidence_id\": \"EV-8bea984838c454dfb3d925fe\",\n            \"missing\": false,\n            \"flags\": [],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 1,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2025-10-31T10:01:26Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-25-000079\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"6.08\",\n            \"unit\": \"USD/shares\",\n            \"evidence_id\": \"EV-dd42ca3a8ad05f29a8b671fe\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 2,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2024-11-01T10:01:36Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-24-000123\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"6.13\",\n            \"unit\": \"USD/shares\",\n            \"evidence_id\": \"EV-054b185be1ce5bfd9f2b7c21\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 3,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2023-11-02T22:08:27Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-23-000106\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"6.11\",\n            \"unit\": \"USD/shares\",\n            \"evidence_id\": \"EV-560e7e2df0505287b6567c7b\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 3,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2022-10-27T22:01:14Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-22-000108\",\n            \"form_type\": \"10-K\"\n          }\n        ]\n      },\n      {\n        \"concept\": \"weighted_average_shares_diluted\",\n        \"label\": \"Weighted average diluted shares\",\n        \"unit\": null,\n        \"axis\": \"duration\",\n        \"cells\": [\n          {\n            \"value\": \"15004697000\",\n            \"unit\": \"shares\",\n            \"evidence_id\": \"EV-1fef8b04e656523bbc547478\",\n            \"missing\": false,\n            \"flags\": [],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 1,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2025-10-31T10:01:26Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-25-000079\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"15408095000\",\n            \"unit\": \"shares\",\n            \"evidence_id\": \"EV-b1ee9f2d6b2b5c46835fb7a9\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 2,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2024-11-01T10:01:36Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-24-000123\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"15812547000\",\n            \"unit\": \"shares\",\n            \"evidence_id\": \"EV-b184faf10058528ebaf54d0b\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 3,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2023-11-02T22:08:27Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-23-000106\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"16325819000\",\n            \"unit\": \"shares\",\n            \"evidence_id\": \"EV-5b5b816befe55b7686b090af\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 3,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2022-10-27T22:01:14Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-22-000108\",\n            \"form_type\": \"10-K\"\n          }\n        ]\n      },\n      {\n        \"concept\": \"interest_expense\",\n        \"label\": \"Interest expense\",\n        \"unit\": null,\n        \"axis\": \"duration\",\n        \"cells\": [\n          {\n            \"value\": null,\n            \"unit\": null,\n            \"missing\": true\n          },\n          {\n            \"value\": null,\n            \"unit\": null,\n            \"missing\": true\n          },\n          {\n            \"value\": \"3933000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-200520c0735751de9594c4f4\",\n            \"missing\": false,\n            \"flags\": [],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 1,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2023-11-02T22:08:27Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-23-000106\",\n            \"form_type\": \"10-K\"\n          },\n          {\n            \"value\": \"2931000000\",\n            \"unit\": \"USD\",\n            \"evidence_id\": \"EV-62c635b71c4d5d3a9ff6d0ae\",\n            \"missing\": false,\n            \"flags\": [\n              \"multiple_versions\"\n            ],\n            \"revision_kind\": \"original\",\n            \"revision_count\": 2,\n            \"derivation_kind\": \"source_observation\",\n            \"derivation_rule\": null,\n            \"availability_time\": \"2022-10-27T22:01:14Z\",\n            \"availability_precision\": \"exact\",\n            \"quality\": \"verified\",\n            \"accession_number\": \"0000320193-22-000108\",\n            \"form_type\": \"10-K\"\n          }\n        ]\n      }\n    ],\n    \"units_note\": \"magnitudes as reported; ratios computed from these values carry their own formula\",\n    \"schema\": \"atlas.terminal.v1\"\n  },\n  \"provenance\": {\n    \"policy\": \"each cell carries an evidence_id, availability time and precision; excluded_unknown_availability counts facts Atlas refused to place\",\n    \"magnitudes_as_reported\": true\n  }\n}"
+            }
+          ],
+          "structuredContent": {
+            "schema": "atlas.mcp.company_financials.v1",
+            "statement": {
+              "issuer": {
+                "issuer_id": "ISS-CIK0000320193",
+                "legal_name": "Apple Inc.",
+                "cik": "0000320193"
+              },
+              "statement": "income",
+              "period": "FY",
+              "as_of": "2026-11-29T23:24:51Z",
+              "mode": "public_available",
+              "policy": "atlas.select.point_in_time.v2",
+              "completeness": "complete_for_query",
+              "excluded_not_yet_available": 0,
+              "excluded_unknown_availability": 0,
+              "contradictions": [],
+              "notes": [],
+              "columns": [
+                {
+                  "period_end": "2025-09-27",
+                  "period_start": "2024-09-29",
+                  "fiscal_year": 2025,
+                  "fiscal_period": "FY",
+                  "revision_kind": "original",
+                  "accession_number": "0000320193-25-000079"
+                },
+                {
+                  "period_end": "2024-09-28",
+                  "period_start": "2023-10-01",
+                  "fiscal_year": 2024,
+                  "fiscal_period": "FY",
+                  "revision_kind": "original",
+                  "accession_number": "0000320193-24-000123"
+                },
+                {
+                  "period_end": "2023-09-30",
+                  "period_start": "2022-09-25",
+                  "fiscal_year": 2023,
+                  "fiscal_period": "FY",
+                  "revision_kind": "original",
+                  "accession_number": "0000320193-23-000106"
+                },
+                {
+                  "period_end": "2022-09-24",
+                  "period_start": "2021-09-26",
+                  "fiscal_year": 2022,
+                  "fiscal_period": "FY",
+                  "revision_kind": "original",
+                  "accession_number": "0000320193-22-000108"
+                }
+              ],
+              "rows": [
+                {
+                  "concept": "revenue",
+                  "label": "Revenue",
+                  "unit": null,
+                  "axis": "duration",
+                  "cells": [
+                    {
+                      "value": "416161000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-9dcdc944204c5bf9814362f4",
+                      "missing": false,
+                      "flags": [],
+                      "revision_kind": "original",
+                      "revision_count": 1,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2025-10-31T10:01:26Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-25-000079",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "391035000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-da629b4520aa515e99090a1e",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 2,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2024-11-01T10:01:36Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-24-000123",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "383285000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-1c05d7f4861450ff8b49698f",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 3,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2023-11-02T22:08:27Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-23-000106",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "394328000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-a3364c1d488f500698970e65",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 3,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2022-10-27T22:01:14Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-22-000108",
+                      "form_type": "10-K"
+                    }
+                  ]
+                },
+                {
+                  "concept": "cost_of_revenue",
+                  "label": "Cost of revenue",
+                  "unit": null,
+                  "axis": "duration",
+                  "cells": [
+                    {
+                      "value": "220960000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-4f18a77b055b5d508e0f04a2",
+                      "missing": false,
+                      "flags": [],
+                      "revision_kind": "original",
+                      "revision_count": 1,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2025-10-31T10:01:26Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-25-000079",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "210352000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-21981aac4bf4587e950152c9",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 2,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2024-11-01T10:01:36Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-24-000123",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "214137000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-73497dc0927c5c1da63f4e1a",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 3,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2023-11-02T22:08:27Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-23-000106",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "223546000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-447e8720465f526a9364ece7",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 3,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2022-10-27T22:01:14Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-22-000108",
+                      "form_type": "10-K"
+                    }
+                  ]
+                },
+                {
+                  "concept": "gross_profit",
+                  "label": "Gross profit",
+                  "unit": null,
+                  "axis": "duration",
+                  "cells": [
+                    {
+                      "value": "195201000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-ccf03eb526c451d38627eba9",
+                      "missing": false,
+                      "flags": [],
+                      "revision_kind": "original",
+                      "revision_count": 1,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2025-10-31T10:01:26Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-25-000079",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "180683000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-4495591979485294ab8e54b6",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 2,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2024-11-01T10:01:36Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-24-000123",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "169148000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-9871efcd7b5352eba1dabe30",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 3,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2023-11-02T22:08:27Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-23-000106",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "170782000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-f206143876115dfe882464ca",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 3,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2022-10-27T22:01:14Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-22-000108",
+                      "form_type": "10-K"
+                    }
+                  ]
+                },
+                {
+                  "concept": "operating_expenses",
+                  "label": "Operating expenses",
+                  "unit": null,
+                  "axis": "duration",
+                  "cells": [
+                    {
+                      "value": "62151000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-fc1cfeded6a45965a67ce36a",
+                      "missing": false,
+                      "flags": [],
+                      "revision_kind": "original",
+                      "revision_count": 1,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2025-10-31T10:01:26Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-25-000079",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "57467000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-3cae295da11d59a099d78b10",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 2,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2024-11-01T10:01:36Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-24-000123",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "54847000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-f529247f3cd65d9abbaa0c13",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 3,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2023-11-02T22:08:27Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-23-000106",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "51345000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-478ec4f48cd35c8682e6a308",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 3,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2022-10-27T22:01:14Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-22-000108",
+                      "form_type": "10-K"
+                    }
+                  ]
+                },
+                {
+                  "concept": "research_and_development",
+                  "label": "Research and development expense",
+                  "unit": null,
+                  "axis": "duration",
+                  "cells": [
+                    {
+                      "value": "34550000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-48d7d9cb9e245914b3106f28",
+                      "missing": false,
+                      "flags": [],
+                      "revision_kind": "original",
+                      "revision_count": 1,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2025-10-31T10:01:26Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-25-000079",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "31370000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-47943e45ca9b53f4b3cb0b6c",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 2,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2024-11-01T10:01:36Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-24-000123",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "29915000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-8678a9ee494e545eaafe1f29",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 3,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2023-11-02T22:08:27Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-23-000106",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "26251000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-d6fc37c258155dbc998e97f2",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 3,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2022-10-27T22:01:14Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-22-000108",
+                      "form_type": "10-K"
+                    }
+                  ]
+                },
+                {
+                  "concept": "selling_general_administrative",
+                  "label": "Selling, general and administrative expense",
+                  "unit": null,
+                  "axis": "duration",
+                  "cells": [
+                    {
+                      "value": "27601000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-34c205e721ec55058172e6a9",
+                      "missing": false,
+                      "flags": [],
+                      "revision_kind": "original",
+                      "revision_count": 1,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2025-10-31T10:01:26Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-25-000079",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "26097000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-a19debe0aff55b6cba0ae523",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 2,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2024-11-01T10:01:36Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-24-000123",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "24932000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-4f4d3f28e3ca5e348434436b",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 3,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2023-11-02T22:08:27Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-23-000106",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "25094000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-331610ee7c38537fb3bbda64",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 3,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2022-10-27T22:01:14Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-22-000108",
+                      "form_type": "10-K"
+                    }
+                  ]
+                },
+                {
+                  "concept": "operating_income",
+                  "label": "Operating income",
+                  "unit": null,
+                  "axis": "duration",
+                  "cells": [
+                    {
+                      "value": "133050000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-51bbad65c3065a1dbbab32d8",
+                      "missing": false,
+                      "flags": [],
+                      "revision_kind": "original",
+                      "revision_count": 1,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2025-10-31T10:01:26Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-25-000079",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "123216000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-cf002d0753e851b1b56ea591",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 2,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2024-11-01T10:01:36Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-24-000123",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "114301000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-dc64a586b95e57769c162f2d",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 3,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2023-11-02T22:08:27Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-23-000106",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "119437000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-87c0eaaf7b8454359161e5d9",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 3,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2022-10-27T22:01:14Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-22-000108",
+                      "form_type": "10-K"
+                    }
+                  ]
+                },
+                {
+                  "concept": "pretax_income",
+                  "label": "Income before income taxes",
+                  "unit": null,
+                  "axis": "duration",
+                  "cells": [
+                    {
+                      "value": "132729000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-2563dd0ccd0158aaaee40df3",
+                      "missing": false,
+                      "flags": [],
+                      "revision_kind": "original",
+                      "revision_count": 1,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2025-10-31T10:01:26Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-25-000079",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "123485000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-03385453eb5a51c0847259ef",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 2,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2024-11-01T10:01:36Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-24-000123",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "113736000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-a755451f6353534784ead697",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 3,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2023-11-02T22:08:27Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-23-000106",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "119103000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-b46fb982d1c05d9b9285ea10",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 3,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2022-10-27T22:01:14Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-22-000108",
+                      "form_type": "10-K"
+                    }
+                  ]
+                },
+                {
+                  "concept": "income_tax_expense",
+                  "label": "Income tax expense",
+                  "unit": null,
+                  "axis": "duration",
+                  "cells": [
+                    {
+                      "value": "20719000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-16821874e4d35847bbf300c8",
+                      "missing": false,
+                      "flags": [],
+                      "revision_kind": "original",
+                      "revision_count": 1,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2025-10-31T10:01:26Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-25-000079",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "29749000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-86d4741848115fb098a884c8",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 2,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2024-11-01T10:01:36Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-24-000123",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "16741000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-87619a7166b25f5ea1d0fb9f",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 3,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2023-11-02T22:08:27Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-23-000106",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "19300000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-c675beaa83db5b20809dedb0",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 3,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2022-10-27T22:01:14Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-22-000108",
+                      "form_type": "10-K"
+                    }
+                  ]
+                },
+                {
+                  "concept": "net_income",
+                  "label": "Net income",
+                  "unit": null,
+                  "axis": "duration",
+                  "cells": [
+                    {
+                      "value": "112010000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-181895810e5e5821980d576d",
+                      "missing": false,
+                      "flags": [],
+                      "revision_kind": "original",
+                      "revision_count": 1,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2025-10-31T10:01:26Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-25-000079",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "93736000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-9f20cb634d4e57cd999cc883",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 2,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2024-11-01T10:01:36Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-24-000123",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "96995000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-461b38ce628f56e7b6ce5ec7",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 3,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2023-11-02T22:08:27Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-23-000106",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "99803000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-c1a1c09a318f57229578e67c",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 3,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2022-10-27T22:01:14Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-22-000108",
+                      "form_type": "10-K"
+                    }
+                  ]
+                },
+                {
+                  "concept": "eps_basic",
+                  "label": "Basic earnings per share",
+                  "unit": null,
+                  "axis": "duration",
+                  "cells": [
+                    {
+                      "value": "7.49",
+                      "unit": "USD/shares",
+                      "evidence_id": "EV-d2daaad81a4d55ffa2ec7c0c",
+                      "missing": false,
+                      "flags": [],
+                      "revision_kind": "original",
+                      "revision_count": 1,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2025-10-31T10:01:26Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-25-000079",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "6.11",
+                      "unit": "USD/shares",
+                      "evidence_id": "EV-1b6a27b1d56c56d99600b270",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 2,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2024-11-01T10:01:36Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-24-000123",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "6.16",
+                      "unit": "USD/shares",
+                      "evidence_id": "EV-8896fd3962215bcbb2b8eaf7",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 3,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2023-11-02T22:08:27Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-23-000106",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "6.15",
+                      "unit": "USD/shares",
+                      "evidence_id": "EV-14ee6a35ff3653df935faa58",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 3,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2022-10-27T22:01:14Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-22-000108",
+                      "form_type": "10-K"
+                    }
+                  ]
+                },
+                {
+                  "concept": "eps_diluted",
+                  "label": "Diluted earnings per share",
+                  "unit": null,
+                  "axis": "duration",
+                  "cells": [
+                    {
+                      "value": "7.46",
+                      "unit": "USD/shares",
+                      "evidence_id": "EV-8bea984838c454dfb3d925fe",
+                      "missing": false,
+                      "flags": [],
+                      "revision_kind": "original",
+                      "revision_count": 1,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2025-10-31T10:01:26Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-25-000079",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "6.08",
+                      "unit": "USD/shares",
+                      "evidence_id": "EV-dd42ca3a8ad05f29a8b671fe",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 2,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2024-11-01T10:01:36Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-24-000123",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "6.13",
+                      "unit": "USD/shares",
+                      "evidence_id": "EV-054b185be1ce5bfd9f2b7c21",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 3,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2023-11-02T22:08:27Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-23-000106",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "6.11",
+                      "unit": "USD/shares",
+                      "evidence_id": "EV-560e7e2df0505287b6567c7b",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 3,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2022-10-27T22:01:14Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-22-000108",
+                      "form_type": "10-K"
+                    }
+                  ]
+                },
+                {
+                  "concept": "weighted_average_shares_diluted",
+                  "label": "Weighted average diluted shares",
+                  "unit": null,
+                  "axis": "duration",
+                  "cells": [
+                    {
+                      "value": "15004697000",
+                      "unit": "shares",
+                      "evidence_id": "EV-1fef8b04e656523bbc547478",
+                      "missing": false,
+                      "flags": [],
+                      "revision_kind": "original",
+                      "revision_count": 1,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2025-10-31T10:01:26Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-25-000079",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "15408095000",
+                      "unit": "shares",
+                      "evidence_id": "EV-b1ee9f2d6b2b5c46835fb7a9",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 2,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2024-11-01T10:01:36Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-24-000123",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "15812547000",
+                      "unit": "shares",
+                      "evidence_id": "EV-b184faf10058528ebaf54d0b",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 3,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2023-11-02T22:08:27Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-23-000106",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "16325819000",
+                      "unit": "shares",
+                      "evidence_id": "EV-5b5b816befe55b7686b090af",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 3,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2022-10-27T22:01:14Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-22-000108",
+                      "form_type": "10-K"
+                    }
+                  ]
+                },
+                {
+                  "concept": "interest_expense",
+                  "label": "Interest expense",
+                  "unit": null,
+                  "axis": "duration",
+                  "cells": [
+                    {
+                      "value": null,
+                      "unit": null,
+                      "missing": true
+                    },
+                    {
+                      "value": null,
+                      "unit": null,
+                      "missing": true
+                    },
+                    {
+                      "value": "3933000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-200520c0735751de9594c4f4",
+                      "missing": false,
+                      "flags": [],
+                      "revision_kind": "original",
+                      "revision_count": 1,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2023-11-02T22:08:27Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-23-000106",
+                      "form_type": "10-K"
+                    },
+                    {
+                      "value": "2931000000",
+                      "unit": "USD",
+                      "evidence_id": "EV-62c635b71c4d5d3a9ff6d0ae",
+                      "missing": false,
+                      "flags": [
+                        "multiple_versions"
+                      ],
+                      "revision_kind": "original",
+                      "revision_count": 2,
+                      "derivation_kind": "source_observation",
+                      "derivation_rule": null,
+                      "availability_time": "2022-10-27T22:01:14Z",
+                      "availability_precision": "exact",
+                      "quality": "verified",
+                      "accession_number": "0000320193-22-000108",
+                      "form_type": "10-K"
+                    }
+                  ]
+                }
+              ],
+              "units_note": "magnitudes as reported; ratios computed from these values carry their own formula",
+              "schema": "atlas.terminal.v1"
+            },
+            "provenance": {
+              "policy": "each cell carries an evidence_id, availability time and precision; excluded_unknown_availability counts facts Atlas refused to place",
+              "magnitudes_as_reported": true
+            }
+          },
+          "isError": false
+        }
+      }
+    },
+    {
+      "method": "tools/call",
+      "id": 6,
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 6,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"schema\": \"atlas.mcp.model_run.v1\",\n  \"run\": {\n    \"run_id\": \"RUN-cd61279e82207a31034077d6\",\n    \"model\": \"Gross margin\",\n    \"version\": \"1.0.0\",\n    \"fingerprint\": \"b2b3f2b8ad7a0082332619e04c3a6dada9a49536aeae3e841bb54380f2963d6e\",\n    \"outputs\": {\n      \"margin\": 0.3864851441759911\n    },\n    \"exact_outputs\": {\n      \"margin\": {\n        \"kind\": \"decimal\",\n        \"value\": \"0.3864851441759911186420871191\"\n      }\n    },\n    \"trace\": [\n      {\n        \"position\": 0,\n        \"node\": \"gross_profit\",\n        \"op\": \"input\",\n        \"type\": \"Money[USD]\",\n        \"status\": \"input\",\n        \"duration_ms\": 0.0074,\n        \"value_digest\": \"fb87a83672a967ab\"\n      },\n      {\n        \"position\": 1,\n        \"node\": \"revenue\",\n        \"op\": \"input\",\n        \"type\": \"Money[USD]\",\n        \"status\": \"input\",\n        \"duration_ms\": 0.0022,\n        \"value_digest\": \"a3f5aa24f055cc51\"\n      },\n      {\n        \"position\": 2,\n        \"node\": \"e0\",\n        \"op\": \"div\",\n        \"type\": \"Ratio\",\n        \"status\": \"computed\",\n        \"duration_ms\": 2.2915,\n        \"value_digest\": \"6e33fe4b9cf3028d\"\n      }\n    ],\n    \"manifest\": {\n      \"run_id\": \"RUN-cd61279e82207a31034077d6\",\n      \"fingerprint\": \"b2b3f2b8ad7a0082332619e04c3a6dada9a49536aeae3e841bb54380f2963d6e\",\n      \"model\": \"Gross margin\",\n      \"model_version\": \"1.0.0\",\n      \"compiler_version\": \"atlas.fec.compiler.v1\",\n      \"ir_version\": \"atlas.fec.ir.v1\",\n      \"operator_versions\": {\n        \"abs\": \"atlas.fec.operators.v1\",\n        \"add\": \"atlas.fec.operators.v1\",\n        \"after_tax_cost_impact\": \"atlas.fec.operators.v1\",\n        \"bond_macaulay_duration\": \"atlas.fec.operators.v1\",\n        \"bond_price\": \"atlas.fec.operators.v1\",\n        \"delta\": \"atlas.fec.operators.v1\",\n        \"diff\": \"atlas.fec.operators.v1\",\n        \"discount\": \"atlas.fec.operators.v1\",\n        \"discount_factor\": \"atlas.fec.operators.v1\",\n        \"div\": \"atlas.fec.operators.v1\",\n        \"energy_cost_impact\": \"atlas.fec.operators.v1\",\n        \"forecast_series\": \"atlas.fec.operators.v1\",\n        \"growth\": \"atlas.fec.operators.v1\",\n        \"margin_impact\": \"atlas.fec.operators.v1\",\n        \"max\": \"atlas.fec.operators.v1\",\n        \"mean\": \"atlas.fec.operators.v1\",\n        \"min\": \"atlas.fec.operators.v1\",\n        \"mul\": \"atlas.fec.operators.v1\",\n        \"neg\": \"atlas.fec.operators.v1\",\n        \"npv\": \"atlas.fec.operators.v1\",\n        \"option_greek\": \"atlas.fec.operators.v1\",\n        \"option_price\": \"atlas.fec.operators.v1\",\n        \"portfolio_variance\": \"atlas.fec.operators.v1\",\n        \"portfolio_volatility\": \"atlas.fec.operators.v1\",\n        \"pow\": \"atlas.fec.operators.v1\",\n        \"probability_brier\": \"atlas.fec.operators.v1\",\n        \"probability_calibration_error\": \"atlas.fec.operators.v1\",\n        \"probability_log_loss\": \"atlas.fec.operators.v1\",\n        \"risk_contributions\": \"atlas.fec.operators.v1\",\n        \"sub\": \"atlas.fec.operators.v1\",\n        \"sum\": \"atlas.fec.operators.v1\",\n        \"terminal_value\": \"atlas.fec.operators.v1\"\n      },\n      \"as_of\": null,\n      \"mode\": null,\n      \"inputs_sha256\": \"aad41243e9be4b4a4252ac560c81899ea7e438898ee34b19ae8d657423af35a8\",\n      \"inputs\": {\n        \"gross_profit\": {\n          \"kind\": \"decimal\",\n          \"value\": \"13229000000\"\n        },\n        \"revenue\": {\n          \"kind\": \"decimal\",\n          \"value\": \"34229000000\"\n        }\n      },\n      \"evidence_ids\": [],\n      \"assumptions\": [],\n      \"node_count\": 3,\n      \"cache_hits\": 0,\n      \"cache_misses\": 1,\n      \"duration_ms\": 2.411,\n      \"created_at\": \"2026-11-29T23:24:51Z\"\n    },\n    \"status\": \"succeeded\"\n  },\n  \"compiled\": {\n    \"name\": \"Gross margin\",\n    \"version\": \"1.0.0\",\n    \"fingerprint\": \"b2b3f2b8ad7a0082332619e04c3a6dada9a49536aeae3e841bb54380f2963d6e\",\n    \"ir_version\": \"atlas.fec.ir.v1\",\n    \"compiler_version\": \"atlas.fec.compiler.v1\",\n    \"nodes\": [\n      {\n        \"id\": \"gross_profit\",\n        \"op\": \"input\",\n        \"inputs\": [],\n        \"params\": {\n          \"name\": \"gross_profit\"\n        },\n        \"type\": {\n          \"kind\": \"money\",\n          \"currency\": \"USD\"\n        },\n        \"label\": \"gross_profit\"\n      },\n      {\n        \"id\": \"revenue\",\n        \"op\": \"input\",\n        \"inputs\": [],\n        \"params\": {\n          \"name\": \"revenue\"\n        },\n        \"type\": {\n          \"kind\": \"money\",\n          \"currency\": \"USD\"\n        },\n        \"label\": \"revenue\"\n      },\n      {\n        \"id\": \"e0\",\n        \"op\": \"div\",\n        \"inputs\": [\n          \"gross_profit\",\n          \"revenue\"\n        ],\n        \"params\": {},\n        \"type\": {\n          \"kind\": \"ratio\"\n        },\n        \"label\": null\n      }\n    ],\n    \"outputs\": {\n      \"margin\": \"e0\"\n    },\n    \"inputs\": {\n      \"gross_profit\": {\n        \"kind\": \"money\",\n        \"currency\": \"USD\"\n      },\n      \"revenue\": {\n        \"kind\": \"money\",\n        \"currency\": \"USD\"\n      }\n    },\n    \"plan\": [\n      {\n        \"position\": 0,\n        \"id\": \"gross_profit\",\n        \"op\": \"input\",\n        \"inputs\": [],\n        \"type\": {\n          \"kind\": \"money\",\n          \"currency\": \"USD\"\n        },\n        \"operator_version\": null\n      },\n      {\n        \"position\": 1,\n        \"id\": \"revenue\",\n        \"op\": \"input\",\n        \"inputs\": [],\n        \"type\": {\n          \"kind\": \"money\",\n          \"currency\": \"USD\"\n        },\n        \"operator_version\": null\n      },\n      {\n        \"position\": 2,\n        \"id\": \"e0\",\n        \"op\": \"div\",\n        \"inputs\": [\n          \"gross_profit\",\n          \"revenue\"\n        ],\n        \"type\": {\n          \"kind\": \"ratio\"\n        },\n        \"operator_version\": \"atlas.fec.operators.v1\"\n      }\n    ],\n    \"diagnostics\": [],\n    \"metadata\": {\n      \"as_of\": null,\n      \"mode\": null,\n      \"assumptions\": [],\n      \"evidence_ids\": []\n    },\n    \"schema\": \"atlas.model.v1\"\n  },\n  \"persisted\": false\n}"
+            }
+          ],
+          "structuredContent": {
+            "schema": "atlas.mcp.model_run.v1",
+            "run": {
+              "run_id": "RUN-cd61279e82207a31034077d6",
+              "model": "Gross margin",
+              "version": "1.0.0",
+              "fingerprint": "b2b3f2b8ad7a0082332619e04c3a6dada9a49536aeae3e841bb54380f2963d6e",
+              "outputs": {
+                "margin": 0.3864851441759911
+              },
+              "exact_outputs": {
+                "margin": {
+                  "kind": "decimal",
+                  "value": "0.3864851441759911186420871191"
+                }
+              },
+              "trace": [
+                {
+                  "position": 0,
+                  "node": "gross_profit",
+                  "op": "input",
+                  "type": "Money[USD]",
+                  "status": "input",
+                  "duration_ms": 0.0074,
+                  "value_digest": "fb87a83672a967ab"
+                },
+                {
+                  "position": 1,
+                  "node": "revenue",
+                  "op": "input",
+                  "type": "Money[USD]",
+                  "status": "input",
+                  "duration_ms": 0.0022,
+                  "value_digest": "a3f5aa24f055cc51"
+                },
+                {
+                  "position": 2,
+                  "node": "e0",
+                  "op": "div",
+                  "type": "Ratio",
+                  "status": "computed",
+                  "duration_ms": 2.2915,
+                  "value_digest": "6e33fe4b9cf3028d"
+                }
+              ],
+              "manifest": {
+                "run_id": "RUN-cd61279e82207a31034077d6",
+                "fingerprint": "b2b3f2b8ad7a0082332619e04c3a6dada9a49536aeae3e841bb54380f2963d6e",
+                "model": "Gross margin",
+                "model_version": "1.0.0",
+                "compiler_version": "atlas.fec.compiler.v1",
+                "ir_version": "atlas.fec.ir.v1",
+                "operator_versions": {
+                  "abs": "atlas.fec.operators.v1",
+                  "add": "atlas.fec.operators.v1",
+                  "after_tax_cost_impact": "atlas.fec.operators.v1",
+                  "bond_macaulay_duration": "atlas.fec.operators.v1",
+                  "bond_price": "atlas.fec.operators.v1",
+                  "delta": "atlas.fec.operators.v1",
+                  "diff": "atlas.fec.operators.v1",
+                  "discount": "atlas.fec.operators.v1",
+                  "discount_factor": "atlas.fec.operators.v1",
+                  "div": "atlas.fec.operators.v1",
+                  "energy_cost_impact": "atlas.fec.operators.v1",
+                  "forecast_series": "atlas.fec.operators.v1",
+                  "growth": "atlas.fec.operators.v1",
+                  "margin_impact": "atlas.fec.operators.v1",
+                  "max": "atlas.fec.operators.v1",
+                  "mean": "atlas.fec.operators.v1",
+                  "min": "atlas.fec.operators.v1",
+                  "mul": "atlas.fec.operators.v1",
+                  "neg": "atlas.fec.operators.v1",
+                  "npv": "atlas.fec.operators.v1",
+                  "option_greek": "atlas.fec.operators.v1",
+                  "option_price": "atlas.fec.operators.v1",
+                  "portfolio_variance": "atlas.fec.operators.v1",
+                  "portfolio_volatility": "atlas.fec.operators.v1",
+                  "pow": "atlas.fec.operators.v1",
+                  "probability_brier": "atlas.fec.operators.v1",
+                  "probability_calibration_error": "atlas.fec.operators.v1",
+                  "probability_log_loss": "atlas.fec.operators.v1",
+                  "risk_contributions": "atlas.fec.operators.v1",
+                  "sub": "atlas.fec.operators.v1",
+                  "sum": "atlas.fec.operators.v1",
+                  "terminal_value": "atlas.fec.operators.v1"
+                },
+                "as_of": null,
+                "mode": null,
+                "inputs_sha256": "aad41243e9be4b4a4252ac560c81899ea7e438898ee34b19ae8d657423af35a8",
+                "inputs": {
+                  "gross_profit": {
+                    "kind": "decimal",
+                    "value": "13229000000"
+                  },
+                  "revenue": {
+                    "kind": "decimal",
+                    "value": "34229000000"
+                  }
+                },
+                "evidence_ids": [],
+                "assumptions": [],
+                "node_count": 3,
+                "cache_hits": 0,
+                "cache_misses": 1,
+                "duration_ms": 2.411,
+                "created_at": "2026-11-29T23:24:51Z"
+              },
+              "status": "succeeded"
+            },
+            "compiled": {
+              "name": "Gross margin",
+              "version": "1.0.0",
+              "fingerprint": "b2b3f2b8ad7a0082332619e04c3a6dada9a49536aeae3e841bb54380f2963d6e",
+              "ir_version": "atlas.fec.ir.v1",
+              "compiler_version": "atlas.fec.compiler.v1",
+              "nodes": [
+                {
+                  "id": "gross_profit",
+                  "op": "input",
+                  "inputs": [],
+                  "params": {
+                    "name": "gross_profit"
+                  },
+                  "type": {
+                    "kind": "money",
+                    "currency": "USD"
+                  },
+                  "label": "gross_profit"
+                },
+                {
+                  "id": "revenue",
+                  "op": "input",
+                  "inputs": [],
+                  "params": {
+                    "name": "revenue"
+                  },
+                  "type": {
+                    "kind": "money",
+                    "currency": "USD"
+                  },
+                  "label": "revenue"
+                },
+                {
+                  "id": "e0",
+                  "op": "div",
+                  "inputs": [
+                    "gross_profit",
+                    "revenue"
+                  ],
+                  "params": {},
+                  "type": {
+                    "kind": "ratio"
+                  },
+                  "label": null
+                }
+              ],
+              "outputs": {
+                "margin": "e0"
+              },
+              "inputs": {
+                "gross_profit": {
+                  "kind": "money",
+                  "currency": "USD"
+                },
+                "revenue": {
+                  "kind": "money",
+                  "currency": "USD"
+                }
+              },
+              "plan": [
+                {
+                  "position": 0,
+                  "id": "gross_profit",
+                  "op": "input",
+                  "inputs": [],
+                  "type": {
+                    "kind": "money",
+                    "currency": "USD"
+                  },
+                  "operator_version": null
+                },
+                {
+                  "position": 1,
+                  "id": "revenue",
+                  "op": "input",
+                  "inputs": [],
+                  "type": {
+                    "kind": "money",
+                    "currency": "USD"
+                  },
+                  "operator_version": null
+                },
+                {
+                  "position": 2,
+                  "id": "e0",
+                  "op": "div",
+                  "inputs": [
+                    "gross_profit",
+                    "revenue"
+                  ],
+                  "type": {
+                    "kind": "ratio"
+                  },
+                  "operator_version": "atlas.fec.operators.v1"
+                }
+              ],
+              "diagnostics": [],
+              "metadata": {
+                "as_of": null,
+                "mode": null,
+                "assumptions": [],
+                "evidence_ids": []
+              },
+              "schema": "atlas.model.v1"
+            },
+            "persisted": false
+          },
+          "isError": false
+        }
+      }
+    },
+    {
+      "method": "tools/call",
+      "id": 7,
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 7,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"error\": {\n    \"code\": \"authorization_required\",\n    \"message\": \"persisting a model run is a mutation; restart the server with --allow-mutations\",\n    \"context\": {}\n  }\n}"
+            }
+          ],
+          "structuredContent": {
+            "error": {
+              "code": "authorization_required",
+              "message": "persisting a model run is a mutation; restart the server with --allow-mutations",
+              "context": {}
+            }
+          },
+          "isError": true
+        }
+      }
+    },
+    {
+      "method": "tools/call",
+      "id": 8,
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 8,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"error\": {\n    \"code\": \"unknown_entity\",\n    \"message\": \"ticker is not known to Atlas (ticker='NOSUCHTICKER')\",\n    \"context\": {\n      \"ticker\": \"NOSUCHTICKER\"\n    }\n  }\n}"
+            }
+          ],
+          "structuredContent": {
+            "error": {
+              "code": "unknown_entity",
+              "message": "ticker is not known to Atlas (ticker='NOSUCHTICKER')",
+              "context": {
+                "ticker": "NOSUCHTICKER"
+              }
+            }
+          },
+          "isError": true
+        }
+      }
+    }
+  ],
+  "schema": "atlas.release.mcp_standalone.v1",
+  "platform": "Linux-7.0.0-38-generic-x86_64-with-glibc2.39",
+  "python": "3.12.3",
+  "wheel": "atlas_quant-0.2.0b2-py3-none-any.whl",
+  "generated_at": "2026-11-29T23:24:51Z",
+  "policy": "a base installation (no extras) must serve MCP over stdio: no HTTP server, no Node, no frontend build"
+}

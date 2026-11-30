@@ -1,6 +1,6 @@
 # User guide
 
-A working guide to the Atlas v0.2.0-beta.2 command line and terminal. It documents what exists; for
+A working guide to the Atlas v0.3.0-beta.1 command line and terminal. It documents what exists; for
 what does not, see [known limitations](KNOWN_LIMITATIONS.md).
 
 ## Mental model

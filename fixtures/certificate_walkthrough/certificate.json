@@ -1,0 +1,181 @@
+{
+  "research_question": "What were net sales in 2022?",
+  "normalized_requirement": {
+    "operator": "lookup",
+    "concept": "revenue",
+    "metric": "Net sales",
+    "period": "2022",
+    "answer_type": "reported_value"
+  },
+  "issuer_identity": {
+    "schema": "atlas.research_certificate.issuer.v1",
+    "issuer_id": "ISS-FOCUS-CERT",
+    "cik": "0000000031",
+    "issuer_name": "Synthetic Fixture Co",
+    "reporting_entity_scope": "consolidated"
+  },
+  "reporting_entity_scope": "consolidated",
+  "information_cutoff": "2024-01-01T00:00:00Z",
+  "vintage_selection_policy": "filing whose own period is the requested year; disagreements refused",
+  "selected_sources": [
+    {
+      "document_id": "DOC-916d13acf8ed4d51",
+      "accession": "0000000031-24-000099",
+      "document_sha256": "f42bebc428eea3bd06e0e5d5319ff6ca244df20e1a4cd74784127036654cc5ae",
+      "primary_document_url": "https://www.sec.gov/Archives/0000000031-24-000099.htm",
+      "form_type": "10-K",
+      "table_id": "TAB-1660e252d7d3f702",
+      "unit_id": "UNI-1660e252d7d3f702",
+      "cell_id": "CELL-1b5db487be41b4c8",
+      "source_table_sha256": "27ae822310ad44a1ce4fd06c29769a07be4f235b0918603a67303c56cf196179",
+      "availability_time": "2023-02-10T12:15:00Z",
+      "availability_precision": "unknown",
+      "availability_is_estimated": true,
+      "rights": "public_domain"
+    }
+  ],
+  "financial_concepts": [
+    "revenue"
+  ],
+  "typed_computation": {
+    "formula": "lookup(cell)",
+    "answer_type": "reported_value",
+    "operator": "lookup",
+    "operator_version": "atlas.fec.compiler.v1",
+    "engine_version": "10.1.0",
+    "fec": {
+      "compiler_version": "atlas.fec.compiler.v1",
+      "model_fingerprint": "acd517361db11ea4c7334bce040c43309747c5e88ebce821a63023b212e42b46",
+      "run_id": "RUN-254183445254176508b629be",
+      "operator_versions": {
+        "abs": "atlas.fec.operators.v1",
+        "add": "atlas.fec.operators.v1",
+        "after_tax_cost_impact": "atlas.fec.operators.v1",
+        "bond_macaulay_duration": "atlas.fec.operators.v1",
+        "bond_price": "atlas.fec.operators.v1",
+        "delta": "atlas.fec.operators.v1",
+        "diff": "atlas.fec.operators.v1",
+        "discount": "atlas.fec.operators.v1",
+        "discount_factor": "atlas.fec.operators.v1",
+        "div": "atlas.fec.operators.v1",
+        "energy_cost_impact": "atlas.fec.operators.v1",
+        "forecast_series": "atlas.fec.operators.v1",
+        "growth": "atlas.fec.operators.v1",
+        "margin_impact": "atlas.fec.operators.v1",
+        "max": "atlas.fec.operators.v1",
+        "mean": "atlas.fec.operators.v1",
+        "min": "atlas.fec.operators.v1",
+        "mul": "atlas.fec.operators.v1",
+        "neg": "atlas.fec.operators.v1",
+        "npv": "atlas.fec.operators.v1",
+        "option_greek": "atlas.fec.operators.v1",
+        "option_price": "atlas.fec.operators.v1",
+        "portfolio_variance": "atlas.fec.operators.v1",
+        "portfolio_volatility": "atlas.fec.operators.v1",
+        "pow": "atlas.fec.operators.v1",
+        "probability_brier": "atlas.fec.operators.v1",
+        "probability_calibration_error": "atlas.fec.operators.v1",
+        "probability_log_loss": "atlas.fec.operators.v1",
+        "risk_contributions": "atlas.fec.operators.v1",
+        "sub": "atlas.fec.operators.v1",
+        "sum": "atlas.fec.operators.v1",
+        "terminal_value": "atlas.fec.operators.v1"
+      },
+      "plan": {
+        "schema_version": "atlas.model.v1",
+        "name": "Reported value",
+        "version": "1.0.0",
+        "interface": "graph",
+        "inputs": [
+          {
+            "name": "value",
+            "type": "Scalar",
+            "required": true
+          }
+        ],
+        "nodes": [],
+        "outputs": {
+          "value": "value"
+        }
+      },
+      "trace": [
+        {
+          "position": 0,
+          "node": "value",
+          "op": "input",
+          "type": "Scalar",
+          "status": "input",
+          "duration_ms": 0.0037,
+          "value_digest": "79d930274c58aba8"
+        }
+      ]
+    },
+    "execution_fingerprint": "acd517361db11ea4c7334bce040c43309747c5e88ebce821a63023b212e42b46"
+  },
+  "input_bindings": [
+    {
+      "issuer_id": "ISS-FOCUS-CERT",
+      "concept": "revenue",
+      "document_id": "DOC-916d13acf8ed4d51",
+      "accession": "0000000031-24-000099",
+      "document_sha256": "f42bebc428eea3bd06e0e5d5319ff6ca244df20e1a4cd74784127036654cc5ae",
+      "table_id": "TAB-1660e252d7d3f702",
+      "unit_id": "UNI-1660e252d7d3f702",
+      "cell_id": "CELL-1b5db487be41b4c8",
+      "row": 1,
+      "column": 1,
+      "row_label": "Net sales",
+      "column_label": "2022",
+      "period": "2022",
+      "currency": null,
+      "scale": 6,
+      "value": "34229",
+      "raw": "34,229",
+      "source_table_sha256": "27ae822310ad44a1ce4fd06c29769a07be4f235b0918603a67303c56cf196179",
+      "statement_title": "CONSOLIDATED STATEMENTS OF INCOME",
+      "statement_family": "income",
+      "entity_scope": "consolidated",
+      "availability_time": "2023-02-10T12:15:00Z",
+      "availability_precision": "unknown",
+      "availability_is_estimated": true,
+      "rights": "public_domain",
+      "resolver_version": "10.1.0",
+      "rationale": "label match score 6.50; statement=income/consolidated; period=2022; scale=6"
+    }
+  ],
+  "result": {
+    "value": "34229.00",
+    "value_exact": "34229",
+    "display_places": 2,
+    "economic_amount": "34229000000",
+    "unit": {
+      "kind": null,
+      "scale": 6
+    },
+    "currency": null,
+    "period": "2022"
+  },
+  "independent_verification": {
+    "independent_recomputation": true,
+    "method": "Fraction verifier over raw text vs FEC execution",
+    "verifier_version": "9.6.4",
+    "rounding_policy": "typed_half_up_by_answer_type",
+    "display_places": 2
+  },
+  "assumptions": [
+    "Selected cells are the consolidated primary statement for the requested concept.",
+    "Printed scale metadata on the statement applies to every bound cell."
+  ],
+  "limitations": [
+    "Value is quoted from one verified cell bound by the resolver.",
+    "Computed values are never presented as quoted filings; the source cells are the authoritative statement.",
+    "Display rounding is applied only after exact verification; intermediates stay exact.",
+    "At least one selected source has no observed public-release instant (DOC-916d13acf8ed4d51): its availability_time is a modelled upper bound recorded with precision 'unknown'. This certificate therefore does not establish that the document was public at any earlier instant than that bound.",
+    "The certificate fingerprint proves internal consistency only. It is not a signature, it confers no authority on the values it covers, and it cannot detect an attacker who recomputes it over altered inputs.",
+    "Source authenticity and semantic intent require independent evidence: verify with atlas.research.certificate_verify against a pinned source manifest and the original document bytes."
+  ],
+  "schema": "atlas.research_certificate.v1",
+  "certificate_version": "1.1.0",
+  "issued_at": "2026-11-29T23:22:07Z",
+  "certificate_fingerprint": "8190ebff771f2e69d59c116b0fe5e6d75a9904bffdbe96241388cdf30e4c7d69"
+}

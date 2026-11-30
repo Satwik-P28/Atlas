@@ -183,7 +183,10 @@ def _npv_execute(args: Sequence[Any], params: dict[str, Any]) -> Decimal:
         raise ValueError(f"unknown discounting convention {convention!r}")
     total = Decimal(0)
     for index, cash in enumerate(series):
-        exponent = Decimal(index + 1) + (Decimal("0.5") if convention == "mid_year" else Decimal(0))
+        # Year ``index + 1``. End-year cash arrives at t; mid-year cash arrives half a period
+        # earlier, at t - 0.5. Discounting a mid-year flow at t + 0.5 (the earlier behaviour)
+        # pushed every flow a full year too far back.
+        exponent = Decimal(index) + (Decimal("0.5") if convention == "mid_year" else Decimal(1))
         factor = (Decimal(1) + rate) ** exponent
         total += cash / factor
     return total
@@ -215,7 +218,9 @@ def _discount_execute(args: Sequence[Any], params: dict[str, Any]) -> Decimal:
     if rate <= -1:
         raise ValueError("discount rate must be greater than -100%")
     convention = str(params.get("convention", "end_year"))
-    exponent = periods + (Decimal("0.5") if convention == "mid_year" else Decimal(0))
+    # A terminal value is stated at the end of the final forecast year. Under the mid-year
+    # convention the final flow arrives half a period earlier, so the terminal value does too.
+    exponent = periods - (Decimal("0.5") if convention == "mid_year" else Decimal(0))
     return value / ((Decimal(1) + rate) ** exponent)
 
 

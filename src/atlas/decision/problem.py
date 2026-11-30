@@ -43,8 +43,12 @@ FEASIBILITY_SCHEMA = "atlas.decision.feasibility.v1"
 #: enough that a genuinely indefinite matrix is rejected.
 DEFAULT_TOLERANCE = 1e-8
 
-#: Tolerance on the minimum eigenvalue as a fraction of the largest eigenvalue. A sample
-#: covariance from fewer observations than assets is singular but still admissible.
+#: Tolerance on the minimum eigenvalue, taken as a fraction of ``max(|lambda_max|, 1)``. A sample
+#: covariance from fewer observations than assets is singular but still admissible, so a negative
+#: eigenvalue is only refused when it is genuinely inconsistent rather than float64 round-off.
+#: The ``max(..., 1)`` floor matters: below unit scale the criterion is absolute, not relative, so
+#: a covariance of order 1e-4 is admitted with up to 1e-10 of indefiniteness (1e-6 relative). That
+#: is intentional for near-noise covariances; ``tests/test_singular_matrix_contract.py`` pins it.
 PSD_RTOL = 1e-10
 
 

@@ -1,0 +1,1723 @@
+{
+  "built": {
+    "certificate": {
+      "research_question": "What were net sales in 2022?",
+      "normalized_requirement": {
+        "operator": "lookup",
+        "concept": "revenue",
+        "metric": "Net sales",
+        "period": "2022",
+        "answer_type": "reported_value"
+      },
+      "issuer_identity": {
+        "schema": "atlas.research_certificate.issuer.v1",
+        "issuer_id": "ISS-FOCUS-CERT",
+        "cik": "0000000031",
+        "issuer_name": "Synthetic Fixture Co",
+        "reporting_entity_scope": "consolidated"
+      },
+      "reporting_entity_scope": "consolidated",
+      "information_cutoff": "2024-01-01T00:00:00Z",
+      "vintage_selection_policy": "filing whose own period is the requested year; disagreements refused",
+      "selected_sources": [
+        {
+          "document_id": "DOC-916d13acf8ed4d51",
+          "accession": "0000000031-24-000099",
+          "document_sha256": "f42bebc428eea3bd06e0e5d5319ff6ca244df20e1a4cd74784127036654cc5ae",
+          "primary_document_url": "https://www.sec.gov/Archives/0000000031-24-000099.htm",
+          "form_type": "10-K",
+          "table_id": "TAB-1660e252d7d3f702",
+          "unit_id": "UNI-1660e252d7d3f702",
+          "cell_id": "CELL-1b5db487be41b4c8",
+          "source_table_sha256": "27ae822310ad44a1ce4fd06c29769a07be4f235b0918603a67303c56cf196179",
+          "availability_time": "2023-02-10T12:15:00Z",
+          "availability_precision": "unknown",
+          "availability_is_estimated": true,
+          "rights": "public_domain"
+        }
+      ],
+      "financial_concepts": [
+        "revenue"
+      ],
+      "typed_computation": {
+        "formula": "lookup(cell)",
+        "answer_type": "reported_value",
+        "operator": "lookup",
+        "operator_version": "atlas.fec.compiler.v1",
+        "engine_version": "10.1.0",
+        "fec": {
+          "compiler_version": "atlas.fec.compiler.v1",
+          "model_fingerprint": "acd517361db11ea4c7334bce040c43309747c5e88ebce821a63023b212e42b46",
+          "run_id": "RUN-254183445254176508b629be",
+          "operator_versions": {
+            "abs": "atlas.fec.operators.v1",
+            "add": "atlas.fec.operators.v1",
+            "after_tax_cost_impact": "atlas.fec.operators.v1",
+            "bond_macaulay_duration": "atlas.fec.operators.v1",
+            "bond_price": "atlas.fec.operators.v1",
+            "delta": "atlas.fec.operators.v1",
+            "diff": "atlas.fec.operators.v1",
+            "discount": "atlas.fec.operators.v1",
+            "discount_factor": "atlas.fec.operators.v1",
+            "div": "atlas.fec.operators.v1",
+            "energy_cost_impact": "atlas.fec.operators.v1",
+            "forecast_series": "atlas.fec.operators.v1",
+            "growth": "atlas.fec.operators.v1",
+            "margin_impact": "atlas.fec.operators.v1",
+            "max": "atlas.fec.operators.v1",
+            "mean": "atlas.fec.operators.v1",
+            "min": "atlas.fec.operators.v1",
+            "mul": "atlas.fec.operators.v1",
+            "neg": "atlas.fec.operators.v1",
+            "npv": "atlas.fec.operators.v1",
+            "option_greek": "atlas.fec.operators.v1",
+            "option_price": "atlas.fec.operators.v1",
+            "portfolio_variance": "atlas.fec.operators.v1",
+            "portfolio_volatility": "atlas.fec.operators.v1",
+            "pow": "atlas.fec.operators.v1",
+            "probability_brier": "atlas.fec.operators.v1",
+            "probability_calibration_error": "atlas.fec.operators.v1",
+            "probability_log_loss": "atlas.fec.operators.v1",
+            "risk_contributions": "atlas.fec.operators.v1",
+            "sub": "atlas.fec.operators.v1",
+            "sum": "atlas.fec.operators.v1",
+            "terminal_value": "atlas.fec.operators.v1"
+          },
+          "plan": {
+            "schema_version": "atlas.model.v1",
+            "name": "Reported value",
+            "version": "1.0.0",
+            "interface": "graph",
+            "inputs": [
+              {
+                "name": "value",
+                "type": "Scalar",
+                "required": true
+              }
+            ],
+            "nodes": [],
+            "outputs": {
+              "value": "value"
+            }
+          },
+          "trace": [
+            {
+              "position": 0,
+              "node": "value",
+              "op": "input",
+              "type": "Scalar",
+              "status": "input",
+              "duration_ms": 0.0037,
+              "value_digest": "79d930274c58aba8"
+            }
+          ]
+        },
+        "execution_fingerprint": "acd517361db11ea4c7334bce040c43309747c5e88ebce821a63023b212e42b46"
+      },
+      "input_bindings": [
+        {
+          "issuer_id": "ISS-FOCUS-CERT",
+          "concept": "revenue",
+          "document_id": "DOC-916d13acf8ed4d51",
+          "accession": "0000000031-24-000099",
+          "document_sha256": "f42bebc428eea3bd06e0e5d5319ff6ca244df20e1a4cd74784127036654cc5ae",
+          "table_id": "TAB-1660e252d7d3f702",
+          "unit_id": "UNI-1660e252d7d3f702",
+          "cell_id": "CELL-1b5db487be41b4c8",
+          "row": 1,
+          "column": 1,
+          "row_label": "Net sales",
+          "column_label": "2022",
+          "period": "2022",
+          "currency": null,
+          "scale": 6,
+          "value": "34229",
+          "raw": "34,229",
+          "source_table_sha256": "27ae822310ad44a1ce4fd06c29769a07be4f235b0918603a67303c56cf196179",
+          "statement_title": "CONSOLIDATED STATEMENTS OF INCOME",
+          "statement_family": "income",
+          "entity_scope": "consolidated",
+          "availability_time": "2023-02-10T12:15:00Z",
+          "availability_precision": "unknown",
+          "availability_is_estimated": true,
+          "rights": "public_domain",
+          "resolver_version": "10.1.0",
+          "rationale": "label match score 6.50; statement=income/consolidated; period=2022; scale=6"
+        }
+      ],
+      "result": {
+        "value": "34229.00",
+        "value_exact": "34229",
+        "display_places": 2,
+        "economic_amount": "34229000000",
+        "unit": {
+          "kind": null,
+          "scale": 6
+        },
+        "currency": null,
+        "period": "2022"
+      },
+      "independent_verification": {
+        "independent_recomputation": true,
+        "method": "Fraction verifier over raw text vs FEC execution",
+        "verifier_version": "9.6.4",
+        "rounding_policy": "typed_half_up_by_answer_type",
+        "display_places": 2
+      },
+      "assumptions": [
+        "Selected cells are the consolidated primary statement for the requested concept.",
+        "Printed scale metadata on the statement applies to every bound cell."
+      ],
+      "limitations": [
+        "Value is quoted from one verified cell bound by the resolver.",
+        "Computed values are never presented as quoted filings; the source cells are the authoritative statement.",
+        "Display rounding is applied only after exact verification; intermediates stay exact.",
+        "At least one selected source has no observed public-release instant (DOC-916d13acf8ed4d51): its availability_time is a modelled upper bound recorded with precision 'unknown'. This certificate therefore does not establish that the document was public at any earlier instant than that bound.",
+        "The certificate fingerprint proves internal consistency only. It is not a signature, it confers no authority on the values it covers, and it cannot detect an attacker who recomputes it over altered inputs.",
+        "Source authenticity and semantic intent require independent evidence: verify with atlas.research.certificate_verify against a pinned source manifest and the original document bytes."
+      ],
+      "schema": "atlas.research_certificate.v1",
+      "certificate_version": "1.1.0",
+      "issued_at": "2026-11-29T23:22:07Z",
+      "certificate_fingerprint": "8190ebff771f2e69d59c116b0fe5e6d75a9904bffdbe96241388cdf30e4c7d69"
+    },
+    "manifest": {
+      "schema": "atlas.focus.source_manifest.v1",
+      "generated_at": "2024-01-01T00:00:00Z",
+      "documents": {
+        "0000000031-24-000099": {
+          "accession": "0000000031-24-000099",
+          "document_sha256": "f42bebc428eea3bd06e0e5d5319ff6ca244df20e1a4cd74784127036654cc5ae",
+          "form_type": "10-K",
+          "primary_document_url": "https://www.sec.gov/Archives/0000000031-24-000099.htm",
+          "issuer_id": "ISS-FOCUS-CERT",
+          "issuer_name": "Synthetic Fixture Co",
+          "cik": "0000000031",
+          "tables": [
+            "27ae822310ad44a1ce4fd06c29769a07be4f235b0918603a67303c56cf196179"
+          ],
+          "cells": [
+            {
+              "table_sha256": "27ae822310ad44a1ce4fd06c29769a07be4f235b0918603a67303c56cf196179",
+              "row": 1,
+              "column": 1,
+              "raw": "34,229",
+              "value": "34229",
+              "row_label": "Net sales",
+              "column_label": "2022",
+              "period": "2022",
+              "scale": 6,
+              "currency": null,
+              "concept": "revenue",
+              "statement_family": "income",
+              "availability_time": "2023-02-10T12:15:00Z"
+            }
+          ]
+        }
+      },
+      "limitations": [
+        "This manifest pins what the ingested documents contain. It is unsigned and is not a signature; it does not prove which bytes the SEC served.",
+        "Cells are keyed by content hash, row and column because document and table identifiers are regenerated on every ingestion."
+      ]
+    },
+    "binding": "ResolvedFinancialInput(issuer_id='ISS-FOCUS-CERT', concept='revenue', document_id='DOC-916d13acf8ed4d51', accession='0000000031-24-000099', table_id='TAB-1660e252d7d3f702', unit_id='UNI-1660e252d7d3f702', cell_id='CELL-1b5db487be41b4c8', row=1, column=1, row_label='Net sales', column_label='2022', period='2022', currency=None, scale=6, value='34229', raw='34,229', source_table_sha256='27ae822310ad44a1ce4fd06c29769a07be4f235b0918603a67303c56cf196179', statement_title='CONSOLIDATED STATEMENTS OF INCOME', statement_family='income', entity_scope='consolidated', availability_time='2023-02-10T12:15:00Z', availability_precision='unknown', rights='public_domain', resolver_version='10.1.0', rationale='label match score 6.50; statement=income/consolidated; period=2022; scale=6')",
+    "answer": {
+      "outcome": "answered",
+      "operator": "lookup",
+      "answer_type": "reported_value",
+      "value": "34229.00",
+      "value_exact": "34229",
+      "display_places": 2,
+      "economic_amount": "34229000000",
+      "unit": {
+        "kind": null,
+        "scale": 6
+      },
+      "currency": null,
+      "period": "2022",
+      "metric": "Net sales",
+      "formula": "lookup(cell)",
+      "operator_version": "atlas.fec.compiler.v1",
+      "engine_version": "10.1.0",
+      "inputs": [
+        {
+          "cell_id": "CELL-1b5db487be41b4c8",
+          "unit_id": "UNI-1660e252d7d3f702",
+          "table_id": "TAB-1660e252d7d3f702",
+          "document_id": "DOC-916d13acf8ed4d51",
+          "accession": "0000000031-24-000099",
+          "section_path": "",
+          "row": 1,
+          "column": 1,
+          "row_label": "Net sales",
+          "column_label": "2022",
+          "period": "2022",
+          "raw": "34,229",
+          "value": "34229",
+          "scale": 6,
+          "currency": null,
+          "document_sha256": "",
+          "statement_family": "income",
+          "entity_scope": "consolidated",
+          "unit_sha256": "27ae822310ad44a1ce4fd06c29769a07be4f235b0918603a67303c56cf196179",
+          "availability_time": "2023-02-10T12:15:00Z",
+          "availability_precision": "unknown",
+          "rights": "public_domain"
+        }
+      ],
+      "evidence": {
+        "requested_concept": "Net sales",
+        "resolved_concepts": [
+          "Net sales"
+        ],
+        "displayed_value": "34229.00",
+        "economic_value": "34229000000",
+        "unit": {
+          "kind": null,
+          "scale": 6
+        },
+        "period": "2022",
+        "accession": "0000000031-24-000099",
+        "statement": [
+          {
+            "family": "income",
+            "scope": "consolidated",
+            "title": "CONSOLIDATED STATEMENTS OF INCOME",
+            "table_id": "TAB-1660e252d7d3f702"
+          }
+        ],
+        "rows": [
+          {
+            "label": "Net sales",
+            "index": 1,
+            "printed_value": "34,229",
+            "column_header": "2022",
+            "period": "2022"
+          }
+        ],
+        "scale": 6,
+        "currency": null,
+        "document_sha256": [
+          ""
+        ],
+        "source_table_sha256": [
+          "27ae822310ad44a1ce4fd06c29769a07be4f235b0918603a67303c56cf196179"
+        ],
+        "arithmetic": null,
+        "limitations": [
+          "Value is quoted from one verified cell bound by the resolver."
+        ]
+      },
+      "verification_stages": {
+        "source_retrieval": "verified_cells_from_archived_document",
+        "semantic_selection": "resolved_concept_and_row",
+        "numerical_verification": "fec_vs_independent_fraction",
+        "final_validity": "verified_but_not_proven_correct"
+      },
+      "verification": {
+        "independent_recomputation": true,
+        "method": "Fraction verifier over raw text vs FEC execution",
+        "verifier_version": "9.6.4",
+        "rounding_policy": "typed_half_up_by_answer_type",
+        "display_places": 2
+      },
+      "fec": {
+        "compiler_version": "atlas.fec.compiler.v1",
+        "model_fingerprint": "acd517361db11ea4c7334bce040c43309747c5e88ebce821a63023b212e42b46",
+        "run_id": "RUN-254183445254176508b629be",
+        "operator_versions": {
+          "abs": "atlas.fec.operators.v1",
+          "add": "atlas.fec.operators.v1",
+          "after_tax_cost_impact": "atlas.fec.operators.v1",
+          "bond_macaulay_duration": "atlas.fec.operators.v1",
+          "bond_price": "atlas.fec.operators.v1",
+          "delta": "atlas.fec.operators.v1",
+          "diff": "atlas.fec.operators.v1",
+          "discount": "atlas.fec.operators.v1",
+          "discount_factor": "atlas.fec.operators.v1",
+          "div": "atlas.fec.operators.v1",
+          "energy_cost_impact": "atlas.fec.operators.v1",
+          "forecast_series": "atlas.fec.operators.v1",
+          "growth": "atlas.fec.operators.v1",
+          "margin_impact": "atlas.fec.operators.v1",
+          "max": "atlas.fec.operators.v1",
+          "mean": "atlas.fec.operators.v1",
+          "min": "atlas.fec.operators.v1",
+          "mul": "atlas.fec.operators.v1",
+          "neg": "atlas.fec.operators.v1",
+          "npv": "atlas.fec.operators.v1",
+          "option_greek": "atlas.fec.operators.v1",
+          "option_price": "atlas.fec.operators.v1",
+          "portfolio_variance": "atlas.fec.operators.v1",
+          "portfolio_volatility": "atlas.fec.operators.v1",
+          "pow": "atlas.fec.operators.v1",
+          "probability_brier": "atlas.fec.operators.v1",
+          "probability_calibration_error": "atlas.fec.operators.v1",
+          "probability_log_loss": "atlas.fec.operators.v1",
+          "risk_contributions": "atlas.fec.operators.v1",
+          "sub": "atlas.fec.operators.v1",
+          "sum": "atlas.fec.operators.v1",
+          "terminal_value": "atlas.fec.operators.v1"
+        },
+        "plan": {
+          "schema_version": "atlas.model.v1",
+          "name": "Reported value",
+          "version": "1.0.0",
+          "interface": "graph",
+          "inputs": [
+            {
+              "name": "value",
+              "type": "Scalar",
+              "required": true
+            }
+          ],
+          "nodes": [],
+          "outputs": {
+            "value": "value"
+          }
+        },
+        "trace": [
+          {
+            "position": 0,
+            "node": "value",
+            "op": "input",
+            "type": "Scalar",
+            "status": "input",
+            "duration_ms": 0.0037,
+            "value_digest": "79d930274c58aba8"
+          }
+        ]
+      },
+      "limitations": [
+        "Value is quoted from one verified cell bound by the resolver.",
+        "Computed values are never presented as quoted filings; the source cells are the authoritative statement.",
+        "Display rounding is applied only after exact verification; intermediates stay exact."
+      ],
+      "reproducibility_fingerprint": "dc004be7e510438b7fdfb4d35d6be2a770015f6b109625648ed8e7f3edf9de6f"
+    }
+  },
+  "cases": {
+    "arithmetic_only": {
+      "command": "atlas --json verify-certificate fixtures/certificate_walkthrough/certificate.json",
+      "exit": 0,
+      "payload": {
+        "certificate_fingerprint": "8190ebff771f2e69d59c116b0fe5e6d75a9904bffdbe96241388cdf30e4c7d69",
+        "checks": [
+          {
+            "check": "schema",
+            "detail": "expected atlas.research_certificate.v1, found 'atlas.research_certificate.v1'",
+            "passed": true
+          },
+          {
+            "check": "certificate_fingerprint",
+            "passed": true
+          },
+          {
+            "check": "bindings",
+            "detail": "no input bindings",
+            "passed": true
+          },
+          {
+            "check": "binding_objects",
+            "detail": "all input bindings must be objects",
+            "passed": true
+          },
+          {
+            "check": "operator",
+            "detail": "cannot resolve operator from {'operator': 'lookup', 'concept': 'revenue', 'metric': 'Net sales', 'period': '2022', 'answer_type': 'reported_value'}",
+            "passed": true
+          },
+          {
+            "check": "binding_count",
+            "detail": "lookup needs 1 inputs, certificate has 1",
+            "passed": true
+          },
+          {
+            "check": "result_fields_present",
+            "detail": [],
+            "passed": true
+          },
+          {
+            "check": "availability_present_0",
+            "detail": "binding has no availability time",
+            "passed": true
+          },
+          {
+            "check": "not_future_evidence_0",
+            "detail": "available 2023-02-10T12:15:00Z after cutoff 2024-01-01T00:00:00Z",
+            "passed": true
+          },
+          {
+            "check": "scale_present_0",
+            "detail": "scale must be an integer exponent between -12 and 18",
+            "passed": true
+          },
+          {
+            "check": "binding_scale_consistent",
+            "detail": "input scales ['6'] must agree",
+            "passed": true
+          },
+          {
+            "check": "independent_arithmetic",
+            "passed": true
+          },
+          {
+            "check": "exact_result",
+            "passed": true
+          },
+          {
+            "check": "economic_amount",
+            "detail": "claimed 34229000000, expected 34229000000",
+            "passed": true
+          },
+          {
+            "check": "binding_period_shape",
+            "detail": [
+              "2022"
+            ],
+            "passed": true
+          },
+          {
+            "check": "result_period",
+            "detail": "claimed '2022', inputs give '2022'",
+            "passed": true
+          },
+          {
+            "check": "binding_currency_consistent",
+            "detail": [
+              ""
+            ],
+            "passed": true
+          },
+          {
+            "check": "result_currency",
+            "detail": "claimed None, inputs carry None",
+            "passed": true
+          },
+          {
+            "check": "result_unit_scale",
+            "detail": "claimed 6, inputs give 6",
+            "passed": true
+          },
+          {
+            "check": "result_unit_kind",
+            "detail": "claimed None, expected ''",
+            "passed": true
+          },
+          {
+            "check": "requirement_objects",
+            "detail": "normalized_requirement and typed_computation must be objects",
+            "passed": true
+          },
+          {
+            "check": "operator_agreement",
+            "detail": "requirement 'lookup', computation 'lookup', resolved 'lookup'",
+            "passed": true
+          },
+          {
+            "check": "requirement_concept",
+            "detail": "requirement 'revenue', input 'revenue'",
+            "passed": true
+          },
+          {
+            "check": "requirement_period",
+            "detail": "requirement '2022', input '2022'",
+            "passed": true
+          },
+          {
+            "check": "financial_concepts",
+            "detail": "declared ['revenue'], bound ['revenue']",
+            "passed": true
+          },
+          {
+            "check": "answer_type",
+            "detail": "claimed 'reported_value' for 'lookup'",
+            "passed": true
+          },
+          {
+            "check": "reporting_scope",
+            "detail": "certificate 'consolidated', issuer 'consolidated', inputs ['consolidated']",
+            "passed": true
+          },
+          {
+            "check": "operator_version",
+            "detail": "operator_version missing",
+            "passed": true
+          },
+          {
+            "check": "execution_fingerprint",
+            "detail": "execution_fingerprint missing",
+            "passed": true
+          }
+        ],
+        "level": "ARITHMETIC_VERIFIED",
+        "limitations": [
+          "Requirement, computation, concept, scope and result metadata are checked for internal agreement only. Agreeing with each other does not establish that the concept or period is the economically correct reading of the statement.",
+          "No trusted source evidence was supplied. The computation matches the inputs the certificate carries; whether those inputs match the filing was not established."
+        ],
+        "method": "fraction_reimplementation_v2",
+        "path": "fixtures/certificate_walkthrough/certificate.json",
+        "problems": [],
+        "reasons": [],
+        "recomputed_value": "34229.00",
+        "schema": "atlas.research_certificate.verify.v1",
+        "semantic_status": {
+          "details": [
+            {
+              "binding": 0,
+              "column_label": "2022",
+              "period": "2022",
+              "state": "header_confirmed"
+            }
+          ],
+          "period_assignment": "header_confirmed"
+        },
+        "source_route": null,
+        "status": "arithmetic_only",
+        "verifier_version": "1.1.0"
+      }
+    },
+    "source_verified": {
+      "command": "atlas verify-certificate fixtures/certificate_walkthrough/certificate.json --manifest fixtures/certificate_walkthrough/manifest.json --snapshots fixtures/certificate_walkthrough/snapshots --strict",
+      "exit": 0,
+      "payload": {
+        "certificate_fingerprint": "8190ebff771f2e69d59c116b0fe5e6d75a9904bffdbe96241388cdf30e4c7d69",
+        "checks": [
+          {
+            "check": "schema",
+            "detail": "expected atlas.research_certificate.v1, found 'atlas.research_certificate.v1'",
+            "passed": true
+          },
+          {
+            "check": "certificate_fingerprint",
+            "passed": true
+          },
+          {
+            "check": "bindings",
+            "detail": "no input bindings",
+            "passed": true
+          },
+          {
+            "check": "binding_objects",
+            "detail": "all input bindings must be objects",
+            "passed": true
+          },
+          {
+            "check": "operator",
+            "detail": "cannot resolve operator from {'operator': 'lookup', 'concept': 'revenue', 'metric': 'Net sales', 'period': '2022', 'answer_type': 'reported_value'}",
+            "passed": true
+          },
+          {
+            "check": "binding_count",
+            "detail": "lookup needs 1 inputs, certificate has 1",
+            "passed": true
+          },
+          {
+            "check": "result_fields_present",
+            "detail": [],
+            "passed": true
+          },
+          {
+            "check": "availability_present_0",
+            "detail": "binding has no availability time",
+            "passed": true
+          },
+          {
+            "check": "not_future_evidence_0",
+            "detail": "available 2023-02-10T12:15:00Z after cutoff 2024-01-01T00:00:00Z",
+            "passed": true
+          },
+          {
+            "check": "scale_present_0",
+            "detail": "scale must be an integer exponent between -12 and 18",
+            "passed": true
+          },
+          {
+            "check": "binding_scale_consistent",
+            "detail": "input scales ['6'] must agree",
+            "passed": true
+          },
+          {
+            "check": "independent_arithmetic",
+            "passed": true
+          },
+          {
+            "check": "exact_result",
+            "passed": true
+          },
+          {
+            "check": "economic_amount",
+            "detail": "claimed 34229000000, expected 34229000000",
+            "passed": true
+          },
+          {
+            "check": "binding_period_shape",
+            "detail": [
+              "2022"
+            ],
+            "passed": true
+          },
+          {
+            "check": "result_period",
+            "detail": "claimed '2022', inputs give '2022'",
+            "passed": true
+          },
+          {
+            "check": "binding_currency_consistent",
+            "detail": [
+              ""
+            ],
+            "passed": true
+          },
+          {
+            "check": "result_currency",
+            "detail": "claimed None, inputs carry None",
+            "passed": true
+          },
+          {
+            "check": "result_unit_scale",
+            "detail": "claimed 6, inputs give 6",
+            "passed": true
+          },
+          {
+            "check": "result_unit_kind",
+            "detail": "claimed None, expected ''",
+            "passed": true
+          },
+          {
+            "check": "requirement_objects",
+            "detail": "normalized_requirement and typed_computation must be objects",
+            "passed": true
+          },
+          {
+            "check": "operator_agreement",
+            "detail": "requirement 'lookup', computation 'lookup', resolved 'lookup'",
+            "passed": true
+          },
+          {
+            "check": "requirement_concept",
+            "detail": "requirement 'revenue', input 'revenue'",
+            "passed": true
+          },
+          {
+            "check": "requirement_period",
+            "detail": "requirement '2022', input '2022'",
+            "passed": true
+          },
+          {
+            "check": "financial_concepts",
+            "detail": "declared ['revenue'], bound ['revenue']",
+            "passed": true
+          },
+          {
+            "check": "answer_type",
+            "detail": "claimed 'reported_value' for 'lookup'",
+            "passed": true
+          },
+          {
+            "check": "reporting_scope",
+            "detail": "certificate 'consolidated', issuer 'consolidated', inputs ['consolidated']",
+            "passed": true
+          },
+          {
+            "check": "operator_version",
+            "detail": "operator_version missing",
+            "passed": true
+          },
+          {
+            "check": "execution_fingerprint",
+            "detail": "execution_fingerprint missing",
+            "passed": true
+          },
+          {
+            "check": "single_source_document",
+            "detail": "all inputs must refer to the same accession, issuer and document",
+            "passed": true
+          },
+          {
+            "check": "manifest_document",
+            "detail": "accession is not pinned in the source manifest",
+            "passed": true
+          },
+          {
+            "check": "manifest_issuer_id",
+            "detail": "certificate issuer_id differs from pinned source",
+            "passed": true
+          },
+          {
+            "check": "manifest_cik",
+            "detail": "certificate cik differs from pinned source",
+            "passed": true
+          },
+          {
+            "check": "manifest_issuer_name",
+            "detail": "certificate issuer_name differs from pinned source",
+            "passed": true
+          },
+          {
+            "check": "binding_issuer",
+            "detail": "input binding issuer differs from pinned source",
+            "passed": true
+          },
+          {
+            "check": "selected_source_count",
+            "detail": "selected source records do not match bound inputs",
+            "passed": true
+          },
+          {
+            "check": "selected_accession_0",
+            "detail": "selected source accession differs from bound input",
+            "passed": true
+          },
+          {
+            "check": "selected_document_sha256_0",
+            "detail": "selected source document_sha256 differs from bound input",
+            "passed": true
+          },
+          {
+            "check": "selected_source_table_sha256_0",
+            "detail": "selected source source_table_sha256 differs from bound input",
+            "passed": true
+          },
+          {
+            "check": "selected_document_id_0",
+            "detail": "selected source document_id differs from bound input",
+            "passed": true
+          },
+          {
+            "check": "selected_table_id_0",
+            "detail": "selected source table_id differs from bound input",
+            "passed": true
+          },
+          {
+            "check": "selected_unit_id_0",
+            "detail": "selected source unit_id differs from bound input",
+            "passed": true
+          },
+          {
+            "check": "selected_cell_id_0",
+            "detail": "selected source cell_id differs from bound input",
+            "passed": true
+          },
+          {
+            "check": "selected_availability_time_0",
+            "detail": "selected source availability_time differs from bound input",
+            "passed": true
+          },
+          {
+            "check": "selected_rights_0",
+            "detail": "selected source rights differs from bound input",
+            "passed": true
+          },
+          {
+            "check": "manifest_source_form_type_0",
+            "detail": "selected source form_type differs from pinned document",
+            "passed": true
+          },
+          {
+            "check": "manifest_source_primary_document_url_0",
+            "detail": "selected source primary_document_url differs from pinned document",
+            "passed": true
+          },
+          {
+            "check": "document_digest_present",
+            "detail": "certificate does not record a document digest",
+            "passed": true
+          },
+          {
+            "check": "manifest_document_sha256",
+            "detail": "document digest differs from the pinned manifest",
+            "passed": true
+          },
+          {
+            "check": "manifest_issuer_id",
+            "detail": "pinned 'ISS-FOCUS-CERT' claimed 'ISS-FOCUS-CERT'",
+            "passed": true
+          },
+          {
+            "check": "manifest_cik",
+            "detail": "pinned '0000000031' claimed '0000000031'",
+            "passed": true
+          },
+          {
+            "check": "manifest_cell_0",
+            "detail": "cell ('27ae822310ad44a1ce4fd06c29769a07be4f235b0918603a67303c56cf196179', 1, 1) is not pinned",
+            "passed": true
+          },
+          {
+            "check": "manifest_raw_0",
+            "detail": "pinned '34,229' claimed '34,229'",
+            "passed": true
+          },
+          {
+            "check": "manifest_value_0",
+            "detail": "pinned '34229' claimed '34229'",
+            "passed": true
+          },
+          {
+            "check": "manifest_row_label_0",
+            "detail": "pinned 'Net sales' claimed 'Net sales'",
+            "passed": true
+          },
+          {
+            "check": "manifest_column_label_0",
+            "detail": "pinned '2022' claimed '2022'",
+            "passed": true
+          },
+          {
+            "check": "manifest_period_0",
+            "detail": "pinned '2022' claimed '2022'",
+            "passed": true
+          },
+          {
+            "check": "manifest_scale_0",
+            "detail": "pinned 6 claimed 6",
+            "passed": true
+          },
+          {
+            "check": "manifest_currency_0",
+            "detail": "pinned None claimed None",
+            "passed": true
+          },
+          {
+            "check": "manifest_concept_0",
+            "detail": "pinned 'revenue' claimed 'revenue'",
+            "passed": true
+          },
+          {
+            "check": "manifest_statement_family_0",
+            "detail": "pinned 'income' claimed 'income'",
+            "passed": true
+          },
+          {
+            "check": "manifest_availability_time_0",
+            "detail": "pinned '2023-02-10T12:15:00Z' claimed '2023-02-10T12:15:00Z'",
+            "passed": true
+          },
+          {
+            "check": "source_bytes_sha256",
+            "passed": true
+          },
+          {
+            "check": "source_table_0",
+            "passed": true
+          },
+          {
+            "check": "source_coordinates_0",
+            "detail": "row 1 column 1 outside the source table",
+            "passed": true
+          },
+          {
+            "check": "source_cell_text_0",
+            "detail": "source prints '34,229', certificate claims '34,229'",
+            "passed": true
+          },
+          {
+            "check": "source_arithmetic",
+            "detail": "source 34229.00 vs certificate 34229.00",
+            "passed": true
+          }
+        ],
+        "level": "SOURCE_VERIFIED",
+        "limitations": [
+          "Requirement, computation, concept, scope and result metadata are checked for internal agreement only. Agreeing with each other does not establish that the concept or period is the economically correct reading of the statement.",
+          "Source verification authenticates the printed cell, its coordinates, the document digest and the arithmetic. It does not prove the filing's publication time, that the resolved concept is the economically intended one, or that an unsigned manifest was authored honestly."
+        ],
+        "method": "fraction_reimplementation_v2",
+        "path": "fixtures/certificate_walkthrough/certificate.json",
+        "problems": [],
+        "reasons": [],
+        "recomputed_value": "34229.00",
+        "schema": "atlas.research_certificate.verify.v1",
+        "semantic_status": {
+          "details": [
+            {
+              "binding": 0,
+              "column_label": "2022",
+              "period": "2022",
+              "state": "header_confirmed"
+            }
+          ],
+          "period_assignment": "header_confirmed"
+        },
+        "source_route": "snapshot",
+        "status": "valid",
+        "verifier_version": "1.1.0"
+      }
+    },
+    "tampered_resigned": {
+      "command": "atlas verify-certificate fixtures/certificate_walkthrough/certificate.tampered.json --manifest fixtures/certificate_walkthrough/manifest.json --snapshots fixtures/certificate_walkthrough/snapshots",
+      "exit": 1,
+      "payload": {
+        "certificate_fingerprint": "246c0edc216bcdc99e731e99bb6cdd6d5b2ea30cae714c3ee73faa89c3f5f01f",
+        "checks": [
+          {
+            "check": "schema",
+            "detail": "expected atlas.research_certificate.v1, found 'atlas.research_certificate.v1'",
+            "passed": true
+          },
+          {
+            "check": "certificate_fingerprint",
+            "passed": true
+          },
+          {
+            "check": "bindings",
+            "detail": "no input bindings",
+            "passed": true
+          },
+          {
+            "check": "binding_objects",
+            "detail": "all input bindings must be objects",
+            "passed": true
+          },
+          {
+            "check": "operator",
+            "detail": "cannot resolve operator from {'operator': 'lookup', 'concept': 'revenue', 'metric': 'Net sales', 'period': '2022', 'answer_type': 'reported_value'}",
+            "passed": true
+          },
+          {
+            "check": "binding_count",
+            "detail": "lookup needs 1 inputs, certificate has 1",
+            "passed": true
+          },
+          {
+            "check": "result_fields_present",
+            "detail": [],
+            "passed": true
+          },
+          {
+            "check": "availability_present_0",
+            "detail": "binding has no availability time",
+            "passed": true
+          },
+          {
+            "check": "not_future_evidence_0",
+            "detail": "available 2023-02-10T12:15:00Z after cutoff 2024-01-01T00:00:00Z",
+            "passed": true
+          },
+          {
+            "check": "scale_present_0",
+            "detail": "scale must be an integer exponent between -12 and 18",
+            "passed": true
+          },
+          {
+            "check": "binding_scale_consistent",
+            "detail": "input scales ['6'] must agree",
+            "passed": true
+          },
+          {
+            "check": "independent_arithmetic",
+            "detail": "claimed '34,999' recomputed 34229.00",
+            "passed": false
+          }
+        ],
+        "level": "INVALID",
+        "limitations": [],
+        "method": "fraction_reimplementation_v2",
+        "path": "fixtures/certificate_walkthrough/certificate.tampered.json",
+        "problems": [
+          "independent_arithmetic:claimed '34,999' recomputed 34229.00"
+        ],
+        "reasons": [
+          "independent_arithmetic:claimed '34,999' recomputed 34229.00"
+        ],
+        "recomputed_value": "34229.00",
+        "schema": "atlas.research_certificate.verify.v1",
+        "semantic_status": null,
+        "source_route": null,
+        "status": "invalid",
+        "verifier_version": "1.1.0"
+      }
+    },
+    "altered_snapshot": {
+      "command": "atlas verify-certificate fixtures/certificate_walkthrough/certificate.json --manifest fixtures/certificate_walkthrough/manifest.json --snapshots fixtures/certificate_walkthrough/snapshots_altered",
+      "exit": 1,
+      "payload": {
+        "certificate_fingerprint": "8190ebff771f2e69d59c116b0fe5e6d75a9904bffdbe96241388cdf30e4c7d69",
+        "checks": [
+          {
+            "check": "schema",
+            "detail": "expected atlas.research_certificate.v1, found 'atlas.research_certificate.v1'",
+            "passed": true
+          },
+          {
+            "check": "certificate_fingerprint",
+            "passed": true
+          },
+          {
+            "check": "bindings",
+            "detail": "no input bindings",
+            "passed": true
+          },
+          {
+            "check": "binding_objects",
+            "detail": "all input bindings must be objects",
+            "passed": true
+          },
+          {
+            "check": "operator",
+            "detail": "cannot resolve operator from {'operator': 'lookup', 'concept': 'revenue', 'metric': 'Net sales', 'period': '2022', 'answer_type': 'reported_value'}",
+            "passed": true
+          },
+          {
+            "check": "binding_count",
+            "detail": "lookup needs 1 inputs, certificate has 1",
+            "passed": true
+          },
+          {
+            "check": "result_fields_present",
+            "detail": [],
+            "passed": true
+          },
+          {
+            "check": "availability_present_0",
+            "detail": "binding has no availability time",
+            "passed": true
+          },
+          {
+            "check": "not_future_evidence_0",
+            "detail": "available 2023-02-10T12:15:00Z after cutoff 2024-01-01T00:00:00Z",
+            "passed": true
+          },
+          {
+            "check": "scale_present_0",
+            "detail": "scale must be an integer exponent between -12 and 18",
+            "passed": true
+          },
+          {
+            "check": "binding_scale_consistent",
+            "detail": "input scales ['6'] must agree",
+            "passed": true
+          },
+          {
+            "check": "independent_arithmetic",
+            "passed": true
+          },
+          {
+            "check": "exact_result",
+            "passed": true
+          },
+          {
+            "check": "economic_amount",
+            "detail": "claimed 34229000000, expected 34229000000",
+            "passed": true
+          },
+          {
+            "check": "binding_period_shape",
+            "detail": [
+              "2022"
+            ],
+            "passed": true
+          },
+          {
+            "check": "result_period",
+            "detail": "claimed '2022', inputs give '2022'",
+            "passed": true
+          },
+          {
+            "check": "binding_currency_consistent",
+            "detail": [
+              ""
+            ],
+            "passed": true
+          },
+          {
+            "check": "result_currency",
+            "detail": "claimed None, inputs carry None",
+            "passed": true
+          },
+          {
+            "check": "result_unit_scale",
+            "detail": "claimed 6, inputs give 6",
+            "passed": true
+          },
+          {
+            "check": "result_unit_kind",
+            "detail": "claimed None, expected ''",
+            "passed": true
+          },
+          {
+            "check": "requirement_objects",
+            "detail": "normalized_requirement and typed_computation must be objects",
+            "passed": true
+          },
+          {
+            "check": "operator_agreement",
+            "detail": "requirement 'lookup', computation 'lookup', resolved 'lookup'",
+            "passed": true
+          },
+          {
+            "check": "requirement_concept",
+            "detail": "requirement 'revenue', input 'revenue'",
+            "passed": true
+          },
+          {
+            "check": "requirement_period",
+            "detail": "requirement '2022', input '2022'",
+            "passed": true
+          },
+          {
+            "check": "financial_concepts",
+            "detail": "declared ['revenue'], bound ['revenue']",
+            "passed": true
+          },
+          {
+            "check": "answer_type",
+            "detail": "claimed 'reported_value' for 'lookup'",
+            "passed": true
+          },
+          {
+            "check": "reporting_scope",
+            "detail": "certificate 'consolidated', issuer 'consolidated', inputs ['consolidated']",
+            "passed": true
+          },
+          {
+            "check": "operator_version",
+            "detail": "operator_version missing",
+            "passed": true
+          },
+          {
+            "check": "execution_fingerprint",
+            "detail": "execution_fingerprint missing",
+            "passed": true
+          },
+          {
+            "check": "single_source_document",
+            "detail": "all inputs must refer to the same accession, issuer and document",
+            "passed": true
+          },
+          {
+            "check": "manifest_document",
+            "detail": "accession is not pinned in the source manifest",
+            "passed": true
+          },
+          {
+            "check": "manifest_issuer_id",
+            "detail": "certificate issuer_id differs from pinned source",
+            "passed": true
+          },
+          {
+            "check": "manifest_cik",
+            "detail": "certificate cik differs from pinned source",
+            "passed": true
+          },
+          {
+            "check": "manifest_issuer_name",
+            "detail": "certificate issuer_name differs from pinned source",
+            "passed": true
+          },
+          {
+            "check": "binding_issuer",
+            "detail": "input binding issuer differs from pinned source",
+            "passed": true
+          },
+          {
+            "check": "selected_source_count",
+            "detail": "selected source records do not match bound inputs",
+            "passed": true
+          },
+          {
+            "check": "selected_accession_0",
+            "detail": "selected source accession differs from bound input",
+            "passed": true
+          },
+          {
+            "check": "selected_document_sha256_0",
+            "detail": "selected source document_sha256 differs from bound input",
+            "passed": true
+          },
+          {
+            "check": "selected_source_table_sha256_0",
+            "detail": "selected source source_table_sha256 differs from bound input",
+            "passed": true
+          },
+          {
+            "check": "selected_document_id_0",
+            "detail": "selected source document_id differs from bound input",
+            "passed": true
+          },
+          {
+            "check": "selected_table_id_0",
+            "detail": "selected source table_id differs from bound input",
+            "passed": true
+          },
+          {
+            "check": "selected_unit_id_0",
+            "detail": "selected source unit_id differs from bound input",
+            "passed": true
+          },
+          {
+            "check": "selected_cell_id_0",
+            "detail": "selected source cell_id differs from bound input",
+            "passed": true
+          },
+          {
+            "check": "selected_availability_time_0",
+            "detail": "selected source availability_time differs from bound input",
+            "passed": true
+          },
+          {
+            "check": "selected_rights_0",
+            "detail": "selected source rights differs from bound input",
+            "passed": true
+          },
+          {
+            "check": "manifest_source_form_type_0",
+            "detail": "selected source form_type differs from pinned document",
+            "passed": true
+          },
+          {
+            "check": "manifest_source_primary_document_url_0",
+            "detail": "selected source primary_document_url differs from pinned document",
+            "passed": true
+          },
+          {
+            "check": "document_digest_present",
+            "detail": "certificate does not record a document digest",
+            "passed": true
+          },
+          {
+            "check": "manifest_document_sha256",
+            "detail": "document digest differs from the pinned manifest",
+            "passed": true
+          },
+          {
+            "check": "manifest_issuer_id",
+            "detail": "pinned 'ISS-FOCUS-CERT' claimed 'ISS-FOCUS-CERT'",
+            "passed": true
+          },
+          {
+            "check": "manifest_cik",
+            "detail": "pinned '0000000031' claimed '0000000031'",
+            "passed": true
+          },
+          {
+            "check": "manifest_cell_0",
+            "detail": "cell ('27ae822310ad44a1ce4fd06c29769a07be4f235b0918603a67303c56cf196179', 1, 1) is not pinned",
+            "passed": true
+          },
+          {
+            "check": "manifest_raw_0",
+            "detail": "pinned '34,229' claimed '34,229'",
+            "passed": true
+          },
+          {
+            "check": "manifest_value_0",
+            "detail": "pinned '34229' claimed '34229'",
+            "passed": true
+          },
+          {
+            "check": "manifest_row_label_0",
+            "detail": "pinned 'Net sales' claimed 'Net sales'",
+            "passed": true
+          },
+          {
+            "check": "manifest_column_label_0",
+            "detail": "pinned '2022' claimed '2022'",
+            "passed": true
+          },
+          {
+            "check": "manifest_period_0",
+            "detail": "pinned '2022' claimed '2022'",
+            "passed": true
+          },
+          {
+            "check": "manifest_scale_0",
+            "detail": "pinned 6 claimed 6",
+            "passed": true
+          },
+          {
+            "check": "manifest_currency_0",
+            "detail": "pinned None claimed None",
+            "passed": true
+          },
+          {
+            "check": "manifest_concept_0",
+            "detail": "pinned 'revenue' claimed 'revenue'",
+            "passed": true
+          },
+          {
+            "check": "manifest_statement_family_0",
+            "detail": "pinned 'income' claimed 'income'",
+            "passed": true
+          },
+          {
+            "check": "manifest_availability_time_0",
+            "detail": "pinned '2023-02-10T12:15:00Z' claimed '2023-02-10T12:15:00Z'",
+            "passed": true
+          },
+          {
+            "check": "source_bytes_sha256",
+            "detail": "bytes hash to 1964f27b24fd700ec0ddf5d5e74c7802b1c96225b118ede8c4d82639963046a5",
+            "passed": false
+          }
+        ],
+        "level": "INVALID",
+        "limitations": [
+          "Requirement, computation, concept, scope and result metadata are checked for internal agreement only. Agreeing with each other does not establish that the concept or period is the economically correct reading of the statement."
+        ],
+        "method": "fraction_reimplementation_v2",
+        "path": "fixtures/certificate_walkthrough/certificate.json",
+        "problems": [
+          "source_bytes_sha256:bytes hash to 1964f27b24fd700ec0ddf5d5e74c7802b1c96225b118ede8c4d82639963046a5"
+        ],
+        "reasons": [
+          "source_bytes_sha256:bytes hash to 1964f27b24fd700ec0ddf5d5e74c7802b1c96225b118ede8c4d82639963046a5"
+        ],
+        "recomputed_value": "34229.00",
+        "schema": "atlas.research_certificate.verify.v1",
+        "semantic_status": {
+          "details": [
+            {
+              "binding": 0,
+              "column_label": "2022",
+              "period": "2022",
+              "state": "header_confirmed"
+            }
+          ],
+          "period_assignment": "header_confirmed"
+        },
+        "source_route": "snapshot",
+        "status": "invalid",
+        "verifier_version": "1.1.0"
+      }
+    }
+  },
+  "library_level": "SOURCE_VERIFIED",
+  "library_checks": [
+    {
+      "check": "schema",
+      "passed": true,
+      "detail": "expected atlas.research_certificate.v1, found 'atlas.research_certificate.v1'"
+    },
+    {
+      "check": "certificate_fingerprint",
+      "passed": true
+    },
+    {
+      "check": "bindings",
+      "passed": true,
+      "detail": "no input bindings"
+    },
+    {
+      "check": "binding_objects",
+      "passed": true,
+      "detail": "all input bindings must be objects"
+    },
+    {
+      "check": "operator",
+      "passed": true,
+      "detail": "cannot resolve operator from {'operator': 'lookup', 'concept': 'revenue', 'metric': 'Net sales', 'period': '2022', 'answer_type': 'reported_value'}"
+    },
+    {
+      "check": "binding_count",
+      "passed": true,
+      "detail": "lookup needs 1 inputs, certificate has 1"
+    },
+    {
+      "check": "result_fields_present",
+      "passed": true,
+      "detail": []
+    },
+    {
+      "check": "availability_present_0",
+      "passed": true,
+      "detail": "binding has no availability time"
+    },
+    {
+      "check": "not_future_evidence_0",
+      "passed": true,
+      "detail": "available 2023-02-10T12:15:00Z after cutoff 2024-01-01T00:00:00Z"
+    },
+    {
+      "check": "scale_present_0",
+      "passed": true,
+      "detail": "scale must be an integer exponent between -12 and 18"
+    },
+    {
+      "check": "binding_scale_consistent",
+      "passed": true,
+      "detail": "input scales ['6'] must agree"
+    },
+    {
+      "check": "independent_arithmetic",
+      "passed": true
+    },
+    {
+      "check": "exact_result",
+      "passed": true
+    },
+    {
+      "check": "economic_amount",
+      "passed": true,
+      "detail": "claimed 34229000000, expected 34229000000"
+    },
+    {
+      "check": "binding_period_shape",
+      "passed": true,
+      "detail": [
+        "2022"
+      ]
+    },
+    {
+      "check": "result_period",
+      "passed": true,
+      "detail": "claimed '2022', inputs give '2022'"
+    },
+    {
+      "check": "binding_currency_consistent",
+      "passed": true,
+      "detail": [
+        ""
+      ]
+    },
+    {
+      "check": "result_currency",
+      "passed": true,
+      "detail": "claimed None, inputs carry None"
+    },
+    {
+      "check": "result_unit_scale",
+      "passed": true,
+      "detail": "claimed 6, inputs give 6"
+    },
+    {
+      "check": "result_unit_kind",
+      "passed": true,
+      "detail": "claimed None, expected ''"
+    },
+    {
+      "check": "requirement_objects",
+      "passed": true,
+      "detail": "normalized_requirement and typed_computation must be objects"
+    },
+    {
+      "check": "operator_agreement",
+      "passed": true,
+      "detail": "requirement 'lookup', computation 'lookup', resolved 'lookup'"
+    },
+    {
+      "check": "requirement_concept",
+      "passed": true,
+      "detail": "requirement 'revenue', input 'revenue'"
+    },
+    {
+      "check": "requirement_period",
+      "passed": true,
+      "detail": "requirement '2022', input '2022'"
+    },
+    {
+      "check": "financial_concepts",
+      "passed": true,
+      "detail": "declared ['revenue'], bound ['revenue']"
+    },
+    {
+      "check": "answer_type",
+      "passed": true,
+      "detail": "claimed 'reported_value' for 'lookup'"
+    },
+    {
+      "check": "reporting_scope",
+      "passed": true,
+      "detail": "certificate 'consolidated', issuer 'consolidated', inputs ['consolidated']"
+    },
+    {
+      "check": "operator_version",
+      "passed": true,
+      "detail": "operator_version missing"
+    },
+    {
+      "check": "execution_fingerprint",
+      "passed": true,
+      "detail": "execution_fingerprint missing"
+    },
+    {
+      "check": "single_source_document",
+      "passed": true,
+      "detail": "all inputs must refer to the same accession, issuer and document"
+    },
+    {
+      "check": "manifest_document",
+      "passed": true,
+      "detail": "accession is not pinned in the source manifest"
+    },
+    {
+      "check": "manifest_issuer_id",
+      "passed": true,
+      "detail": "certificate issuer_id differs from pinned source"
+    },
+    {
+      "check": "manifest_cik",
+      "passed": true,
+      "detail": "certificate cik differs from pinned source"
+    },
+    {
+      "check": "manifest_issuer_name",
+      "passed": true,
+      "detail": "certificate issuer_name differs from pinned source"
+    },
+    {
+      "check": "binding_issuer",
+      "passed": true,
+      "detail": "input binding issuer differs from pinned source"
+    },
+    {
+      "check": "selected_source_count",
+      "passed": true,
+      "detail": "selected source records do not match bound inputs"
+    },
+    {
+      "check": "selected_accession_0",
+      "passed": true,
+      "detail": "selected source accession differs from bound input"
+    },
+    {
+      "check": "selected_document_sha256_0",
+      "passed": true,
+      "detail": "selected source document_sha256 differs from bound input"
+    },
+    {
+      "check": "selected_source_table_sha256_0",
+      "passed": true,
+      "detail": "selected source source_table_sha256 differs from bound input"
+    },
+    {
+      "check": "selected_document_id_0",
+      "passed": true,
+      "detail": "selected source document_id differs from bound input"
+    },
+    {
+      "check": "selected_table_id_0",
+      "passed": true,
+      "detail": "selected source table_id differs from bound input"
+    },
+    {
+      "check": "selected_unit_id_0",
+      "passed": true,
+      "detail": "selected source unit_id differs from bound input"
+    },
+    {
+      "check": "selected_cell_id_0",
+      "passed": true,
+      "detail": "selected source cell_id differs from bound input"
+    },
+    {
+      "check": "selected_availability_time_0",
+      "passed": true,
+      "detail": "selected source availability_time differs from bound input"
+    },
+    {
+      "check": "selected_rights_0",
+      "passed": true,
+      "detail": "selected source rights differs from bound input"
+    },
+    {
+      "check": "manifest_source_form_type_0",
+      "passed": true,
+      "detail": "selected source form_type differs from pinned document"
+    },
+    {
+      "check": "manifest_source_primary_document_url_0",
+      "passed": true,
+      "detail": "selected source primary_document_url differs from pinned document"
+    },
+    {
+      "check": "document_digest_present",
+      "passed": true,
+      "detail": "certificate does not record a document digest"
+    },
+    {
+      "check": "manifest_document_sha256",
+      "passed": true,
+      "detail": "document digest differs from the pinned manifest"
+    },
+    {
+      "check": "manifest_issuer_id",
+      "passed": true,
+      "detail": "pinned 'ISS-FOCUS-CERT' claimed 'ISS-FOCUS-CERT'"
+    },
+    {
+      "check": "manifest_cik",
+      "passed": true,
+      "detail": "pinned '0000000031' claimed '0000000031'"
+    },
+    {
+      "check": "manifest_cell_0",
+      "passed": true,
+      "detail": "cell ('27ae822310ad44a1ce4fd06c29769a07be4f235b0918603a67303c56cf196179', 1, 1) is not pinned"
+    },
+    {
+      "check": "manifest_raw_0",
+      "passed": true,
+      "detail": "pinned '34,229' claimed '34,229'"
+    },
+    {
+      "check": "manifest_value_0",
+      "passed": true,
+      "detail": "pinned '34229' claimed '34229'"
+    },
+    {
+      "check": "manifest_row_label_0",
+      "passed": true,
+      "detail": "pinned 'Net sales' claimed 'Net sales'"
+    },
+    {
+      "check": "manifest_column_label_0",
+      "passed": true,
+      "detail": "pinned '2022' claimed '2022'"
+    },
+    {
+      "check": "manifest_period_0",
+      "passed": true,
+      "detail": "pinned '2022' claimed '2022'"
+    },
+    {
+      "check": "manifest_scale_0",
+      "passed": true,
+      "detail": "pinned 6 claimed 6"
+    },
+    {
+      "check": "manifest_currency_0",
+      "passed": true,
+      "detail": "pinned None claimed None"
+    },
+    {
+      "check": "manifest_concept_0",
+      "passed": true,
+      "detail": "pinned 'revenue' claimed 'revenue'"
+    },
+    {
+      "check": "manifest_statement_family_0",
+      "passed": true,
+      "detail": "pinned 'income' claimed 'income'"
+    },
+    {
+      "check": "manifest_availability_time_0",
+      "passed": true,
+      "detail": "pinned '2023-02-10T12:15:00Z' claimed '2023-02-10T12:15:00Z'"
+    },
+    {
+      "check": "source_bytes_sha256",
+      "passed": true
+    },
+    {
+      "check": "source_table_0",
+      "passed": true
+    },
+    {
+      "check": "source_coordinates_0",
+      "passed": true,
+      "detail": "row 1 column 1 outside the source table"
+    },
+    {
+      "check": "source_cell_text_0",
+      "passed": true,
+      "detail": "source prints '34,229', certificate claims '34,229'"
+    },
+    {
+      "check": "source_arithmetic",
+      "passed": true,
+      "detail": "source 34229.00 vs certificate 34229.00"
+    }
+  ]
+}

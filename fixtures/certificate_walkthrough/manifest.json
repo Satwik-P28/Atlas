@@ -1,0 +1,39 @@
+{
+  "schema": "atlas.focus.source_manifest.v1",
+  "generated_at": "2024-01-01T00:00:00Z",
+  "documents": {
+    "0000000031-24-000099": {
+      "accession": "0000000031-24-000099",
+      "document_sha256": "f42bebc428eea3bd06e0e5d5319ff6ca244df20e1a4cd74784127036654cc5ae",
+      "form_type": "10-K",
+      "primary_document_url": "https://www.sec.gov/Archives/0000000031-24-000099.htm",
+      "issuer_id": "ISS-FOCUS-CERT",
+      "issuer_name": "Synthetic Fixture Co",
+      "cik": "0000000031",
+      "tables": [
+        "27ae822310ad44a1ce4fd06c29769a07be4f235b0918603a67303c56cf196179"
+      ],
+      "cells": [
+        {
+          "table_sha256": "27ae822310ad44a1ce4fd06c29769a07be4f235b0918603a67303c56cf196179",
+          "row": 1,
+          "column": 1,
+          "raw": "34,229",
+          "value": "34229",
+          "row_label": "Net sales",
+          "column_label": "2022",
+          "period": "2022",
+          "scale": 6,
+          "currency": null,
+          "concept": "revenue",
+          "statement_family": "income",
+          "availability_time": "2023-02-10T12:15:00Z"
+        }
+      ]
+    }
+  },
+  "limitations": [
+    "This manifest pins what the ingested documents contain. It is unsigned and is not a signature; it does not prove which bytes the SEC served.",
+    "Cells are keyed by content hash, row and column because document and table identifiers are regenerated on every ingestion."
+  ]
+}

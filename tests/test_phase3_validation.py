@@ -100,15 +100,17 @@ def reference_dcf(a: dict) -> dict:
         fcff.append(nopat + da - capex - (nwc - prior_nwc))
         prior_nwc = nwc
 
+    # Mid-year cash arrives at t - 0.5, not t + 0.5: the reference must state the convention
+    # rather than mirror whatever the implementation does.
     offset = 0.5 if convention == "mid_year" else 0.0
     pv_explicit = sum(
-        cash / (1 + wacc) ** (index + 1 + offset) for index, cash in enumerate(fcff)
+        cash / (1 + wacc) ** (index + 1 - offset) for index, cash in enumerate(fcff)
     )
     if method == "exit_multiple":
         terminal_value = fcff[-1] * float(a["exit_multiple"])
     else:
         terminal_value = fcff[-1] * (1 + terminal_growth) / (wacc - terminal_growth)
-    pv_terminal = terminal_value / (1 + wacc) ** (horizon + offset)
+    pv_terminal = terminal_value / (1 + wacc) ** (horizon - offset)
     enterprise_value = pv_explicit + pv_terminal
     equity_value = enterprise_value + float(a.get("cash", 0)) - float(a.get("debt", 0))
     return {

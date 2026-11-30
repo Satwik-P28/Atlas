@@ -11,11 +11,16 @@ Python 3.12 or newer (3.11 is not supported).
 python -m venv .venv
 . .venv/bin/activate          # Windows PowerShell: .venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-pip install "atlas-quant[terminal]==0.2.0b2"      # PyPI
+pip install "atlas-quant[terminal]==0.3.0b1"      # PyPI
 ```
 
 The wheel attached to the release works the same way after verifying `SHA256SUMS`:
-`pip install "atlas_quant-0.2.0b2-py3-none-any.whl[terminal]"`.
+`pip install "atlas_quant-0.3.0b1-py3-none-any.whl[terminal]"`.
+
+The open-data and columnar commands need their own extras:
+`pip install "atlas-quant[open-data]==0.3.0b1"` (DuckDB, PyArrow, Zstandard) or
+`pip install "atlas-quant[columnar]==0.3.0b1"` (PyArrow only). The MCP server is part of the base
+install and needs no extra.
 
 Windows notes: use PowerShell, and if activation is blocked run
 `Set-ExecutionPolicy -Scope Process Bypass` for that shell only. Paths with spaces work.
