@@ -1,0 +1,967 @@
+{
+  "schema": "atlas.experiment.contradiction_audit.v1",
+  "generated_at": "2026-11-30T03:53:01Z",
+  "source": {
+    "corpus_artifact": "artifacts/phase11_1/xbrl_corpus.json",
+    "cache": "local copy of SEC EDGAR filings (not redistributed)",
+    "issuers_in_corpus": 30
+  },
+  "method": {
+    "grouping": "facts sharing concept, context *content* (entity, period, dimension members) and unit signature",
+    "precision_rule": "consistent when |a-b| <= 0.5*10^-decimals_a + 0.5*10^-decimals_b; decimals=INF is exact",
+    "order": [
+      "identical_duplicate",
+      "parser_transform_error",
+      "non_numeric_values",
+      "precision_consistent",
+      "missing_precision_consistent",
+      "scale_or_magnitude_mismatch",
+      "sign_conflict",
+      "nil_and_value",
+      "extension_concept_unresolved",
+      "genuine_contradiction"
+    ],
+    "no_silent_exclusion": "every candidate group is classified into exactly one category and every issuer is listed, including the ones excluded with a reason"
+  },
+  "totals": {
+    "issuers_evaluated": 29,
+    "issuers_excluded": 1,
+    "facts": 146213,
+    "candidate_groups": 216,
+    "by_category": {
+      "identical_duplicate": 0,
+      "parser_transform_error": 7,
+      "non_numeric_values": 0,
+      "precision_consistent": 209,
+      "missing_precision_consistent": 0,
+      "scale_or_magnitude_mismatch": 0,
+      "sign_conflict": 0,
+      "nil_and_value": 0,
+      "extension_concept_unresolved": 0,
+      "genuine_contradiction": 0
+    }
+  },
+  "categories": [
+    {
+      "key": "identical_duplicate",
+      "count": 0,
+      "definition": "The same value appears more than once. Not a contradiction, but still a duplicate.",
+      "determination": "One distinct value across the grouped facts.",
+      "issuers": [],
+      "examples": []
+    },
+    {
+      "key": "parser_transform_error",
+      "count": 7,
+      "definition": "Arelle failed to transform an inline value and recorded a placeholder instead.",
+      "determination": "A value of '(ixTransformValueError)' means the *parser* could not convert the tagged text; the filing was not shown to contain two different quantities. These groups are excluded from the contradiction count and reported as a reference-implementation limitation.",
+      "issuers": [
+        "COST",
+        "JPM",
+        "O",
+        "ORCL",
+        "SO"
+      ],
+      "examples": [
+        {
+          "concept": "us-gaap:PropertyPlantAndEquipmentUsefulLife",
+          "context": "('http://www.sec.gov/CIK', '0001341439')|instant 2026-06-01 00:00:00|srt:RangeAxis=srt:MinimumMember",
+          "unit": "<no unit>",
+          "values": [
+            "(ixTransformValueError)",
+            "P1Y"
+          ],
+          "decimals": [
+            "None"
+          ],
+          "scales": [],
+          "nil": false,
+          "hidden": false,
+          "fact_count": 2,
+          "ticker": "ORCL"
+        },
+        {
+          "concept": "us-gaap:ShareBasedCompensationArrangementByShareBasedPaymentAwardEquityInstrumentsOtherThanOptionsGrantsInPeriod",
+          "context": "('http://www.sec.gov/CIK', '0000019617')|duration 2025-01-01 00:00:00..2026-01-01 00:00:00|us-gaap:AwardTypeAxis=us-gaap:StockAppreciationRightsSARSMember",
+          "unit": "xbrli:shares / ",
+          "values": [
+            "(ixTransformValueError)",
+            "0"
+          ],
+          "decimals": [
+            "-3",
+            "INF"
+          ],
+          "scales": [
+            "0",
+            "3"
+          ],
+          "nil": false,
+          "hidden": false,
+          "fact_count": 2,
+          "ticker": "JPM"
+        },
+        {
+          "concept": "us-gaap:ShareBasedCompensationArrangementByShareBasedPaymentAwardEquityInstrumentsOtherThanOptionsVestedInPeriod",
+          "context": "('http://www.sec.gov/CIK', '0000019617')|duration 2025-01-01 00:00:00..2026-01-01 00:00:00|us-gaap:AwardTypeAxis=us-gaap:StockAppreciationRightsSARSMember",
+          "unit": "xbrli:shares / ",
+          "values": [
+            "(ixTransformValueError)",
+            "0"
+          ],
+          "decimals": [
+            "-3",
+            "INF"
+          ],
+          "scales": [
+            "3"
+          ],
+          "nil": false,
+          "hidden": false,
+          "fact_count": 2,
+          "ticker": "JPM"
+        },
+        {
+          "concept": "us-gaap:NumberOfStores",
+          "context": "('http://www.sec.gov/CIK', '0000909832')|instant 2026-08-31 00:00:00|srt:StatementGeographicalAxis=country:IS",
+          "unit": "cost:warehouse / ",
+          "values": [
+            "(ixTransformValueError)",
+            "1"
+          ],
+          "decimals": [
+            "INF"
+          ],
+          "scales": [
+            "0"
+          ],
+          "nil": false,
+          "hidden": false,
+          "fact_count": 2,
+          "ticker": "COST"
+        },
+        {
+          "concept": "so:ProgramDurationPeriod",
+          "context": "('http://www.sec.gov/CIK', '0000092122')|duration 2021-01-01 00:00:00..2022-01-01 00:00:00|dei:LegalEntityAxis=so:ChattanoogaGasMember",
+          "unit": "<no unit>",
+          "values": [
+            "(ixTransformValueError)",
+            "P7Y"
+          ],
+          "decimals": [
+            "None"
+          ],
+          "scales": [],
+          "nil": false,
+          "hidden": false,
+          "fact_count": 2,
+          "ticker": "SO"
+        },
+        {
+          "concept": "us-gaap:ShareBasedCompensationArrangementByShareBasedPaymentAwardAwardVestingPeriod1",
+          "context": "('http://www.sec.gov/CIK', '0000092122')|duration 2025-01-01 00:00:00..2026-01-01 00:00:00|us-gaap:AwardTypeAxis=us-gaap:PerformanceSharesMember",
+          "unit": "<no unit>",
+          "values": [
+            "(ixTransformValueError)",
+            "P3Y"
+          ],
+          "decimals": [
+            "None"
+          ],
+          "scales": [],
+          "nil": false,
+          "hidden": false,
+          "fact_count": 3,
+          "ticker": "SO"
+        },
+        {
+          "concept": "o:EquityMethodInvestmentNumberOfRelatedProperties",
+          "context": "('http://www.sec.gov/CIK', '0000726728')|instant 2026-01-01 00:00:00|srt:ScheduleOfEquityMethodInvestmentEquityMethodInvesteeNameAxis=o:PassportParkJointVentureMember",
+          "unit": "o:property / ",
+          "values": [
+            "(ixTransformValueError)",
+            "3"
+          ],
+          "decimals": [
+            "INF"
+          ],
+          "scales": [
+            "0"
+          ],
+          "nil": false,
+          "hidden": false,
+          "fact_count": 3,
+          "ticker": "O"
+        }
+      ]
+    },
+    {
+      "key": "non_numeric_values",
+      "count": 0,
+      "definition": "Text-valued facts (trading symbols, security titles, dates) that share a context.",
+      "determination": "The values do not parse as decimals, so decimal-precision reconciliation does not apply. Cover-page and share-listing facts legitimately carry one value per listed security.",
+      "issuers": [],
+      "examples": []
+    },
+    {
+      "key": "precision_consistent",
+      "count": 209,
+      "definition": "Different numerals whose stated ``decimals`` intervals overlap.",
+      "determination": "XBRL ``decimals=d`` means the true value lies within 0.5*10^-d of the reported one. Two facts are consistent when |a-b| <= 0.5*10^-d_a + 0.5*10^-d_b. Rounding the same quantity to millions and to hundreds of millions is not an economic disagreement.",
+      "issuers": [
+        "AAPL",
+        "AEP",
+        "AIG",
+        "ALL",
+        "BAC",
+        "C",
+        "CAT",
+        "COP",
+        "COST",
+        "CVX",
+        "D",
+        "DE",
+        "DUK",
+        "HD",
+        "JPM",
+        "MET",
+        "MSFT",
+        "NVDA",
+        "O",
+        "ORCL",
+        "PRU",
+        "SLB",
+        "SO",
+        "SPG",
+        "TGT",
+        "WMT"
+      ],
+      "examples": [
+        {
+          "concept": "us-gaap:UnrecognizedTaxBenefits",
+          "context": "('http://www.sec.gov/CIK', '0000320193')|instant 2026-09-27 00:00:00|",
+          "unit": "iso4217:USD / ",
+          "values": [
+            "22487000000",
+            "22500000000"
+          ],
+          "decimals": [
+            "-6",
+            "-8"
+          ],
+          "scales": [
+            "6",
+            "9"
+          ],
+          "nil": false,
+          "hidden": false,
+          "fact_count": 2,
+          "ticker": "AAPL"
+        },
+        {
+          "concept": "us-gaap:UnrecognizedTaxBenefits",
+          "context": "('http://www.sec.gov/CIK', '0000320193')|instant 2025-09-28 00:00:00|",
+          "unit": "iso4217:USD / ",
+          "values": [
+            "23200000000",
+            "23242000000"
+          ],
+          "decimals": [
+            "-6",
+            "-8"
+          ],
+          "scales": [
+            "6",
+            "9"
+          ],
+          "nil": false,
+          "hidden": false,
+          "fact_count": 3,
+          "ticker": "AAPL"
+        },
+        {
+          "concept": "us-gaap:EarningsPerShareBasic",
+          "context": "('http://www.sec.gov/CIK', '0000789019')|duration 2025-07-01 00:00:00..2026-07-01 00:00:00|",
+          "unit": "iso4217:USD / xbrli:shares",
+          "values": [
+            "18",
+            "18.00"
+          ],
+          "decimals": [
+            "2"
+          ],
+          "scales": [
+            "0"
+          ],
+          "nil": false,
+          "hidden": false,
+          "fact_count": 2,
+          "ticker": "MSFT"
+        },
+        {
+          "concept": "us-gaap:EarningsPerShareBasic",
+          "context": "('http://www.sec.gov/CIK', '0000789019')|duration 2024-07-01 00:00:00..2025-07-01 00:00:00|",
+          "unit": "iso4217:USD / xbrli:shares",
+          "values": [
+            "13.7",
+            "13.70"
+          ],
+          "decimals": [
+            "2"
+          ],
+          "scales": [
+            "0"
+          ],
+          "nil": false,
+          "hidden": false,
+          "fact_count": 2,
+          "ticker": "MSFT"
+        },
+        {
+          "concept": "us-gaap:EarningsPerShareDiluted",
+          "context": "('http://www.sec.gov/CIK', '0000789019')|duration 2023-07-01 00:00:00..2024-07-01 00:00:00|",
+          "unit": "iso4217:USD / xbrli:shares",
+          "values": [
+            "11.8",
+            "11.80"
+          ],
+          "decimals": [
+            "2"
+          ],
+          "scales": [
+            "0"
+          ],
+          "nil": false,
+          "hidden": false,
+          "fact_count": 2,
+          "ticker": "MSFT"
+        },
+        {
+          "concept": "us-gaap:UnrecognizedTaxBenefits",
+          "context": "('http://www.sec.gov/CIK', '0000789019')|instant 2026-07-01 00:00:00|",
+          "unit": "iso4217:USD / ",
+          "values": [
+            "25800000000",
+            "25831000000"
+          ],
+          "decimals": [
+            "-6",
+            "-8"
+          ],
+          "scales": [
+            "6",
+            "9"
+          ],
+          "nil": false,
+          "hidden": false,
+          "fact_count": 2,
+          "ticker": "MSFT"
+        },
+        {
+          "concept": "us-gaap:UnrecognizedTaxBenefits",
+          "context": "('http://www.sec.gov/CIK', '0000789019')|instant 2025-07-01 00:00:00|",
+          "unit": "iso4217:USD / ",
+          "values": [
+            "24700000000",
+            "24729000000"
+          ],
+          "decimals": [
+            "-6",
+            "-8"
+          ],
+          "scales": [
+            "6",
+            "9"
+          ],
+          "nil": false,
+          "hidden": false,
+          "fact_count": 3,
+          "ticker": "MSFT"
+        },
+        {
+          "concept": "us-gaap:UnrecognizedTaxBenefits",
+          "context": "('http://www.sec.gov/CIK', '0000789019')|instant 2024-07-01 00:00:00|",
+          "unit": "iso4217:USD / ",
+          "values": [
+            "22760000000",
+            "22800000000"
+          ],
+          "decimals": [
+            "-6",
+            "-8"
+          ],
+          "scales": [
+            "6",
+            "9"
+          ],
+          "nil": false,
+          "hidden": false,
+          "fact_count": 3,
+          "ticker": "MSFT"
+        }
+      ]
+    },
+    {
+      "key": "missing_precision_consistent",
+      "count": 0,
+      "definition": "Values agree exactly while at least one fact declares no ``decimals``.",
+      "determination": "With no declared precision there is no rounding allowance; only exact equality is accepted.",
+      "issuers": [],
+      "examples": []
+    },
+    {
+      "key": "scale_or_magnitude_mismatch",
+      "count": 0,
+      "definition": "One value is an exact power of ten multiple of another.",
+      "determination": "An exact factor of 10^k (k>=3) between otherwise identical facts is a tagging or scale defect, not two different measurements of the same quantity.",
+      "issuers": [],
+      "examples": []
+    },
+    {
+      "key": "sign_conflict",
+      "count": 0,
+      "definition": "One value is the negation of another.",
+      "determination": "A sign disagreement on an identical context is a tagging sign error; it is reported as a defect, distinct from an economically different figure.",
+      "issuers": [],
+      "examples": []
+    },
+    {
+      "key": "nil_and_value",
+      "count": 0,
+      "definition": "A nil (xsi:nil) fact accompanies a valued fact for the same concept and context.",
+      "determination": "One of the two is wrong, but there is no second number to reconcile; it is a tagging defect rather than a contradictory observation.",
+      "issuers": [],
+      "examples": []
+    },
+    {
+      "key": "extension_concept_unresolved",
+      "count": 0,
+      "definition": "The concept belongs to an issuer extension namespace and the values do not reconcile.",
+      "determination": "Atlas has no canonical definition for an extension element, so it cannot say whether the two values are meant to be the same quantity. Reported as unresolved, never corrected.",
+      "issuers": [],
+      "examples": []
+    },
+    {
+      "key": "genuine_contradiction",
+      "count": 0,
+      "definition": "Same concept, same context content, same unit, values that cannot both be true.",
+      "determination": "Decimal intervals are disjoint, and the difference is not a power of ten, not a sign flip, and not an extension element.",
+      "issuers": [],
+      "examples": []
+    }
+  ],
+  "genuine_contradictions": [],
+  "excluded_issuers": [
+    {
+      "ticker": "WFC",
+      "reason": "no xbrli:context: the selected document is not the XBRL instance for this filing",
+      "facts": 54
+    }
+  ],
+  "per_issuer": [
+    {
+      "ticker": "AAPL",
+      "sector": "technology",
+      "accession": "0000320193-26-000026",
+      "document": "AAPL-0000320193-26-000026.htm",
+      "facts": 1242,
+      "contexts": 181,
+      "distinct_fact_groups": 1141,
+      "candidate_groups": 2,
+      "candidate_groups_by_category": {
+        "precision_consistent": 2
+      },
+      "context_blind": {
+        "concept_unit_pairs_with_multiple_values": 209,
+        "note": "Grouping by concept and unit alone reports many more 'conflicts'; almost all are facts for different periods or different dimension members."
+      }
+    },
+    {
+      "ticker": "MSFT",
+      "sector": "technology",
+      "accession": "0001193125-26-323660",
+      "document": "MSFT-0001193125-26-323660.htm",
+      "facts": 1869,
+      "contexts": 446,
+      "distinct_fact_groups": 1752,
+      "candidate_groups": 6,
+      "candidate_groups_by_category": {
+        "precision_consistent": 6
+      },
+      "context_blind": {
+        "concept_unit_pairs_with_multiple_values": 282,
+        "note": "Grouping by concept and unit alone reports many more 'conflicts'; almost all are facts for different periods or different dimension members."
+      }
+    },
+    {
+      "ticker": "NVDA",
+      "sector": "technology",
+      "accession": "0001045810-26-000021",
+      "document": "NVDA-0001045810-26-000021.htm",
+      "facts": 1305,
+      "contexts": 281,
+      "distinct_fact_groups": 1208,
+      "candidate_groups": 11,
+      "candidate_groups_by_category": {
+        "precision_consistent": 11
+      },
+      "context_blind": {
+        "concept_unit_pairs_with_multiple_values": 244,
+        "note": "Grouping by concept and unit alone reports many more 'conflicts'; almost all are facts for different periods or different dimension members."
+      }
+    },
+    {
+      "ticker": "ORCL",
+      "sector": "technology",
+      "accession": "0001193125-26-277521",
+      "document": "ORCL-0001193125-26-277521.htm",
+      "facts": 2195,
+      "contexts": 545,
+      "distinct_fact_groups": 2051,
+      "candidate_groups": 12,
+      "candidate_groups_by_category": {
+        "parser_transform_error": 1,
+        "precision_consistent": 11
+      },
+      "context_blind": {
+        "concept_unit_pairs_with_multiple_values": 303,
+        "note": "Grouping by concept and unit alone reports many more 'conflicts'; almost all are facts for different periods or different dimension members."
+      }
+    },
+    {
+      "ticker": "JPM",
+      "sector": "banking",
+      "accession": "0001628280-26-008131",
+      "document": "JPM-0001628280-26-008131.htm",
+      "facts": 8442,
+      "contexts": 2216,
+      "distinct_fact_groups": 7904,
+      "candidate_groups": 23,
+      "candidate_groups_by_category": {
+        "precision_consistent": 21,
+        "parser_transform_error": 2
+      },
+      "context_blind": {
+        "concept_unit_pairs_with_multiple_values": 788,
+        "note": "Grouping by concept and unit alone reports many more 'conflicts'; almost all are facts for different periods or different dimension members."
+      }
+    },
+    {
+      "ticker": "BAC",
+      "sector": "banking",
+      "accession": "0000070858-26-000157",
+      "document": "BAC-0000070858-26-000157.htm",
+      "facts": 8262,
+      "contexts": 2393,
+      "distinct_fact_groups": 7788,
+      "candidate_groups": 43,
+      "candidate_groups_by_category": {
+        "precision_consistent": 43
+      },
+      "context_blind": {
+        "concept_unit_pairs_with_multiple_values": 706,
+        "note": "Grouping by concept and unit alone reports many more 'conflicts'; almost all are facts for different periods or different dimension members."
+      }
+    },
+    {
+      "ticker": "WFC",
+      "sector": "banking",
+      "accession": "0000072971-26-000133",
+      "document": "WFC-0000072971-26-000133.htm",
+      "excluded": "no xbrli:context: the selected document is not the XBRL instance for this filing"
+    },
+    {
+      "ticker": "C",
+      "sector": "banking",
+      "accession": "0000831001-26-000011",
+      "document": "C-0000831001-26-000011.htm",
+      "facts": 10071,
+      "contexts": 3030,
+      "distinct_fact_groups": 9377,
+      "candidate_groups": 16,
+      "candidate_groups_by_category": {
+        "precision_consistent": 16
+      },
+      "context_blind": {
+        "concept_unit_pairs_with_multiple_values": 920,
+        "note": "Grouping by concept and unit alone reports many more 'conflicts'; almost all are facts for different periods or different dimension members."
+      }
+    },
+    {
+      "ticker": "AIG",
+      "sector": "insurance",
+      "accession": "0000005272-26-000023",
+      "document": "AIG-0000005272-26-000023.htm",
+      "facts": 6994,
+      "contexts": 2017,
+      "distinct_fact_groups": 6543,
+      "candidate_groups": 3,
+      "candidate_groups_by_category": {
+        "precision_consistent": 3
+      },
+      "context_blind": {
+        "concept_unit_pairs_with_multiple_values": 629,
+        "note": "Grouping by concept and unit alone reports many more 'conflicts'; almost all are facts for different periods or different dimension members."
+      }
+    },
+    {
+      "ticker": "MET",
+      "sector": "insurance",
+      "accession": "0001099219-26-000013",
+      "document": "MET-0001099219-26-000013.htm",
+      "facts": 9863,
+      "contexts": 3109,
+      "distinct_fact_groups": 9347,
+      "candidate_groups": 7,
+      "candidate_groups_by_category": {
+        "precision_consistent": 7
+      },
+      "context_blind": {
+        "concept_unit_pairs_with_multiple_values": 829,
+        "note": "Grouping by concept and unit alone reports many more 'conflicts'; almost all are facts for different periods or different dimension members."
+      }
+    },
+    {
+      "ticker": "PRU",
+      "sector": "insurance",
+      "accession": "0001137774-26-000048",
+      "document": "PRU-0001137774-26-000048.htm",
+      "facts": 10999,
+      "contexts": 3852,
+      "distinct_fact_groups": 10449,
+      "candidate_groups": 3,
+      "candidate_groups_by_category": {
+        "precision_consistent": 3
+      },
+      "context_blind": {
+        "concept_unit_pairs_with_multiple_values": 824,
+        "note": "Grouping by concept and unit alone reports many more 'conflicts'; almost all are facts for different periods or different dimension members."
+      }
+    },
+    {
+      "ticker": "ALL",
+      "sector": "insurance",
+      "accession": "0000899051-26-000031",
+      "document": "ALL-0000899051-26-000031.htm",
+      "facts": 5280,
+      "contexts": 1386,
+      "distinct_fact_groups": 4928,
+      "candidate_groups": 9,
+      "candidate_groups_by_category": {
+        "precision_consistent": 9
+      },
+      "context_blind": {
+        "concept_unit_pairs_with_multiple_values": 596,
+        "note": "Grouping by concept and unit alone reports many more 'conflicts'; almost all are facts for different periods or different dimension members."
+      }
+    },
+    {
+      "ticker": "CAT",
+      "sector": "manufacturing",
+      "accession": "0000018230-26-000008",
+      "document": "CAT-0000018230-26-000008.htm",
+      "facts": 3778,
+      "contexts": 1095,
+      "distinct_fact_groups": 3562,
+      "candidate_groups": 8,
+      "candidate_groups_by_category": {
+        "precision_consistent": 8
+      },
+      "context_blind": {
+        "concept_unit_pairs_with_multiple_values": 431,
+        "note": "Grouping by concept and unit alone reports many more 'conflicts'; almost all are facts for different periods or different dimension members."
+      }
+    },
+    {
+      "ticker": "GE",
+      "sector": "manufacturing",
+      "accession": "0000040545-26-000008",
+      "document": "GE-0000040545-26-000008.htm",
+      "facts": 3112,
+      "contexts": 701,
+      "distinct_fact_groups": 2889,
+      "candidate_groups": 0,
+      "candidate_groups_by_category": {},
+      "context_blind": {
+        "concept_unit_pairs_with_multiple_values": 501,
+        "note": "Grouping by concept and unit alone reports many more 'conflicts'; almost all are facts for different periods or different dimension members."
+      }
+    },
+    {
+      "ticker": "DE",
+      "sector": "manufacturing",
+      "accession": "0001104659-25-122321",
+      "document": "DE-0001104659-25-122321.htm",
+      "facts": 3236,
+      "contexts": 1008,
+      "distinct_fact_groups": 3015,
+      "candidate_groups": 2,
+      "candidate_groups_by_category": {
+        "precision_consistent": 2
+      },
+      "context_blind": {
+        "concept_unit_pairs_with_multiple_values": 458,
+        "note": "Grouping by concept and unit alone reports many more 'conflicts'; almost all are facts for different periods or different dimension members."
+      }
+    },
+    {
+      "ticker": "MMM",
+      "sector": "manufacturing",
+      "accession": "0000066740-26-000014",
+      "document": "MMM-0000066740-26-000014.htm",
+      "facts": 2676,
+      "contexts": 836,
+      "distinct_fact_groups": 2491,
+      "candidate_groups": 0,
+      "candidate_groups_by_category": {},
+      "context_blind": {
+        "concept_unit_pairs_with_multiple_values": 366,
+        "note": "Grouping by concept and unit alone reports many more 'conflicts'; almost all are facts for different periods or different dimension members."
+      }
+    },
+    {
+      "ticker": "WMT",
+      "sector": "retail",
+      "accession": "0000104169-26-000055",
+      "document": "WMT-0000104169-26-000055.htm",
+      "facts": 1395,
+      "contexts": 340,
+      "distinct_fact_groups": 1272,
+      "candidate_groups": 18,
+      "candidate_groups_by_category": {
+        "precision_consistent": 18
+      },
+      "context_blind": {
+        "concept_unit_pairs_with_multiple_values": 228,
+        "note": "Grouping by concept and unit alone reports many more 'conflicts'; almost all are facts for different periods or different dimension members."
+      }
+    },
+    {
+      "ticker": "TGT",
+      "sector": "retail",
+      "accession": "0000027419-26-000016",
+      "document": "TGT-0000027419-26-000016.htm",
+      "facts": 1192,
+      "contexts": 226,
+      "distinct_fact_groups": 1115,
+      "candidate_groups": 3,
+      "candidate_groups_by_category": {
+        "precision_consistent": 3
+      },
+      "context_blind": {
+        "concept_unit_pairs_with_multiple_values": 227,
+        "note": "Grouping by concept and unit alone reports many more 'conflicts'; almost all are facts for different periods or different dimension members."
+      }
+    },
+    {
+      "ticker": "HD",
+      "sector": "retail",
+      "accession": "0001628280-26-019436",
+      "document": "HD-0001628280-26-019436.htm",
+      "facts": 1540,
+      "contexts": 434,
+      "distinct_fact_groups": 1416,
+      "candidate_groups": 2,
+      "candidate_groups_by_category": {
+        "precision_consistent": 2
+      },
+      "context_blind": {
+        "concept_unit_pairs_with_multiple_values": 244,
+        "note": "Grouping by concept and unit alone reports many more 'conflicts'; almost all are facts for different periods or different dimension members."
+      }
+    },
+    {
+      "ticker": "COST",
+      "sector": "retail",
+      "accession": "0000909832-26-000093",
+      "document": "COST-0000909832-26-000093.htm",
+      "facts": 984,
+      "contexts": 156,
+      "distinct_fact_groups": 889,
+      "candidate_groups": 2,
+      "candidate_groups_by_category": {
+        "parser_transform_error": 1,
+        "precision_consistent": 1
+      },
+      "context_blind": {
+        "concept_unit_pairs_with_multiple_values": 189,
+        "note": "Grouping by concept and unit alone reports many more 'conflicts'; almost all are facts for different periods or different dimension members."
+      }
+    },
+    {
+      "ticker": "XOM",
+      "sector": "energy",
+      "accession": "0000034088-26-000045",
+      "document": "XOM-0000034088-26-000045.htm",
+      "facts": 2674,
+      "contexts": 652,
+      "distinct_fact_groups": 2503,
+      "candidate_groups": 0,
+      "candidate_groups_by_category": {},
+      "context_blind": {
+        "concept_unit_pairs_with_multiple_values": 349,
+        "note": "Grouping by concept and unit alone reports many more 'conflicts'; almost all are facts for different periods or different dimension members."
+      }
+    },
+    {
+      "ticker": "CVX",
+      "sector": "energy",
+      "accession": "0000093410-26-000078",
+      "document": "CVX-0000093410-26-000078.htm",
+      "facts": 3355,
+      "contexts": 890,
+      "distinct_fact_groups": 3123,
+      "candidate_groups": 3,
+      "candidate_groups_by_category": {
+        "precision_consistent": 3
+      },
+      "context_blind": {
+        "concept_unit_pairs_with_multiple_values": 430,
+        "note": "Grouping by concept and unit alone reports many more 'conflicts'; almost all are facts for different periods or different dimension members."
+      }
+    },
+    {
+      "ticker": "COP",
+      "sector": "energy",
+      "accession": "0001163165-26-000009",
+      "document": "COP-0001163165-26-000009.htm",
+      "facts": 2993,
+      "contexts": 896,
+      "distinct_fact_groups": 2791,
+      "candidate_groups": 8,
+      "candidate_groups_by_category": {
+        "precision_consistent": 8
+      },
+      "context_blind": {
+        "concept_unit_pairs_with_multiple_values": 408,
+        "note": "Grouping by concept and unit alone reports many more 'conflicts'; almost all are facts for different periods or different dimension members."
+      }
+    },
+    {
+      "ticker": "SLB",
+      "sector": "energy",
+      "accession": "0001193125-26-021017",
+      "document": "SLB-0001193125-26-021017.htm",
+      "facts": 2267,
+      "contexts": 657,
+      "distinct_fact_groups": 2119,
+      "candidate_groups": 5,
+      "candidate_groups_by_category": {
+        "precision_consistent": 5
+      },
+      "context_blind": {
+        "concept_unit_pairs_with_multiple_values": 310,
+        "note": "Grouping by concept and unit alone reports many more 'conflicts'; almost all are facts for different periods or different dimension members."
+      }
+    },
+    {
+      "ticker": "DUK",
+      "sector": "utilities",
+      "accession": "0001326160-26-000014",
+      "document": "DUK-0001326160-26-000014.htm",
+      "facts": 11410,
+      "contexts": 2872,
+      "distinct_fact_groups": 10671,
+      "candidate_groups": 2,
+      "candidate_groups_by_category": {
+        "precision_consistent": 2
+      },
+      "context_blind": {
+        "concept_unit_pairs_with_multiple_values": 626,
+        "note": "Grouping by concept and unit alone reports many more 'conflicts'; almost all are facts for different periods or different dimension members."
+      }
+    },
+    {
+      "ticker": "SO",
+      "sector": "utilities",
+      "accession": "0000092122-26-000006",
+      "document": "SO-0000092122-26-000006.htm",
+      "facts": 12011,
+      "contexts": 4627,
+      "distinct_fact_groups": 11406,
+      "candidate_groups": 3,
+      "candidate_groups_by_category": {
+        "parser_transform_error": 2,
+        "precision_consistent": 1
+      },
+      "context_blind": {
+        "concept_unit_pairs_with_multiple_values": 643,
+        "note": "Grouping by concept and unit alone reports many more 'conflicts'; almost all are facts for different periods or different dimension members."
+      }
+    },
+    {
+      "ticker": "D",
+      "sector": "utilities",
+      "accession": "0001193125-26-063120",
+      "document": "D-0001193125-26-063120.htm",
+      "facts": 6314,
+      "contexts": 1666,
+      "distinct_fact_groups": 5840,
+      "candidate_groups": 9,
+      "candidate_groups_by_category": {
+        "precision_consistent": 9
+      },
+      "context_blind": {
+        "concept_unit_pairs_with_multiple_values": 702,
+        "note": "Grouping by concept and unit alone reports many more 'conflicts'; almost all are facts for different periods or different dimension members."
+      }
+    },
+    {
+      "ticker": "AEP",
+      "sector": "utilities",
+      "accession": "0000004904-26-000013",
+      "document": "AEP-0000004904-26-000013.htm",
+      "facts": 14108,
+      "contexts": 4395,
+      "distinct_fact_groups": 13206,
+      "candidate_groups": 3,
+      "candidate_groups_by_category": {
+        "precision_consistent": 3
+      },
+      "context_blind": {
+        "concept_unit_pairs_with_multiple_values": 618,
+        "note": "Grouping by concept and unit alone reports many more 'conflicts'; almost all are facts for different periods or different dimension members."
+      }
+    },
+    {
+      "ticker": "SPG",
+      "sector": "reit",
+      "accession": "0001104659-26-019419",
+      "document": "SPG-0001104659-26-019419.htm",
+      "facts": 3633,
+      "contexts": 674,
+      "distinct_fact_groups": 3440,
+      "candidate_groups": 5,
+      "candidate_groups_by_category": {
+        "precision_consistent": 5
+      },
+      "context_blind": {
+        "concept_unit_pairs_with_multiple_values": 328,
+        "note": "Grouping by concept and unit alone reports many more 'conflicts'; almost all are facts for different periods or different dimension members."
+      }
+    },
+    {
+      "ticker": "O",
+      "sector": "reit",
+      "accession": "0000726728-26-000011",
+      "document": "O-0000726728-26-000011.htm",
+      "facts": 3013,
+      "contexts": 820,
+      "distinct_fact_groups": 2877,
+      "candidate_groups": 8,
+      "candidate_groups_by_category": {
+        "precision_consistent": 7,
+        "parser_transform_error": 1
+      },
+      "context_blind": {
+        "concept_unit_pairs_with_multiple_values": 335,
+        "note": "Grouping by concept and unit alone reports many more 'conflicts'; almost all are facts for different periods or different dimension members."
+      }
+    }
+  ],
+  "limits": [
+    "The 30 filings are the most recent annual reports of a fixed issuer list, not a random sample of filers.",
+    "A reconciled group is consistent with its own stated precision; it is not proof that the number is economically right.",
+    "Arelle's fact model is the source of the observations; a parser defect shared by Arelle and Atlas would be invisible here."
+  ]
+}

@@ -33,6 +33,9 @@ ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "src" / "atlas"
 STAGING = PACKAGE / "_demo_fixtures"
 WEB_STAGING = PACKAGE / "_web"
+REGISTRY_SOURCE = ROOT / "data" / "open_data" / "registry.json"
+REGISTRY_STAGING = PACKAGE / "open_data" / "_data"
+REGISTRY_MEMBER = "atlas/open_data/_data/registry.json"
 MANIFEST_SCHEMA = "atlas.release.artifact_manifest.v1"
 
 DEMO_TREES = ("sec", "sec_restatement", "demo")
@@ -70,6 +73,50 @@ def stage_demo_fixtures() -> list[str]:
     return staged
 
 
+def stage_registry() -> str:
+    """Ship the reviewed registry inside the package.
+
+    ``atlas.open_data.registry`` resolves ``Path(__file__).parents[3]/data/open_data``, which
+    only exists in a source checkout. Without this staged copy an installed wheel raised
+    ``FileNotFoundError`` for every default ``Registry.load()`` and for ``atlas data``.
+    The copy is byte-identical to the reviewed file; the wheel is verified below.
+    """
+    if not REGISTRY_SOURCE.is_file():
+        raise SystemExit(f"missing reviewed dataset registry: {REGISTRY_SOURCE}")
+    if REGISTRY_STAGING.exists():
+        shutil.rmtree(REGISTRY_STAGING)
+    REGISTRY_STAGING.mkdir(parents=True)
+    target = REGISTRY_STAGING / "registry.json"
+    shutil.copy2(REGISTRY_SOURCE, target)
+    return target.relative_to(ROOT / "src").as_posix()
+
+
+def verify_staged_registry(artifacts: list[Path]) -> None:
+    """Fail the build if the shipped archives cannot load the registry on their own."""
+    digest = sha256(REGISTRY_SOURCE)
+    for path in artifacts:
+        if path.suffix == ".whl":
+            with zipfile.ZipFile(path) as archive:
+                try:
+                    payload = archive.read(REGISTRY_MEMBER)
+                except KeyError as exc:
+                    raise SystemExit(f"{path.name} does not ship {REGISTRY_MEMBER}") from exc
+        else:
+            with tarfile.open(path) as archive:
+                matches = [m for m in archive.getnames() if m.endswith(REGISTRY_MEMBER)]
+                if not matches:
+                    raise SystemExit(f"{path.name} does not ship {REGISTRY_MEMBER}")
+                handle = archive.extractfile(matches[0])
+                if handle is None:  # pragma: no cover - a directory entry, not a file
+                    raise SystemExit(f"{path.name}: {REGISTRY_MEMBER} is not a regular file")
+                payload = handle.read()
+        shipped = hashlib.sha256(payload).hexdigest()
+        if shipped != digest:
+            raise SystemExit(
+                f"{path.name}: packaged registry {shipped} differs from the reviewed {digest}"
+            )
+
+
 def stage_frontend() -> str | None:
     """Ship the built terminal inside the wheel so an end user needs no Node toolchain."""
     source = ROOT / "web" / "dist"
@@ -82,7 +129,7 @@ def stage_frontend() -> str | None:
 
 
 def unstage() -> None:
-    for directory in (STAGING, WEB_STAGING):
+    for directory in (STAGING, WEB_STAGING, REGISTRY_STAGING):
         if directory.exists():
             shutil.rmtree(directory)
 
@@ -198,9 +245,11 @@ def main(argv: list[str] | None = None) -> int:
     from atlas import __release_label__, __version__
 
     staged = stage_demo_fixtures()
+    staged_registry = stage_registry()
     frontend = stage_frontend()
     try:
         artifacts = build(args.out)
+        verify_staged_registry(artifacts)
     finally:
         unstage()
     epoch = normalize(artifacts)
@@ -227,6 +276,7 @@ def main(argv: list[str] | None = None) -> int:
             for path in artifacts
         ],
         "staged_demo_fixtures": staged,
+        "staged_registry": staged_registry,
         "packaged_frontend": frontend,
         "checksums_file": None,
         "dependencies": dependency_inventory(),

@@ -290,6 +290,31 @@ class FilingRepository:
             for row in rows
         }
 
+    def select_annual(
+        self,
+        cik: str,
+        fiscal_year: int,
+        *,
+        policy: str = "as_reported",
+        cutoff: str | None = None,
+        fiscal_year_end: str | None = None,
+        label_source: str = "declared",
+    ):
+        """Resolve a fiscal year to one annual report through the shared resolver.
+
+        The application path and the experiment path must agree, so this method does no
+        selection of its own: it hands the stored filing rows to
+        :func:`atlas.finance.filings.select_annual` and returns its typed result. A caller
+        that wants a point-in-time answer passes ``policy='as_of'`` and a cutoff; nothing
+        silently substitutes one policy for another.
+        """
+        from ..finance.filings import select_annual
+
+        rows = self.for_cik(cik, form_types=["10-K", "10-K/A", "20-F", "20-F/A",
+                                            "40-F", "40-F/A"])
+        return select_annual(rows, fiscal_year, policy=policy, cutoff=cutoff,
+                             fiscal_year_end=fiscal_year_end, label_source=label_source)
+
     def amendments(self, cik: str) -> list[dict[str, Any]]:
         rows = self.db.query(
             "SELECT * FROM filing WHERE cik = ? AND is_amendment = 1 ORDER BY filed_date", (normalize_cik(cik),)

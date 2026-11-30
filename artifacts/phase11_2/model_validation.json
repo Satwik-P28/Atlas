@@ -1,0 +1,1113 @@
+{
+  "schema": "atlas.experiment.model_validation.v1",
+  "generated_at": "2026-11-30T04:11:47Z",
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-38-generic-x86_64-with-glibc2.39",
+    "numpy": "2.5.5",
+    "quantlib": "1.44",
+    "cvxpy": "1.9.4",
+    "scipy": "1.18.1"
+  },
+  "inventory": [
+    {
+      "model": "European option pricing and Greeks",
+      "module": "atlas.finance.options",
+      "implemented": true,
+      "reference": "QuantLib AnalyticEuropeanEngine, put-call parity"
+    },
+    {
+      "model": "implied volatility",
+      "module": "atlas.finance.options",
+      "implemented": true,
+      "reference": "round trip through the analytic price"
+    },
+    {
+      "model": "bond price/yield, duration, convexity, DV01",
+      "module": "atlas.finance.curves",
+      "implemented": true,
+      "reference": "closed form plus QuantLib FixedRateBond"
+    },
+    {
+      "model": "par-curve bootstrap and curve identities",
+      "module": "atlas.finance.curves",
+      "implemented": true,
+      "reference": "par-bond reconstruction and discount-factor identities"
+    },
+    {
+      "model": "sample and Ledoit-Wolf covariance, condition diagnostics",
+      "module": "atlas.decision.estimators",
+      "implemented": true,
+      "reference": "NumPy covariance and linear algebra"
+    },
+    {
+      "model": "minimum-variance, mean-variance, mean-CVaR portfolios",
+      "module": "atlas.decision.baselines",
+      "implemented": true,
+      "reference": "CVXPY programs written independently"
+    },
+    {
+      "model": "risk and performance statistics",
+      "module": "atlas.finance.statistics",
+      "implemented": true,
+      "reference": "NumPy/SciPy order statistics and closed forms"
+    },
+    {
+      "model": "DCF and terminal value",
+      "module": "(none)",
+      "implemented": false,
+      "reference": "not applicable: no implementation exists to validate"
+    }
+  ],
+  "tolerances": {
+    "closed_form_absolute": {
+      "value": 1e-09,
+      "justification": "Both sides evaluate the same closed form in double precision; observed differences are a few times 1e-16 relative, so 1e-9 absolute on values of order 100 leaves six orders of margin."
+    },
+    "quantlib_relative": {
+      "value": 1e-08,
+      "justification": "QuantLib and Atlas share the analytic Black-Scholes formula but not the date arithmetic; a 1e-8 relative tolerance absorbs day-count and norm_cdf implementation differences without hiding a model error. A convention error shows up at 1e-3 or larger."
+    },
+    "root_find_absolute": {
+      "value": 1e-08,
+      "justification": "Bisection runs 120-160 iterations over an interval of width ~6, so the bracket is below 1e-45; 1e-8 is set by the double-precision evaluation of the objective, not by the iteration count."
+    },
+    "optimizer_objective": {
+      "value": 1e-06,
+      "justification": "Atlas's interior-point QP and CVXPY's conic solver both converge to optimality tolerances around 1e-8 on these small instances; 1e-6 on the objective is loose enough to compare two correct solvers and tight enough that a different optimum (a genuine disagreement) fails."
+    },
+    "curve_par_reconstruction": {
+      "value": 1e-06,
+      "justification": "The bootstrap solves the par equation by a bounded fixed point; the residual is a price on a par bond of 100, so 1e-6 is one hundredth of a cent."
+    },
+    "singular_psd_rtol": {
+      "value": 1e-10,
+      "justification": "PSD_RTOL accepts a minimum eigenvalue down to -1e-10 * lambda_max. A covariance accumulated in float64 carries relative error of order n*eps ~ 1e-15*n, so 1e-10 admits round-off with four orders of margin while still rejecting a matrix that is indefinite by 1e-8 relative."
+    }
+  },
+  "checks": [
+    {
+      "category": "options",
+      "check": "call price inside no-arbitrage bounds S=100.0 K=100.0 T=1.0",
+      "reference": {
+        "lower": 2.896924880604118,
+        "upper": 98.01986733067552
+      },
+      "atlas": 11.123761928058123,
+      "difference": 0.0,
+      "tolerance": 1e-08,
+      "unit": "price",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "options",
+      "check": "put-call parity C-P=S e^-qT-K e^-rT K=100.0 T=1.0",
+      "reference": 0.0,
+      "atlas": 0.0,
+      "difference": 0.0,
+      "tolerance": 1e-09,
+      "unit": "price",
+      "passed": true,
+      "note": "exact identity of the model, independent of any external library"
+    },
+    {
+      "category": "options",
+      "check": "implied volatility round trip K=100.0 T=1.0",
+      "reference": 0.25,
+      "atlas": 0.25000000000123734,
+      "difference": 1.237343560944737e-12,
+      "tolerance": 1e-08,
+      "unit": "vol",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "options",
+      "check": "QuantLib price call S=100.0 K=100.0 T=1.0000",
+      "reference": 11.123761928058139,
+      "atlas": 11.123761928058123,
+      "difference": 1.4372126676207212e-15,
+      "tolerance": 1e-08,
+      "unit": "relative",
+      "passed": true,
+      "note": "T is an exact day count"
+    },
+    {
+      "category": "options",
+      "check": "QuantLib delta call K=100.0 T=1.0000",
+      "reference": 0.5849549112578831,
+      "atlas": 0.584954911257883,
+      "difference": 1.1102230246251565e-16,
+      "tolerance": 1e-08,
+      "unit": "delta",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "options",
+      "check": "QuantLib gamma call K=100.0 T=1.0000",
+      "reference": 0.015179235690178275,
+      "atlas": 0.015179235690178282,
+      "difference": 6.938893903907228e-18,
+      "tolerance": 1e-08,
+      "unit": "gamma",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "options",
+      "check": "QuantLib vega call K=100.0 T=1.0000",
+      "reference": 37.9480892254457,
+      "atlas": 37.948089225445706,
+      "difference": 7.105427357601002e-15,
+      "tolerance": 1e-08,
+      "unit": "vega per 1.00 vol",
+      "passed": true,
+      "note": "both report dV/dsigma, not the per-1% convention"
+    },
+    {
+      "category": "options",
+      "check": "call price inside no-arbitrage bounds S=100.0 K=120.0 T=1.0",
+      "reference": {
+        "lower": 0.0,
+        "upper": 100.0
+      },
+      "atlas": 6.290199116055113,
+      "difference": 0.0,
+      "tolerance": 1e-08,
+      "unit": "price",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "options",
+      "check": "put-call parity C-P=S e^-qT-K e^-rT K=120.0 T=1.0",
+      "reference": 0.0,
+      "atlas": 0.0,
+      "difference": 0.0,
+      "tolerance": 1e-09,
+      "unit": "price",
+      "passed": true,
+      "note": "exact identity of the model, independent of any external library"
+    },
+    {
+      "category": "options",
+      "check": "implied volatility round trip K=120.0 T=1.0",
+      "reference": 0.3,
+      "atlas": 0.30000000000237315,
+      "difference": 2.3731572262875034e-12,
+      "tolerance": 1e-08,
+      "unit": "vol",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "options",
+      "check": "QuantLib price call S=100.0 K=120.0 T=1.0000",
+      "reference": 6.2901991160551045,
+      "atlas": 6.290199116055113,
+      "difference": 1.4120036636569081e-15,
+      "tolerance": 1e-08,
+      "unit": "relative",
+      "passed": true,
+      "note": "T is an exact day count"
+    },
+    {
+      "category": "options",
+      "check": "QuantLib delta call K=120.0 T=1.0000",
+      "reference": 0.3602695007315373,
+      "atlas": 0.3602695007315374,
+      "difference": 1.1102230246251565e-16,
+      "tolerance": 1e-08,
+      "unit": "delta",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "options",
+      "check": "QuantLib gamma call K=120.0 T=1.0000",
+      "reference": 0.012473806164511379,
+      "atlas": 0.01247380616451138,
+      "difference": 1.734723475976807e-18,
+      "tolerance": 1e-08,
+      "unit": "gamma",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "options",
+      "check": "QuantLib vega call K=120.0 T=1.0000",
+      "reference": 37.421418493534155,
+      "atlas": 37.42141849353414,
+      "difference": 1.4210854715202004e-14,
+      "tolerance": 1e-08,
+      "unit": "vega per 1.00 vol",
+      "passed": true,
+      "note": "both report dV/dsigma, not the per-1% convention"
+    },
+    {
+      "category": "options",
+      "check": "put price inside no-arbitrage bounds S=100.0 K=80.0 T=2.0",
+      "reference": {
+        "lower": 0.0,
+        "upper": 73.84930771093086
+      },
+      "atlas": 1.988220424163547,
+      "difference": 0.0,
+      "tolerance": 1e-08,
+      "unit": "price",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "options",
+      "check": "put-call parity C-P=S e^-qT-K e^-rT K=80.0 T=2.0",
+      "reference": 0.0,
+      "atlas": 0.0,
+      "difference": 0.0,
+      "tolerance": 1e-09,
+      "unit": "price",
+      "passed": true,
+      "note": "exact identity of the model, independent of any external library"
+    },
+    {
+      "category": "options",
+      "check": "implied volatility round trip K=80.0 T=2.0",
+      "reference": 0.2,
+      "atlas": 0.20000000000010154,
+      "difference": 1.0152989560197057e-13,
+      "tolerance": 1e-08,
+      "unit": "vol",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "options",
+      "check": "QuantLib price put S=100.0 K=80.0 T=2.0000",
+      "reference": 1.9882204241635455,
+      "atlas": 1.988220424163547,
+      "difference": 7.817605209086041e-16,
+      "tolerance": 1e-08,
+      "unit": "relative",
+      "passed": true,
+      "note": "T is an exact day count"
+    },
+    {
+      "category": "options",
+      "check": "QuantLib delta put K=80.0 T=2.0000",
+      "reference": -0.12411887487401124,
+      "atlas": -0.12411887487401112,
+      "difference": 1.249000902703301e-16,
+      "tolerance": 1e-08,
+      "unit": "delta",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "options",
+      "check": "QuantLib gamma put K=80.0 T=2.0000",
+      "reference": 0.007198516151540795,
+      "atlas": 0.00719851615154079,
+      "difference": 5.204170427930421e-18,
+      "tolerance": 1e-08,
+      "unit": "gamma",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "options",
+      "check": "QuantLib vega put K=80.0 T=2.0000",
+      "reference": 28.794064606163154,
+      "atlas": 28.79406460616316,
+      "difference": 7.105427357601002e-15,
+      "tolerance": 1e-08,
+      "unit": "vega per 1.00 vol",
+      "passed": true,
+      "note": "both report dV/dsigma, not the per-1% convention"
+    },
+    {
+      "category": "options",
+      "check": "call price inside no-arbitrage bounds S=50.0 K=45.0 T=2.0",
+      "reference": {
+        "lower": 10.088580347727913,
+        "upper": 50.0
+      },
+      "atlas": 15.815484893558022,
+      "difference": 0.0,
+      "tolerance": 1e-08,
+      "unit": "price",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "options",
+      "check": "put-call parity C-P=S e^-qT-K e^-rT K=45.0 T=2.0",
+      "reference": 0.0,
+      "atlas": 0.0,
+      "difference": 0.0,
+      "tolerance": 1e-09,
+      "unit": "price",
+      "passed": true,
+      "note": "exact identity of the model, independent of any external library"
+    },
+    {
+      "category": "options",
+      "check": "implied volatility round trip K=45.0 T=2.0",
+      "reference": 0.4,
+      "atlas": 0.3999999999955498,
+      "difference": 4.4502179719074775e-12,
+      "tolerance": 1e-08,
+      "unit": "vol",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "options",
+      "check": "QuantLib price call S=50.0 K=45.0 T=2.0000",
+      "reference": 15.815484893558024,
+      "atlas": 15.815484893558022,
+      "difference": 1.1231757049218248e-16,
+      "tolerance": 1e-08,
+      "unit": "relative",
+      "passed": true,
+      "note": "T is an exact day count"
+    },
+    {
+      "category": "options",
+      "check": "QuantLib delta call K=45.0 T=2.0000",
+      "reference": 0.7521362518466955,
+      "atlas": 0.7521362518466956,
+      "difference": 1.1102230246251565e-16,
+      "tolerance": 1e-08,
+      "unit": "delta",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "options",
+      "check": "QuantLib gamma call K=45.0 T=2.0000",
+      "reference": 0.011183901418738705,
+      "atlas": 0.011183901418738712,
+      "difference": 6.938893903907228e-18,
+      "tolerance": 1e-08,
+      "unit": "gamma",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "options",
+      "check": "QuantLib vega call K=45.0 T=2.0000",
+      "reference": 22.367802837477424,
+      "atlas": 22.367802837477424,
+      "difference": 0.0,
+      "tolerance": 1e-08,
+      "unit": "vega per 1.00 vol",
+      "passed": true,
+      "note": "both report dV/dsigma, not the per-1% convention"
+    },
+    {
+      "category": "options",
+      "check": "expired call = intrinsic",
+      "reference": 5.0,
+      "atlas": 5.0,
+      "difference": 0.0,
+      "tolerance": 0.0,
+      "unit": "price",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "options",
+      "check": "zero-volatility call = discounted forward intrinsic",
+      "reference": 14.38935179493575,
+      "atlas": 14.38935179493575,
+      "difference": 0.0,
+      "tolerance": 1e-09,
+      "unit": "price",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "options",
+      "check": "negative volatility is rejected",
+      "reference": true,
+      "atlas": true,
+      "difference": 0.0,
+      "tolerance": 0.0,
+      "unit": "boolean",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "bonds",
+      "check": "price from yield F=100.0 c=0.05 T=5.0 y=0.04 f=2",
+      "reference": 104.49129250312109,
+      "atlas": 104.49129250312109,
+      "difference": 0.0,
+      "tolerance": 1e-09,
+      "unit": "dirty price",
+      "passed": true,
+      "note": "periodic compounding (1+y/f)^k, re-derived here"
+    },
+    {
+      "category": "bonds",
+      "check": "par bond prices at par y=0.04 T=5.0 f=2",
+      "reference": 100.0,
+      "atlas": 99.99999999999997,
+      "difference": 2.842170943040401e-14,
+      "tolerance": 1e-09,
+      "unit": "price",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "bonds",
+      "check": "yield round trip F=100.0 c=0.05 T=5.0 f=2",
+      "reference": 0.04,
+      "atlas": 0.04000000000000151,
+      "difference": 1.5057399771478686e-15,
+      "tolerance": 1e-08,
+      "unit": "yield",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "bonds",
+      "check": "analytic duration matches finite difference T=5.0 f=2",
+      "reference": 4.410689849817318,
+      "atlas": 4.410689847574738,
+      "difference": 2.24258034364766e-09,
+      "tolerance": 1e-06,
+      "unit": "modified duration",
+      "passed": true,
+      "note": "finite difference on price_from_yield, tolerance driven by 1e-5 bump"
+    },
+    {
+      "category": "bonds",
+      "check": "analytic convexity matches finite difference T=5.0 f=2",
+      "reference": 22.923148404644856,
+      "atlas": 22.923145625342485,
+      "difference": 2.7793023704703046e-06,
+      "tolerance": 0.0001,
+      "unit": "convexity",
+      "passed": true,
+      "note": "second difference amplifies round-off, hence the larger tolerance"
+    },
+    {
+      "category": "bonds",
+      "check": "price from yield F=100.0 c=0.0 T=3.0 y=0.03 f=1",
+      "reference": 91.51416593531596,
+      "atlas": 91.51416593531596,
+      "difference": 0.0,
+      "tolerance": 1e-09,
+      "unit": "dirty price",
+      "passed": true,
+      "note": "periodic compounding (1+y/f)^k, re-derived here"
+    },
+    {
+      "category": "bonds",
+      "check": "yield round trip F=100.0 c=0.0 T=3.0 f=1",
+      "reference": 0.03,
+      "atlas": 0.029999999999998195,
+      "difference": 1.8041124150158794e-15,
+      "tolerance": 1e-08,
+      "unit": "yield",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "bonds",
+      "check": "analytic duration matches finite difference T=3.0 f=1",
+      "reference": 2.9126213601497204,
+      "atlas": 2.9126213592233006,
+      "difference": 9.264198297387338e-10,
+      "tolerance": 1e-06,
+      "unit": "modified duration",
+      "passed": true,
+      "note": "finite difference on price_from_yield, tolerance driven by 1e-5 bump"
+    },
+    {
+      "category": "bonds",
+      "check": "analytic convexity matches finite difference T=3.0 f=1",
+      "reference": 11.311149939304242,
+      "atlas": 11.311150909605052,
+      "difference": 9.70300810365643e-07,
+      "tolerance": 0.0001,
+      "unit": "convexity",
+      "passed": true,
+      "note": "second difference amplifies round-off, hence the larger tolerance"
+    },
+    {
+      "category": "bonds",
+      "check": "price from yield F=1000.0 c=0.08 T=10.0 y=0.08 f=2",
+      "reference": 999.9999999999995,
+      "atlas": 999.9999999999995,
+      "difference": 0.0,
+      "tolerance": 1e-09,
+      "unit": "dirty price",
+      "passed": true,
+      "note": "periodic compounding (1+y/f)^k, re-derived here"
+    },
+    {
+      "category": "bonds",
+      "check": "par bond prices at par y=0.08 T=10.0 f=2",
+      "reference": 1000.0,
+      "atlas": 999.9999999999995,
+      "difference": 4.547473508864641e-13,
+      "tolerance": 1e-09,
+      "unit": "price",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "bonds",
+      "check": "yield round trip F=1000.0 c=0.08 T=10.0 f=2",
+      "reference": 0.08,
+      "atlas": 0.08000000000000013,
+      "difference": 1.249000902703301e-16,
+      "tolerance": 1e-08,
+      "unit": "yield",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "bonds",
+      "check": "analytic duration matches finite difference T=10.0 f=2",
+      "reference": 6.795163182442822,
+      "atlas": 6.795163172483843,
+      "difference": 9.95897941891144e-09,
+      "tolerance": 1e-06,
+      "unit": "modified duration",
+      "passed": true,
+      "note": "finite difference on price_from_yield, tolerance driven by 1e-5 bump"
+    },
+    {
+      "category": "bonds",
+      "check": "analytic convexity matches finite difference T=10.0 f=2",
+      "reference": 60.17067676111767,
+      "atlas": 60.17067878293925,
+      "difference": 2.0218215794898242e-06,
+      "tolerance": 0.0001,
+      "unit": "convexity",
+      "passed": true,
+      "note": "second difference amplifies round-off, hence the larger tolerance"
+    },
+    {
+      "category": "bonds",
+      "check": "price from yield F=100.0 c=0.12 T=1.0 y=0.2 f=4",
+      "reference": 92.90809899167526,
+      "atlas": 92.90809899167526,
+      "difference": 0.0,
+      "tolerance": 1e-09,
+      "unit": "dirty price",
+      "passed": true,
+      "note": "periodic compounding (1+y/f)^k, re-derived here"
+    },
+    {
+      "category": "bonds",
+      "check": "par bond prices at par y=0.2 T=1.0 f=4",
+      "reference": 100.0,
+      "atlas": 99.99999999999999,
+      "difference": 1.4210854715202004e-14,
+      "tolerance": 1e-09,
+      "unit": "price",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "bonds",
+      "check": "yield round trip F=100.0 c=0.12 T=1.0 f=4",
+      "reference": 0.2,
+      "atlas": 0.20000000000000662,
+      "difference": 6.6058269965196814e-15,
+      "tolerance": 1e-08,
+      "unit": "yield",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "bonds",
+      "check": "analytic duration matches finite difference T=1.0 f=4",
+      "reference": 0.9098270779557291,
+      "atlas": 0.9098270779251205,
+      "difference": 3.060862674431064e-11,
+      "tolerance": 1e-06,
+      "unit": "modified duration",
+      "passed": true,
+      "note": "finite difference on price_from_yield, tolerance driven by 1e-5 bump"
+    },
+    {
+      "category": "bonds",
+      "check": "analytic convexity matches finite difference T=1.0 f=4",
+      "reference": 1.0665226840531536,
+      "atlas": 1.0665124639348011,
+      "difference": 1.0220118352499696e-05,
+      "tolerance": 0.0001,
+      "unit": "convexity",
+      "passed": true,
+      "note": "second difference amplifies round-off, hence the larger tolerance"
+    },
+    {
+      "category": "bonds",
+      "check": "QuantLib dirty price, annual coupons, settlement on a coupon date",
+      "reference": 104.45182233101617,
+      "atlas": 104.4518223310162,
+      "difference": 2.7210352865202617e-16,
+      "tolerance": 1e-08,
+      "unit": "relative",
+      "passed": true,
+      "note": "same schedule and day count; accrued interest is zero at settlement"
+    },
+    {
+      "category": "bonds",
+      "check": "dated bond analytics report a positive dirty price and finite DV01",
+      "reference": true,
+      "atlas": true,
+      "difference": 0.0,
+      "tolerance": 0.0,
+      "unit": "boolean",
+      "passed": true,
+      "note": "clean=104.707136 dirty=104.707136 macaulay=4.502316 convexity=22.965121"
+    },
+    {
+      "category": "curve",
+      "check": "bootstrapped curve reprices the 1 Yr par bond at par",
+      "reference": 1.0,
+      "atlas": 1.0,
+      "difference": 0.0,
+      "tolerance": 1e-06,
+      "unit": "par bond price",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "curve",
+      "check": "bootstrapped curve reprices the 2 Yr par bond at par",
+      "reference": 1.0,
+      "atlas": 1.0,
+      "difference": 0.0,
+      "tolerance": 1e-06,
+      "unit": "par bond price",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "curve",
+      "check": "bootstrapped curve reprices the 3 Yr par bond at par",
+      "reference": 1.0,
+      "atlas": 1.0,
+      "difference": 0.0,
+      "tolerance": 1e-06,
+      "unit": "par bond price",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "curve",
+      "check": "bootstrapped curve reprices the 5 Yr par bond at par",
+      "reference": 1.0,
+      "atlas": 1.0,
+      "difference": 0.0,
+      "tolerance": 1e-06,
+      "unit": "par bond price",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "curve",
+      "check": "bootstrapped curve reprices the 7 Yr par bond at par",
+      "reference": 1.0,
+      "atlas": 1.0,
+      "difference": 0.0,
+      "tolerance": 1e-06,
+      "unit": "par bond price",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "curve",
+      "check": "bootstrapped curve reprices the 10 Yr par bond at par",
+      "reference": 1.0,
+      "atlas": 1.0,
+      "difference": 0.0,
+      "tolerance": 1e-06,
+      "unit": "par bond price",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "curve",
+      "check": "discount factor identity at t=0.5",
+      "reference": 0.9796391673838653,
+      "atlas": 0.9796391673838653,
+      "difference": 0.0,
+      "tolerance": 1e-09,
+      "unit": "discount factor",
+      "passed": true,
+      "note": "flat extrapolation beyond the last node is a declared convention"
+    },
+    {
+      "category": "curve",
+      "check": "discount factor identity at t=1.0",
+      "reference": 0.9596928982725528,
+      "atlas": 0.9596928982725528,
+      "difference": 0.0,
+      "tolerance": 1e-09,
+      "unit": "discount factor",
+      "passed": true,
+      "note": "flat extrapolation beyond the last node is a declared convention"
+    },
+    {
+      "category": "curve",
+      "check": "discount factor identity at t=2.5",
+      "reference": 0.9046932203916734,
+      "atlas": 0.9046932203916734,
+      "difference": 0.0,
+      "tolerance": 1e-09,
+      "unit": "discount factor",
+      "passed": true,
+      "note": "flat extrapolation beyond the last node is a declared convention"
+    },
+    {
+      "category": "curve",
+      "check": "discount factor identity at t=4.0",
+      "reference": 0.8545201105580281,
+      "atlas": 0.8545201105580281,
+      "difference": 0.0,
+      "tolerance": 1e-09,
+      "unit": "discount factor",
+      "passed": true,
+      "note": "flat extrapolation beyond the last node is a declared convention"
+    },
+    {
+      "category": "curve",
+      "check": "discount factor identity at t=9.5",
+      "reference": 0.6834338763887294,
+      "atlas": 0.6834338763887294,
+      "difference": 0.0,
+      "tolerance": 1e-09,
+      "unit": "discount factor",
+      "passed": true,
+      "note": "flat extrapolation beyond the last node is a declared convention"
+    },
+    {
+      "category": "curve",
+      "check": "discount factor identity at t=15.0",
+      "reference": 0.5471706335050659,
+      "atlas": 0.5471706335050659,
+      "difference": 0.0,
+      "tolerance": 1e-09,
+      "unit": "discount factor",
+      "passed": true,
+      "note": "flat extrapolation beyond the last node is a declared convention"
+    },
+    {
+      "category": "curve",
+      "check": "forward rate identity 1.0y-2.0y",
+      "reference": 0.04000293479395234,
+      "atlas": 0.04000293479395234,
+      "difference": 0.0,
+      "tolerance": 1e-09,
+      "unit": "forward rate",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "curve",
+      "check": "forward rate identity 2.0y-5.0y",
+      "reference": 0.03803930625568663,
+      "atlas": 0.03803930625568663,
+      "difference": 0.0,
+      "tolerance": 1e-09,
+      "unit": "forward rate",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "curve",
+      "check": "forward rate identity 5.0y-10.0y",
+      "reference": 0.04134671808210518,
+      "atlas": 0.04134671808210518,
+      "difference": 0.0,
+      "tolerance": 1e-09,
+      "unit": "forward rate",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "curve",
+      "check": "parallel shift moves every node by the stated basis points",
+      "reference": -0.005,
+      "atlas": -0.0049999999999999975,
+      "difference": 2.6020852139652106e-18,
+      "tolerance": 1e-09,
+      "unit": "zero rate",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "covariance",
+      "check": "sample covariance matches NumPy (ddof=1)",
+      "reference": 0.0003816346871643912,
+      "atlas": 0.0003816346871643912,
+      "difference": 5.421010862427522e-20,
+      "tolerance": 1e-15,
+      "unit": "absolute",
+      "passed": true,
+      "note": "same estimator, so only floating-point order differs"
+    },
+    {
+      "category": "covariance",
+      "check": "Ledoit-Wolf matrix stays positive semidefinite",
+      "reference": true,
+      "atlas": true,
+      "difference": 0.0,
+      "tolerance": 0.0,
+      "unit": "boolean",
+      "passed": true,
+      "note": "min eigenvalue 2.880e-04"
+    },
+    {
+      "category": "covariance",
+      "check": "shrinkage preserves the diagonal scale",
+      "reference": 0.0008661397186907089,
+      "atlas": 0.0008639743693939821,
+      "difference": 0.002500000000000017,
+      "tolerance": 0.25,
+      "unit": "relative trace",
+      "passed": true,
+      "note": "shrinkage pulls off-diagonals toward a scaled identity; the diagonal target keeps the trace within a small band"
+    },
+    {
+      "category": "covariance",
+      "check": "diagonal loading removes a negative eigenvalue",
+      "reference": true,
+      "atlas": true,
+      "difference": 0.0,
+      "tolerance": 0.0,
+      "unit": "boolean",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "covariance",
+      "check": "singular matrix reports an infinite or undefined condition number",
+      "reference": "inf or None",
+      "atlas": Infinity,
+      "difference": 0.0,
+      "tolerance": 0.0,
+      "unit": "boolean",
+      "passed": true,
+      "note": "diagnostics keys: ['condition_number', 'dimension', 'largest_eigenvalue', 'positive_definite', 'schema', 'smallest_eigenvalue', 'trace']"
+    },
+    {
+      "category": "portfolio",
+      "check": "mean-variance objective matches CVXPY",
+      "reference": -0.06099999848973359,
+      "atlas": -0.06100000000000001,
+      "difference": 1.5102664258082044e-09,
+      "tolerance": 1e-06,
+      "unit": "objective",
+      "passed": true,
+      "note": "weights [0.8, 0.2, 0.0]"
+    },
+    {
+      "category": "portfolio",
+      "check": "minimum-variance objective matches CVXPY",
+      "reference": 0.006522842639595006,
+      "atlas": 0.006522842639593917,
+      "difference": 1.0894063429134349e-15,
+      "tolerance": 1e-06,
+      "unit": "objective",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "portfolio",
+      "check": "diagonal minimum-variance matches the closed form 1/sigma^2 normalised",
+      "reference": [
+        0.23076923076923075,
+        0.3076923076923077,
+        0.4615384615384615
+      ],
+      "atlas": [
+        0.2307692308,
+        0.3076923077,
+        0.4615384615
+      ],
+      "difference": 8.604228440844963e-16,
+      "tolerance": 1e-06,
+      "unit": "weights",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "portfolio",
+      "check": "mean-CVaR objective at Atlas's weights matches the Rockafellar-Uryasev optimum in CVXPY",
+      "reference": 0.012369161655711381,
+      "atlas": 0.012369161667538459,
+      "difference": 1.182707751179457e-11,
+      "tolerance": 1e-06,
+      "unit": "objective",
+      "passed": true,
+      "note": "BaselineResult.objective reports the quadratic problem objective, not the CVaR value; recorded as a naming inconsistency in the report"
+    },
+    {
+      "category": "risk",
+      "check": "historical VaR is the 5% order statistic by nearest rank",
+      "reference": 0.0169547280755091,
+      "atlas": 0.0169547280755091,
+      "difference": 0.0,
+      "tolerance": 1e-12,
+      "unit": "return",
+      "passed": true,
+      "note": "Atlas reports a loss magnitude; the quantile is negative"
+    },
+    {
+      "category": "risk",
+      "check": "historical VaR lies between the two adjacent order statistics that bracket the 5% point",
+      "reference": [
+        0.01696983309516327,
+        0.0169547280755091
+      ],
+      "atlas": 0.0169547280755091,
+      "difference": 0.0,
+      "tolerance": 0.0,
+      "unit": "boolean",
+      "passed": true,
+      "note": "interpolated quantile 1.695548e-02 is also inside"
+    },
+    {
+      "category": "risk",
+      "check": "historical CVaR is within one tail observation of the mean tail",
+      "reference": 0.02179037897686419,
+      "atlas": 0.021695562292523896,
+      "difference": 9.48166843402938e-05,
+      "tolerance": 0.0005174185726173918,
+      "unit": "return",
+      "passed": true,
+      "note": "tail size 50, one standard error of the tail mean"
+    },
+    {
+      "category": "risk",
+      "check": "max drawdown matches the cumulative-peak calculation",
+      "reference": 0.18431570187279178,
+      "atlas": 0.18431570187279173,
+      "difference": 5.551115123125783e-17,
+      "tolerance": 1e-12,
+      "unit": "return",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "risk",
+      "check": "beta matches cov/var",
+      "reference": 0.020045765444221954,
+      "atlas": 0.02004576544422195,
+      "difference": 3.469446951953614e-18,
+      "tolerance": 1e-12,
+      "unit": "beta",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "risk",
+      "check": "correlation matches NumPy",
+      "reference": 0.016423503475130982,
+      "atlas": 0.01642350347513098,
+      "difference": 3.469446951953614e-18,
+      "tolerance": 1e-12,
+      "unit": "correlation",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "risk",
+      "check": "finance.statistics.max_drawdown matches an equity-series drawdown",
+      "reference": 0.18431570187279178,
+      "atlas": 0.18431570187279178,
+      "difference": 0.0,
+      "tolerance": 1e-12,
+      "unit": "return",
+      "passed": true,
+      "note": "decision.metrics.max_drawdown takes period returns; the two functions share a name and not an input contract"
+    },
+    {
+      "category": "risk",
+      "check": "linear solve matches NumPy",
+      "reference": [
+        0.2,
+        0.6
+      ],
+      "atlas": [
+        0.2,
+        0.6
+      ],
+      "difference": 0.0,
+      "tolerance": 1e-14,
+      "unit": "solution",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "risk",
+      "check": "turnover of identical weights is zero",
+      "reference": 0.0,
+      "atlas": 0.0,
+      "difference": 0.0,
+      "tolerance": 0.0,
+      "unit": "turnover",
+      "passed": true,
+      "note": ""
+    },
+    {
+      "category": "singular",
+      "check": "an indefinite matrix outside PSD_RTOL is rejected by validation",
+      "reference": true,
+      "atlas": true,
+      "difference": 0.0,
+      "tolerance": 0.0,
+      "unit": "boolean",
+      "passed": true,
+      "note": "eigenvalue -1e-8 * lambda_max is 100x below the PSD_RTOL floor of -1e-10"
+    },
+    {
+      "category": "singular",
+      "check": "a rank-one risk matrix still returns a feasible, budget-respecting solution",
+      "reference": "feasible and sum(w)=1",
+      "atlas": {
+        "feasible": true,
+        "sum": 1.0
+      },
+      "difference": 0.0,
+      "tolerance": 0.0,
+      "unit": "boolean",
+      "passed": true,
+      "note": "status=optimal certified_optimal=True duality_gap=None"
+    },
+    {
+      "category": "singular",
+      "check": "condition number of an exactly singular matrix is not reported as finite",
+      "reference": "inf or None",
+      "atlas": Infinity,
+      "difference": 0.0,
+      "tolerance": 0.0,
+      "unit": "boolean",
+      "passed": true,
+      "note": "minimum eigenvalue -5.660e-16"
+    }
+  ],
+  "summary": {
+    "checks": 89,
+    "passed": 89,
+    "failed": 0
+  },
+  "claim": "numerical agreement on the exercised inputs only; it is not evidence of profitability, market realism or model risk adequacy",
+  "limits": [
+    "DCF and terminal-value models are not implemented in Atlas, so nothing about them is validated here.",
+    "QuantLib comparisons use matching conventions chosen for the comparison; a different day count or compounding would move the numbers legitimately.",
+    "Optimizer comparisons run on three-asset problems with box constraints; they do not exercise large-scale numerical conditioning.",
+    "Risk statistics are checked on simulated returns, not on a rights-cleared market sample."
+  ]
+}

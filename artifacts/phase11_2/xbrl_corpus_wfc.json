@@ -1,0 +1,6517 @@
+{
+  "issuers": [
+    {
+      "ticker": "WFC",
+      "sector": "banking",
+      "cik": "0000072971",
+      "entity_name": "WELLS FARGO & COMPANY/MN",
+      "10-k": {
+        "form": "10-K",
+        "accession": "0000072971-26-000133",
+        "document": "wfc-20251231_d2.htm",
+        "filing_date": "2026-02-24",
+        "period": "2025-12-31"
+      },
+      "amendment_for_same_period": null,
+      "restatement_detected": false,
+      "document_url": "https://www.sec.gov/Archives/edgar/data/72971/000007297126000133/wfc-20251231_d2.htm",
+      "document_bytes": 359719,
+      "analysis": {
+        "contexts": 1810,
+        "dimensional_contexts": 1799,
+        "facts": 7544,
+        "nil_facts": 0,
+        "consolidated_facts": 1648,
+        "dimensional_facts": 5896,
+        "entity_identifier": "('http://www.sec.gov/CIK', '0000072971')",
+        "facts_with_foreign_entity": 0,
+        "units": {
+          "legal_action": 3,
+          "number": 410,
+          "segement": 1,
+          "shares": 113,
+          "usd": 6577,
+          "usdPerLoan": 15,
+          "usdPerShare": 31,
+          "vote": 1
+        },
+        "decimals": {
+          "-11": 2,
+          "-3": 1,
+          "-5": 37,
+          "-6": 6423,
+          "-8": 133,
+          "-9": 18,
+          "0": 24,
+          "1": 6,
+          "2": 79,
+          "3": 92,
+          "4": 195,
+          "INF": 141
+        },
+        "inline_scale_values": {
+          "-2": 407,
+          "0": 136,
+          "12": 2,
+          "6": 6452,
+          "9": 154
+        },
+        "contradictory_fact_groups": 7,
+        "contradictory_examples": [
+          {
+            "concept": "wfc:TradingAssets",
+            "context": "c-21",
+            "unit": "usd",
+            "values": [
+              "2271000000",
+              "2300000000"
+            ]
+          },
+          {
+            "concept": "wfc:FinancingReceivableAndNetInvestmentInLeaseExcludingAccruedInterestBeforeAllowanceForCreditLoss",
+            "context": "c-21",
+            "unit": "usd",
+            "values": [
+              "11282000000",
+              "11300000000"
+            ]
+          },
+          {
+            "concept": "wfc:FinancingReceivableAndNetInvestmentInLeaseExcludingAccruedInterestBeforeAllowanceForCreditLoss",
+            "context": "c-22",
+            "unit": "usd",
+            "values": [
+              "11185000000",
+              "11200000000"
+            ]
+          },
+          {
+            "concept": "us-gaap:LongTermDebt",
+            "context": "c-21",
+            "unit": "usd",
+            "values": [
+              "3775000000",
+              "3800000000"
+            ]
+          },
+          {
+            "concept": "us-gaap:LongTermDebt",
+            "context": "c-22",
+            "unit": "usd",
+            "values": [
+              "2200000000",
+              "2240000000"
+            ]
+          }
+        ],
+        "extension_namespaces": [
+          "http://www.wellsfargo.com/20251231",
+          "http://xbrl.sec.gov/cyd/2025",
+          "http://xbrl.sec.gov/ecd/2025"
+        ],
+        "extension_fact_count": 1539,
+        "calculation_inconsistencies": 0,
+        "load_messages_total": 7614,
+        "validation_messages": [],
+        "validation_error_codes": {},
+        "concepts": [
+          [
+            "us-gaap:FinancingReceivableExcludingAccruedInterestBeforeAllowanceForCreditLoss",
+            154
+          ],
+          [
+            "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax",
+            117
+          ],
+          [
+            "us-gaap:FinancingReceivableExcludingAccruedInterestYearOneOriginatedCurrentFiscalYear",
+            94
+          ],
+          [
+            "us-gaap:FinancingReceivableExcludingAccruedInterestYearTwoOriginatedFiscalYearBeforeCurrentFiscalYear",
+            94
+          ],
+          [
+            "us-gaap:FinancingReceivableExcludingAccruedInterestYearThreeOriginatedTwoYearsBeforeCurrentFiscalYear",
+            94
+          ],
+          [
+            "us-gaap:FinancingReceivableExcludingAccruedInterestYearFourOriginatedThreeYearsBeforeCurrentFiscalYear",
+            94
+          ],
+          [
+            "us-gaap:FinancingReceivableExcludingAccruedInterestYearFiveOriginatedFourYearsBeforeCurrentFiscalYear",
+            94
+          ],
+          [
+            "us-gaap:FinancingReceivableExcludingAccruedInterestOriginatedMoreThanFiveYearsBeforeCurrentFiscalYear",
+            94
+          ],
+          [
+            "us-gaap:FinancingReceivableExcludingAccruedInterestRevolving",
+            94
+          ],
+          [
+            "us-gaap:FinancingReceivableExcludingAccruedInterestRevolvingConvertedToTermLoan",
+            94
+          ],
+          [
+            "us-gaap:StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+            86
+          ],
+          [
+            "us-gaap:DebtSecuritiesAvailableForSaleExcludingAccruedInterest",
+            83
+          ],
+          [
+            "us-gaap:DerivativeFairValueOfDerivativeAsset",
+            78
+          ],
+          [
+            "us-gaap:DerivativeFairValueOfDerivativeLiability",
+            78
+          ],
+          [
+            "us-gaap:LongTermDebt",
+            76
+          ],
+          [
+            "us-gaap:FinancingReceivableExcludingAccruedInterestModifiedPast12Months",
+            72
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossNetOfTax",
+            60
+          ],
+          [
+            "wfc:FinancingReceivableAndNetInvestmentInLeaseExcludingAccruedInterestBeforeAllowanceForCreditLoss",
+            60
+          ],
+          [
+            "us-gaap:GainLossOnFairValueHedgesRecognizedInEarnings",
+            60
+          ],
+          [
+            "us-gaap:TradingSecuritiesDebt",
+            60
+          ],
+          [
+            "us-gaap:InterestIncomeExpenseNet",
+            48
+          ],
+          [
+            "us-gaap:VariableInterestEntityEntityMaximumLossExposureAmount",
+            46
+          ],
+          [
+            "us-gaap:NoninterestIncome",
+            45
+          ],
+          [
+            "us-gaap:RevenuesNetOfInterestExpense",
+            45
+          ],
+          [
+            "us-gaap:FinancingReceivableExcludingAccruedInterestModifiedPeriod",
+            45
+          ],
+          [
+            "us-gaap:DerivativeFairValueHedgeIncludedInEffectivenessGainLoss",
+            45
+          ],
+          [
+            "us-gaap:ChangeInUnrealizedGainLossOnHedgedItemInFairValueHedge1",
+            45
+          ],
+          [
+            "us-gaap:FairValueOptionChangesInFairValueGainLoss1",
+            45
+          ],
+          [
+            "wfc:DefinedBenefitPlanFairValueOfPlanAssetsExcludingInvestmentsAtNetAssetValue",
+            40
+          ],
+          [
+            "us-gaap:TradingGainsLosses",
+            39
+          ],
+          [
+            "wfc:GainLossonCashFlowHedgesRecognizedinEarnings",
+            36
+          ],
+          [
+            "us-gaap:DerivativeAssetLiabilityNetMeasurementInput",
+            36
+          ],
+          [
+            "us-gaap:IncomeTaxExpenseBenefit",
+            33
+          ],
+          [
+            "us-gaap:HeldToMaturitySecuritiesFairValue",
+            33
+          ],
+          [
+            "us-gaap:LoansHeldForSaleFairValueDisclosure",
+            32
+          ],
+          [
+            "us-gaap:IncomeLossFromContinuingOperationsIncludingPortionAttributableToNoncontrollingInterest",
+            30
+          ],
+          [
+            "us-gaap:NetIncomeLossAttributableToNoncontrollingInterest",
+            30
+          ],
+          [
+            "us-gaap:NetIncomeLoss",
+            30
+          ],
+          [
+            "wfc:CashFlowsOnFairValueHedgesRecognizedInNetIncome",
+            30
+          ],
+          [
+            "us-gaap:FinancingReceivableExcludingAccruedInterestAllowanceForCreditLossWriteoff",
+            28
+          ],
+          [
+            "us-gaap:FeesAndCommissionsMortgageBankingAndServicing",
+            27
+          ],
+          [
+            "us-gaap:NoninterestIncomeOtherOperatingIncome",
+            27
+          ],
+          [
+            "us-gaap:ProvisionForLoanLeaseAndOtherLosses",
+            27
+          ],
+          [
+            "us-gaap:NoninterestExpense",
+            27
+          ],
+          [
+            "us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+            27
+          ],
+          [
+            "us-gaap:GuaranteeObligationsMaximumExposure",
+            27
+          ],
+          [
+            "us-gaap:Assets",
+            26
+          ],
+          [
+            "us-gaap:PreferredStockLiquidationPreferenceValue",
+            26
+          ],
+          [
+            "us-gaap:FinancialAssetsSoldUnderAgreementsToRepurchaseGrossIncludingNotSubjectToMasterNettingArrangement",
+            26
+          ],
+          [
+            "us-gaap:DebtSecuritiesHeldToMaturityExcludingAccruedInterestAfterAllowanceForCreditLoss",
+            25
+          ],
+          [
+            "us-gaap:PreferredStockSharesIssued",
+            25
+          ],
+          [
+            "wfc:TotalCreditAndDebitCardFees",
+            24
+          ],
+          [
+            "us-gaap:DebtSecuritiesAvailableForSaleRealizedGainLoss",
+            24
+          ],
+          [
+            "us-gaap:FinancingReceivableExcludingAccruedInterest90DaysOrMorePastDueStillAccruing",
+            24
+          ],
+          [
+            "wfc:GainLossFromEquitySecuritiesNotHeldForTrading",
+            24
+          ],
+          [
+            "wfc:PreferredStockSharesAuthorizedAndDesignated",
+            24
+          ],
+          [
+            "us-gaap:PreferredStockValueOutstanding",
+            24
+          ],
+          [
+            "wfc:RealizedGainLossOnCashFlowHedgesReclassifiedFromOCIIntoNetIncome",
+            24
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossDerivativeExcludedComponentIncreaseDecreaseAfterAdjustmentsBeforeTax",
+            24
+          ],
+          [
+            "us-gaap:FairValueNetDerivativeAssetLiabilityMeasuredOnRecurringBasisWithUnobservableInputs",
+            24
+          ],
+          [
+            "wfc:DebtSecuritiesAvailableForSaleAmortizedCostExcludingAccruedInterestAndPortfolioLevelBasisAdjustmentsAfterAllowanceForCreditLoss",
+            23
+          ],
+          [
+            "wfc:TradingAssets",
+            22
+          ],
+          [
+            "us-gaap:LongTermDebtFairValue",
+            22
+          ],
+          [
+            "us-gaap:DebtInstrumentInterestRateStatedPercentage",
+            22
+          ],
+          [
+            "us-gaap:DerivativeAssetFairValueGrossAssetIncludingNotSubjectToMasterNettingArrangement",
+            22
+          ],
+          [
+            "us-gaap:DerivativeLiabilityFairValueGrossLiabilityIncludingNotSubjectToMasterNettingArrangement",
+            22
+          ],
+          [
+            "us-gaap:ServicingAssetMeasurementInput",
+            22
+          ],
+          [
+            "us-gaap:ServicingAssetAtFairValueChangesInFairValueResultingFromChangesInValuationInputsOrChangesInAssumptions",
+            21
+          ],
+          [
+            "wfc:IncreaseDecreaseInFairValueAssetsMeasuredOnNonrecurringBasis",
+            21
+          ],
+          [
+            "us-gaap:CompensationExpenseExcludingCostOfGoodAndServiceSold",
+            21
+          ],
+          [
+            "wfc:NonpersonnelExpense",
+            21
+          ],
+          [
+            "wfc:FeesAndCommissionsLendingActivities1",
+            21
+          ],
+          [
+            "wfc:OtherCreditAndDebitCardFees",
+            21
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossBeforeReclassificationsNetOfTax",
+            21
+          ],
+          [
+            "us-gaap:ReclassificationFromAccumulatedOtherComprehensiveIncomeCurrentPeriodNetOfTax",
+            21
+          ],
+          [
+            "us-gaap:Goodwill",
+            20
+          ],
+          [
+            "us-gaap:EquitySecuritiesFvNiCurrentAndNoncurrent",
+            20
+          ],
+          [
+            "us-gaap:NetInvestmentInLease",
+            20
+          ],
+          [
+            "us-gaap:PreferredStockDividendRatePercentage",
+            20
+          ],
+          [
+            "wfc:FinancingReceivableAndNetInvestmentInLeaseAllowanceForCreditLossExcludingAccruedInterest",
+            18
+          ],
+          [
+            "us-gaap:FinancingReceivableNonaccrualInterestIncome",
+            18
+          ],
+          [
+            "wfc:FinancingReceivableExcludingAccruedInterestModifiedInPeriodAllowanceForCreditLossWriteoff",
+            18
+          ],
+          [
+            "us-gaap:ServicingAssetAtFairValueAmount",
+            18
+          ],
+          [
+            "us-gaap:FairValueMeasurementWithUnobservableInputsReconciliationRecurringBasisAssetValue",
+            18
+          ],
+          [
+            "us-gaap:LoansReceivableFairValueDisclosure",
+            18
+          ],
+          [
+            "us-gaap:SecuritiesLoanedIncludingNotSubjectToMasterNettingArrangementAndAssetsOtherThanSecuritiesTransferred",
+            18
+          ],
+          [
+            "us-gaap:Deposits",
+            16
+          ],
+          [
+            "us-gaap:Liabilities",
+            16
+          ],
+          [
+            "wfc:DebtSecuritiesAvailableForSaleExcludingAccruedInterestExcludingPortfolioLevelBasisAdjustments",
+            16
+          ],
+          [
+            "us-gaap:UnusedCommitmentsToExtendCredit",
+            16
+          ],
+          [
+            "us-gaap:FinancingReceivableExcludingAccruedInterestAllowanceForCreditLossRecovery",
+            16
+          ],
+          [
+            "us-gaap:FinancingReceivableExcludingAccruedInterestNonaccrual",
+            16
+          ],
+          [
+            "us-gaap:DerivativeNotionalAmount",
+            16
+          ],
+          [
+            "us-gaap:OtherAssetsFairValueDisclosure",
+            16
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanFairValueOfPlanAssets",
+            16
+          ],
+          [
+            "us-gaap:DerivativeInstrumentsNotDesignatedAsHedgingInstrumentsGainLossNet",
+            15
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanServiceCost",
+            15
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanInterestCost",
+            15
+          ],
+          [
+            "us-gaap:AccountsPayableAndAccruedLiabilitiesCurrentAndNoncurrent",
+            14
+          ],
+          [
+            "us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
+            14
+          ],
+          [
+            "wfc:AvailableForSaleDebtSecuritiesAccumulatedGrossUnrealizedGainBeforeTaxExcludingPortfolioBasisAdjustments",
+            14
+          ],
+          [
+            "wfc:AvailableForSaleDebtSecuritiesAccumulatedGrossUnrealizedLossBeforeTaxExcludingPortfolioLevelBasisAdjustments",
+            14
+          ],
+          [
+            "wfc:DebtSecuritiesAvailableForSaleAccumulatedGrossUnrealizedGainLossBeforeTaxExcludingPortfolioLevelBasisAdjustments",
+            14
+          ],
+          [
+            "us-gaap:HeldToMaturitySecuritiesAccumulatedUnrecognizedHoldingGain",
+            14
+          ],
+          [
+            "us-gaap:HeldToMaturitySecuritiesAccumulatedUnrecognizedHoldingLoss",
+            14
+          ],
+          [
+            "wfc:DebtSecuritiesHeldToMaturityAccumulatedGrossUnrealizedGainLossBeforeTax",
+            14
+          ],
+          [
+            "us-gaap:AssetsFairValueDisclosure",
+            14
+          ],
+          [
+            "wfc:FinancingReceivablesAndNetInvestmentInLeaseExcludingAccruedInterestBeforeAllowanceForCreditLossAverageAmountOutstanding",
+            14
+          ],
+          [
+            "us-gaap:AssetsAverageOutstanding",
+            14
+          ],
+          [
+            "wfc:SegmentReportingInformationAverageDeposits",
+            14
+          ],
+          [
+            "wfc:AvailableForSaleSecuritiesDebtSecuritiesContinuousUnrealizedLossPositionLessThan12MonthsAccumulatedLoss",
+            13
+          ],
+          [
+            "wfc:AvailableForSaleDebtSecuritiesContinuousUnrealizedLossPositionLessThanTwelveMonthsFairValue",
+            13
+          ],
+          [
+            "wfc:AvailableForSaleDebtSecuritiesContinuousUnrealizedLossPosition12MonthsOrLongerAccumulatedLoss",
+            13
+          ],
+          [
+            "wfc:AvailableForSaleDebtSecuritiesContinuousUnrealizedLossPositionTwelveMonthsOrLongerFairValue",
+            13
+          ],
+          [
+            "wfc:AvailableForSaleDebtSecuritiesContinuousUnrealizedLossPositionAccumulatedLoss",
+            13
+          ],
+          [
+            "wfc:AvailableForSaleDebtSecuritiesContinuousUnrealizedLossPositionFairValue",
+            13
+          ],
+          [
+            "us-gaap:IncomeTaxPaidStateAndLocalAfterRefundReceived",
+            13
+          ],
+          [
+            "wfc:EquitySecuritiesFVNIAndWithoutReadilyDeterminableFairValueAmountMeasurementInput",
+            12
+          ],
+          [
+            "us-gaap:InterestExpenseLongTermDebt",
+            12
+          ],
+          [
+            "us-gaap:CashAndDueFromBanks",
+            12
+          ],
+          [
+            "us-gaap:InterestBearingDepositsInBanks",
+            12
+          ],
+          [
+            "wfc:InterestBearingDepositsFairValueDisclosure",
+            12
+          ],
+          [
+            "us-gaap:FinancingReceivableThresholdPeriodPastDueWriteoff",
+            12
+          ],
+          [
+            "us-gaap:FinancingReceivableExcludingAccruedInterestNonaccrualNoAllowance",
+            12
+          ],
+          [
+            "us-gaap:FinancingReceivableModificationToTotalFinancingReceivablesExcludingAccruedInterestPercent",
+            12
+          ],
+          [
+            "us-gaap:EquitySecuritiesWithoutReadilyDeterminableFairValueAmount",
+            12
+          ],
+          [
+            "us-gaap:GoodwillForeignCurrencyTranslationGainLoss",
+            12
+          ],
+          [
+            "us-gaap:LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths",
+            12
+          ],
+          [
+            "us-gaap:LongTermDebtMaturitiesRepaymentsOfPrincipalInYearTwo",
+            12
+          ],
+          [
+            "us-gaap:LongTermDebtMaturitiesRepaymentsOfPrincipalInYearThree",
+            12
+          ],
+          [
+            "us-gaap:LongTermDebtMaturitiesRepaymentsOfPrincipalInYearFour",
+            12
+          ],
+          [
+            "us-gaap:LongTermDebtMaturitiesRepaymentsOfPrincipalInYearFive",
+            12
+          ],
+          [
+            "us-gaap:LongTermDebtMaturitiesRepaymentsOfPrincipalAfterYearFive",
+            12
+          ],
+          [
+            "us-gaap:CreditDerivativeMaximumExposureUndiscounted",
+            12
+          ],
+          [
+            "us-gaap:FairValueNetDerivativeAssetLiabilityMeasuredOnRecurringBasisUnobservableInputsReconciliationGainLossIncludedInEarnings",
+            12
+          ],
+          [
+            "us-gaap:FairValueNetDerivativeAssetLiabilityMeasuredOnRecurringBasisUnobservableInputsReconciliationPurchases",
+            12
+          ],
+          [
+            "us-gaap:FairValueNetDerivativeAssetLiabilityMeasuredOnRecurringBasisUnobservableInputsReconciliationSales",
+            12
+          ],
+          [
+            "us-gaap:FairValueNetDerivativeAssetLiabilityMeasuredOnRecurringBasisUnobservableInputsReconciliationSettlements",
+            12
+          ],
+          [
+            "us-gaap:FairValueNetDerivativeAssetLiabilityMeasuredOnRecurringBasisUnobservableInputsReconciliationTransfersIntoLevel3",
+            12
+          ],
+          [
+            "us-gaap:FairValueNetDerivativeAssetLiabilityMeasuredOnRecurringBasisUnobservableInputsReconciliationTransfersOutOfLevel3",
+            12
+          ],
+          [
+            "us-gaap:FairValueNetDerivativeAssetLiabilityMeasuredOnRecurringBasisChangeInUnrealizedGainLoss",
+            12
+          ],
+          [
+            "us-gaap:EquitySecuritiesFvNiAndWithoutReadilyDeterminableFairValue",
+            12
+          ],
+          [
+            "us-gaap:GuaranteeObligationsCurrentCarryingValue",
+            12
+          ],
+          [
+            "wfc:GuarantorObligationsMaximumExposureExpiresInOneYearOrLess",
+            12
+          ],
+          [
+            "wfc:GuarantorObligationsMaximumExposureExpiresInOneYearThroughThreeYears",
+            12
+          ],
+          [
+            "wfc:GuarantorObligationsMaximumExposureExpiresInThreeYearsThroughFiveYears",
+            12
+          ],
+          [
+            "wfc:GuarantorObligationsMaximumExposureExpiresAfterFiveYears",
+            12
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanBenefitObligation",
+            12
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossPensionAndOtherPostretirementBenefitPlansNetUnamortizedGainLossArisingDuringPeriodBeforeTax",
+            12
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossReclassificationAdjustmentFromAOCIPensionAndOtherPostretirementBenefitPlansForNetGainLossBeforeTax",
+            12
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossPensionAndOtherPostretirementBenefitPlansAdjustmentBeforeTax",
+            12
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanRecognizedNetGainLossDueToSettlements1",
+            11
+          ],
+          [
+            "wfc:AllOtherAssetsConsolidatedVariableInterestEntity",
+            10
+          ],
+          [
+            "wfc:DebtSecuritiesAvailableForSalePercentofInvestmentGrade",
+            10
+          ],
+          [
+            "us-gaap:DebtSecuritiesHeldToMaturityExcludingAccruedInterestBeforeAllowanceForCreditLoss",
+            10
+          ],
+          [
+            "wfc:DebtSecuritiesHeldToMaturityPercentOfInvestmentGrade",
+            10
+          ],
+          [
+            "us-gaap:ConcentrationRiskPercentage1",
+            10
+          ],
+          [
+            "us-gaap:FinancingReceivableExcludingAccruedInterestYearOneOriginatedCurrentFiscalYearWriteoff",
+            10
+          ],
+          [
+            "us-gaap:FinancingReceivableExcludingAccruedInterestYearTwoOriginatedFiscalYearBeforeCurrentFiscalYearWriteoff",
+            10
+          ],
+          [
+            "us-gaap:FinancingReceivableExcludingAccruedInterestYearThreeOriginatedTwoYearsBeforeCurrentFiscalYearWriteoff",
+            10
+          ],
+          [
+            "us-gaap:FinancingReceivableExcludingAccruedInterestYearFourOriginatedThreeYearsBeforeCurrentFiscalYearWriteoff",
+            10
+          ],
+          [
+            "us-gaap:FinancingReceivableExcludingAccruedInterestYearFiveOriginatedFourYearsBeforeCurrentFiscalYearWriteoff",
+            10
+          ],
+          [
+            "us-gaap:FinancingReceivableExcludingAccruedInterestOriginatedMoreThanFiveYearsBeforeCurrentFiscalYearWriteoff",
+            10
+          ],
+          [
+            "us-gaap:FinancingReceivableExcludingAccruedInterestRevolvingWriteoff",
+            10
+          ],
+          [
+            "us-gaap:FinancingReceivableExcludingAccruedInterestRevolvingConvertedToTermLoanWriteoff",
+            10
+          ],
+          [
+            "us-gaap:HedgedAssetFairValueHedge",
+            10
+          ],
+          [
+            "us-gaap:FederalFundsSoldAndSecuritiesBorrowedOrPurchasedUnderAgreementsToResellFairValueDisclosure",
+            10
+          ],
+          [
+            "wfc:LoansReceivableNetOfAllowanceAndExcludingLeasesFairValueDisclosure",
+            10
+          ],
+          [
+            "wfc:EquitySecuritiesCostMethodFairValueDisclosure",
+            10
+          ],
+          [
+            "wfc:FinancialAssetsFairValueDisclosure",
+            10
+          ],
+          [
+            "us-gaap:DepositsFairValueDisclosure",
+            10
+          ],
+          [
+            "us-gaap:FederalFundsPurchasedAndSecuritiesLoanedOrSoldUnderAgreementsToRepurchaseFairValueDisclosure",
+            10
+          ],
+          [
+            "us-gaap:ShorttermDebtFairValue",
+            10
+          ],
+          [
+            "us-gaap:FinancialLiabilitiesFairValueDisclosure",
+            10
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanPlanAssetsTargetAllocationPercentage",
+            10
+          ],
+          [
+            "wfc:InterestAndDividendIncomeSecuritiesAvailableForSaleAndHeldToMaturity",
+            9
+          ],
+          [
+            "us-gaap:WeightedAverageNumberOfSharesOutstandingBasic",
+            9
+          ],
+          [
+            "us-gaap:StockholdersEquityOther",
+            9
+          ],
+          [
+            "us-gaap:DebtSecuritiesHeldToMaturityPurchase",
+            9
+          ],
+          [
+            "wfc:FinancingReceivableExcludingAccruedInterestModifiedWeightedAverageTermIncreaseFromModification",
+            9
+          ],
+          [
+            "wfc:OtherComprehensiveIncomeLossCashFlowHedgeAndFairValueHedgeIncludingDerivativeExcludedComponentGainLossAfterReclassificationBeforeTax",
+            9
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossCashFlowHedgeGainLossReclassificationBeforeTax",
+            9
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossCashFlowHedgeGainLossBeforeReclassificationAndTax",
+            9
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossCashFlowHedgeGainLossAfterReclassificationBeforeTax",
+            9
+          ],
+          [
+            "us-gaap:OtherLiabilitiesFairValueDisclosure",
+            9
+          ],
+          [
+            "us-gaap:FairValueMeasurementWithUnobservableInputsReconciliationRecurringBasisAssetGainLossIncludedInEarnings1",
+            9
+          ],
+          [
+            "us-gaap:FairValueMeasurementWithUnobservableInputsReconciliationRecurringBasisAssetPurchases",
+            9
+          ],
+          [
+            "us-gaap:FairValueMeasurementWithUnobservableInputsReconciliationRecurringBasisAssetSales",
+            9
+          ],
+          [
+            "us-gaap:FairValueMeasurementWithUnobservableInputsReconciliationRecurringBasisAssetSettlements",
+            9
+          ],
+          [
+            "us-gaap:FairValueMeasurementWithUnobservableInputsReconciliationRecurringBasisAssetTransfersIntoLevel3",
+            9
+          ],
+          [
+            "us-gaap:FairValueMeasurementWithUnobservableInputsReconciliationRecurringBasisAssetTransfersOutOfLevel3",
+            9
+          ],
+          [
+            "us-gaap:FairValueAssetsMeasuredOnRecurringBasisChangeInUnrealizedGainLoss",
+            9
+          ],
+          [
+            "wfc:TransferOfFinancialAssetsAccountedForAsSalesAmountDerecognizedDuringThePeriod",
+            9
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanExpectedReturnOnPlanAssets",
+            9
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanAmortizationOfGainsLosses",
+            9
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanAmortizationOfPriorServiceCostCredit",
+            9
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanRecognizedNetGainLossDueToCurtailments",
+            9
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanNetPeriodicBenefitCost",
+            9
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeDefinedBenefitPlanNetPriorServiceCostCreditArisingDuringPeriodBeforeTax",
+            9
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossAmortizationAdjustmentFromAOCIPensionAndOtherPostretirementBenefitPlansForNetPriorServiceCostCreditBeforeTax",
+            9
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossFinalizationOfPensionAndNonPensionPostretirementPlanValuationBeforeTax",
+            9
+          ],
+          [
+            "us-gaap:AmountRecognizedInNetPeriodicBenefitCostAndOtherComprehensiveIncomeLossBeforeTax",
+            9
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanAssumptionsUsedCalculatingNetPeriodicBenefitCostDiscountRate",
+            9
+          ],
+          [
+            "wfc:FinancingReceivableAndNetInvestmentInLeaseExcludingAccruedInterestCreditLossExpenseReversal",
+            8
+          ],
+          [
+            "wfc:FinancingReceivableAndNetInvestmentInLeaseExcludingAccruedInterestAllowanceForCreditLossWriteoff",
+            8
+          ],
+          [
+            "wfc:FinancingReceivableAndNetInvestmentInLeaseExcludingAccruedInterestAllowanceForCreditLossRecovery",
+            8
+          ],
+          [
+            "wfc:FinancingReceivableAndNetInvestmentInLeaseExcludingAccruedInterestAllowanceForCreditLossWriteoffRecoveryTotal",
+            8
+          ],
+          [
+            "wfc:FinancingReceivableAndNetInvestmentInLeaseExcludingAccruedInterestAllowanceForCreditLossAdjustmentsOther",
+            8
+          ],
+          [
+            "us-gaap:HedgedLiabilityFairValueHedge",
+            8
+          ],
+          [
+            "us-gaap:FinancialInstrumentsOwnedPhysicalCommoditiesAtFairValue",
+            8
+          ],
+          [
+            "wfc:TradingAssetsGrossBeforeDerivativeNettingFairValueDisclosure",
+            8
+          ],
+          [
+            "us-gaap:InvestmentSoldNotYetPurchasedAtFairValue",
+            8
+          ],
+          [
+            "wfc:TradingLiabilitiesGrossBeforeDerivativeNettingFairValueDisclosure",
+            8
+          ],
+          [
+            "us-gaap:LiabilitiesFairValueDisclosure",
+            8
+          ],
+          [
+            "us-gaap:DerivativeAssetsLiabilitiesAtFairValueNet",
+            8
+          ],
+          [
+            "us-gaap:GainLossOnSecuritizationOfFinancialAssets",
+            8
+          ],
+          [
+            "us-gaap:ContinuingInvolvementWithTransferredFinancialAssetsPrincipalAmountOutstanding",
+            8
+          ],
+          [
+            "wfc:DelinquentAmountatEndofPeriodonLoansandForeclosedAssetsManagedandSecuritizedorAssetbackedFinancingArrangement",
+            8
+          ],
+          [
+            "wfc:AssetsStatementOfFinancialPositionOfNonconsolidatedVariableInterestEntity",
+            8
+          ],
+          [
+            "wfc:DebtSecuritiesBeforeAllowanceForCreditLosses",
+            8
+          ],
+          [
+            "wfc:AllOtherAssetsUnconsolidatedVariableInterestEntity",
+            8
+          ],
+          [
+            "us-gaap:AssetsNet",
+            8
+          ],
+          [
+            "wfc:AssetsStatementOfFinancialPositionOfConsolidatedVariableInterestEntity",
+            8
+          ],
+          [
+            "us-gaap:CommonEquityTierOneCapital",
+            8
+          ],
+          [
+            "us-gaap:TierOneRiskBasedCapital",
+            8
+          ],
+          [
+            "us-gaap:Capital",
+            8
+          ],
+          [
+            "us-gaap:RiskWeightedAssets",
+            8
+          ],
+          [
+            "wfc:AdjustedAverageAssets",
+            8
+          ],
+          [
+            "us-gaap:CommonEquityTierOneCapitalRatio",
+            8
+          ],
+          [
+            "us-gaap:TierOneRiskBasedCapitalToRiskWeightedAssets",
+            8
+          ],
+          [
+            "us-gaap:CapitalToRiskWeightedAssets",
+            8
+          ],
+          [
+            "us-gaap:BankingRegulationCommonEquityTierOneRiskBasedCapitalRatioWellCapitalizedMinimum",
+            8
+          ],
+          [
+            "us-gaap:TierOneLeverageCapitalRequiredToBeWellCapitalizedToAverageAssets",
+            8
+          ],
+          [
+            "us-gaap:CapitalRequiredForCapitalAdequacyToRiskWeightedAssets",
+            8
+          ],
+          [
+            "wfc:DebtSecuritiesAFSAmortizedCostExcludingAccruedInterestAndPortfolioLevelBasisAdjustmentsAfterAllowanceForCreditLossMaturityAllocatedAndSingleMaturityDateRollingWithinOneYear",
+            7
+          ],
+          [
+            "wfc:DebtSecuritiesAFSAmortizedCostExcludingAccruedInterestAndPortfolioLevelBasisAdjustmentsAfterACLMaturityAllocatedAndSingleMaturityDateRollingAfterOneThroughFiveYears",
+            7
+          ],
+          [
+            "wfc:DebtSecuritiesAFSAmortizedCostExcludingAccruedInterestAndPortfolioLevelBasisAdjustmentsAfterACLMaturityAllocatedAndSingleMaturityDateRollingAfter5Through10Years",
+            7
+          ],
+          [
+            "wfc:DebtSecuritiesAvailableForSaleAmortizedCostExcludingAccruedInterestAndPortfolioLevelBasisAdjustmentsAfterACLMaturityAllocatedAndSingleMaturityDateRollingAfter10Years",
+            7
+          ],
+          [
+            "us-gaap:AvailableForSaleSecuritiesDebtMaturitiesNextRollingTwelveMonthsFairValue",
+            7
+          ],
+          [
+            "us-gaap:AvailableForSaleSecuritiesDebtMaturitiesRollingYearTwoThroughFiveFairValue",
+            7
+          ],
+          [
+            "us-gaap:AvailableForSaleSecuritiesDebtMaturitiesRollingYearSixThroughTenFairValue",
+            7
+          ],
+          [
+            "us-gaap:AvailableForSaleSecuritiesDebtMaturitiesRollingAfterYearTenFairValue",
+            7
+          ],
+          [
+            "us-gaap:DebtSecuritiesAvailableForSaleWeightedAverageYield",
+            7
+          ],
+          [
+            "us-gaap:DebtSecuritiesAvailableForSaleMaturityRollingWithinOneYearWeightedAverageYield",
+            7
+          ],
+          [
+            "us-gaap:DebtSecuritiesAvailableForSaleMaturityRollingAfterOneThroughFiveYearsWeightedAverageYield",
+            7
+          ],
+          [
+            "us-gaap:DebtSecuritiesAvailableForSaleMaturityRollingAfterFiveThroughTenYearsWeightedAverageYield",
+            7
+          ],
+          [
+            "us-gaap:DebtSecuritiesAvailableForSaleMaturityRollingAfter10YearsWeightedAverageYield",
+            7
+          ],
+          [
+            "us-gaap:DebtSecuritiesHeldToMaturityAmortizedCostExcludingAccruedInterestAfterAllowanceForCreditLossMaturityAllocatedAndSingleMaturityDateRollingWithinOneYear",
+            7
+          ],
+          [
+            "us-gaap:DebtSecuritiesHeldToMaturityAmortizedCostExcludingAccruedInterestAfterAllowanceForCreditLossMaturityAllocatedAndSingleMaturityDateRollingAfterOneThroughFiveYears",
+            7
+          ],
+          [
+            "us-gaap:DebtSecuritiesHeldToMaturityAmortizedCostExcludingAccruedInterestAfterAllowanceForCreditLossMaturityAllocatedAndSingleMaturityDateRollingAfter5Through10Years",
+            7
+          ],
+          [
+            "us-gaap:DebtSecuritiesHeldToMaturityAmortizedCostExcludingAccruedInterestAfterAllowanceForCreditLossMaturityAllocatedAndSingleMaturityDateRollingAfter10Years",
+            7
+          ],
+          [
+            "us-gaap:HeldToMaturitySecuritiesDebtMaturitiesNextRollingTwelveMonthsFairValue",
+            7
+          ],
+          [
+            "us-gaap:HeldToMaturitySecuritiesDebtMaturitiesRollingYearTwoThroughFiveFairValue",
+            7
+          ],
+          [
+            "us-gaap:HeldToMaturitySecuritiesDebtMaturitiesRollingYearSixThroughTenFairValue",
+            7
+          ],
+          [
+            "us-gaap:HeldToMaturitySecuritiesDebtMaturitiesRollingAfterTenYearsFairValue",
+            7
+          ],
+          [
+            "us-gaap:DebtSecuritiesHeldToMaturityWeightedAverageYield",
+            7
+          ],
+          [
+            "us-gaap:DebtSecuritiesHeldToMaturityMaturityRollingWithinOneYearWeightedAverageYield",
+            7
+          ],
+          [
+            "us-gaap:DebtSecuritiesHeldToMaturityMaturityRollingAfterOneThroughFiveYearsWeightedAverageYield",
+            7
+          ],
+          [
+            "us-gaap:DebtSecuritiesHeldToMaturityMaturityRollingAfterFiveThroughTenYearsWeightedAverageYield",
+            7
+          ],
+          [
+            "us-gaap:DebtSecuritiesHeldToMaturityMaturityRollingAfterTenYearsWeightedAverageYield",
+            7
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanContributionsByEmployer",
+            7
+          ],
+          [
+            "us-gaap:IncomeTaxPaidForeignAfterRefundReceived",
+            7
+          ],
+          [
+            "us-gaap:IncomeTaxExaminationYearUnderExamination",
+            6
+          ],
+          [
+            "us-gaap:InterestAndFeeIncomeLoansAndLeasesHeldInPortfolio",
+            6
+          ],
+          [
+            "us-gaap:InterestIncomeOther",
+            6
+          ],
+          [
+            "us-gaap:InterestExpenseDeposits",
+            6
+          ],
+          [
+            "us-gaap:DebtAndEquitySecuritiesRealizedGainLoss",
+            6
+          ],
+          [
+            "us-gaap:PreferredStockDividendsAndOtherAdjustments",
+            6
+          ],
+          [
+            "us-gaap:NetIncomeLossAvailableToCommonStockholdersBasic",
+            6
+          ],
+          [
+            "us-gaap:EarningsPerShareBasic",
+            6
+          ],
+          [
+            "us-gaap:EarningsPerShareDiluted",
+            6
+          ],
+          [
+            "us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding",
+            6
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossAvailableForSaleSecuritiesAdjustmentNetOfTax",
+            6
+          ],
+          [
+            "wfc:OtherComprehensiveIncomeLossCashFlowHedgeAndFairValueHedgeIncludingDerivativeExcludedComponentGainLossAfterReclassificationAfterTax",
+            6
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossNetOfTaxPortionAttributableToNoncontrollingInterest",
+            6
+          ],
+          [
+            "us-gaap:ComprehensiveIncomeNetOfTax",
+            6
+          ],
+          [
+            "us-gaap:OtherAssets",
+            6
+          ],
+          [
+            "us-gaap:StockIssuedDuringPeriodValueNewIssues",
+            6
+          ],
+          [
+            "us-gaap:NetCashProvidedByUsedInOperatingActivities",
+            6
+          ],
+          [
+            "us-gaap:PaymentsForProceedsFromOtherInvestingActivities",
+            6
+          ],
+          [
+            "us-gaap:NetCashProvidedByUsedInInvestingActivities",
+            6
+          ],
+          [
+            "us-gaap:ProceedsFromIssuanceOfLongTermDebtAndCapitalSecuritiesNet",
+            6
+          ],
+          [
+            "us-gaap:RepaymentsOfLongTermDebt",
+            6
+          ],
+          [
+            "us-gaap:ProceedsFromIssuanceOfPreferredStockAndPreferenceStock",
+            6
+          ],
+          [
+            "us-gaap:PaymentsForRepurchaseOfRedeemablePreferredStock",
+            6
+          ],
+          [
+            "us-gaap:PaymentsOfDividendsPreferredStockAndPreferenceStock",
+            6
+          ],
+          [
+            "us-gaap:PaymentsForRepurchaseOfCommonStock",
+            6
+          ],
+          [
+            "us-gaap:PaymentsOfDividendsCommonStock",
+            6
+          ],
+          [
+            "us-gaap:ProceedsFromPaymentsForOtherFinancingActivities",
+            6
+          ],
+          [
+            "us-gaap:NetCashProvidedByUsedInFinancingActivities",
+            6
+          ],
+          [
+            "us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect",
+            6
+          ],
+          [
+            "wfc:DebtSecuritiesAvailableForSaleTransferToHeldForSaleAmount",
+            6
+          ],
+          [
+            "wfc:FinancingReceivableAndNetInvestmentInLeaseExcludingAccruedInterestPurchase",
+            6
+          ],
+          [
+            "wfc:FinancingReceivableAndNetInvestmentInLeaseExcludingAccruedInterestSignificantSalesAndNetReclassificationToFromHeldForSale",
+            6
+          ],
+          [
+            "us-gaap:NetInvestmentInLeaseOriginatedInCurrentFiscalYear",
+            6
+          ],
+          [
+            "us-gaap:NetInvestmentInLeaseOriginatedInFiscalYearBeforeLatestFiscalYear",
+            6
+          ],
+          [
+            "us-gaap:NetInvestmentInLeaseOriginatedTwoYearsBeforeLatestFiscalYear",
+            6
+          ],
+          [
+            "us-gaap:NetInvestmentInLeaseOriginatedThreeYearsBeforeLatestFiscalYear",
+            6
+          ],
+          [
+            "us-gaap:NetInvestmentInLeaseOriginatedFourYearsBeforeLatestFiscalYear",
+            6
+          ],
+          [
+            "us-gaap:NetInvestmentInLeaseOriginatedFiveOrMoreYearsBeforeLatestFiscalYear",
+            6
+          ],
+          [
+            "wfc:NetInvestmentInLeaseRevolving",
+            6
+          ],
+          [
+            "wfc:NetInvestmentInLeaseRevolvingConvertedToTermLoan",
+            6
+          ],
+          [
+            "wfc:FinancingReceivableAndNetInvestmentInLeaseExcludingAccruedInterestNonaccrual",
+            6
+          ],
+          [
+            "wfc:FinancingReceivableExcludingAccruedInterestModifiedWeightedAverageInterestRateAfterModification",
+            6
+          ],
+          [
+            "wfc:EquitySecuritiesWithoutReadilyDeterminableFairValueNotHeldForTradingGainLoss",
+            6
+          ],
+          [
+            "us-gaap:GoodwillWrittenOffRelatedToSaleOfBusinessUnit",
+            6
+          ],
+          [
+            "us-gaap:InterestReceivable",
+            6
+          ],
+          [
+            "us-gaap:PropertySubjectToOrAvailableForOperatingLeaseNet",
+            6
+          ],
+          [
+            "us-gaap:ServicingAssetAtFairValueOtherChangesInFairValue",
+            6
+          ],
+          [
+            "us-gaap:CommonStockSharesOutstanding",
+            6
+          ],
+          [
+            "us-gaap:ShareBasedCompensationArrangementByShareBasedPaymentAwardEquityInstrumentsOtherThanOptionsGrantsInPeriodWeightedAverageGrantDateFairValue",
+            6
+          ],
+          [
+            "us-gaap:HedgedAssetFairValueHedgeCumulativeIncreaseDecrease",
+            6
+          ],
+          [
+            "us-gaap:HedgedLiabilityFairValueHedgeCumulativeIncreaseDecrease",
+            6
+          ],
+          [
+            "wfc:FairValueMeasurementWithUnobservableInputsReconciliationRecurringBasisAssetLiabilityValue",
+            6
+          ],
+          [
+            "us-gaap:DerivativeTermOfContract",
+            6
+          ],
+          [
+            "wfc:TransferOfFinancialAssetsAccountedForAsSalesCashProceedsReceivedForAssetsDerecognizedAmountDuringThePeriod",
+            6
+          ],
+          [
+            "wfc:ServicingAssetAtFairValueAmountMeasurementWithUnobservableInputsAdditions",
+            6
+          ],
+          [
+            "wfc:AvailableForSaleAndHeldToMaturitySecuritiesAmountAtSettlementDateMeasurementWithObservableInputsAdditions",
+            6
+          ],
+          [
+            "us-gaap:NetCreditLossOnLoansManagedOrSecuritizedOrAssetbackedFinancingArrangement",
+            6
+          ],
+          [
+            "us-gaap:IncomeLossFromAffordableHousingProjectsEquityMethodInvestments",
+            6
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanBenefitObligationContributionsByPlanParticipant",
+            6
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanActuarialGainLoss",
+            6
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanBenefitObligationBenefitsPaid",
+            6
+          ],
+          [
+            "wfc:DefinedBenefitPlanBenefitObligationIncreaseDecreaseForSettlementCurtailmentOrPlanAmendment",
+            6
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanForeignCurrencyExchangeRateChangesBenefitObligation",
+            6
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanActualReturnOnPlanAssets",
+            6
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanPlanAssetsContributionsByPlanParticipant",
+            6
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanPlanAssetsBenefitsPaid",
+            6
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanPlanAssetsForeignCurrencyTranslationGainLoss",
+            6
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanFundedStatusOfPlan",
+            6
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanAssetsForPlanBenefitsNoncurrent",
+            6
+          ],
+          [
+            "us-gaap:PensionAndOtherPostretirementDefinedBenefitPlansLiabilitiesCurrentAndNoncurrent",
+            6
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanAccumulatedOtherComprehensiveIncomeNetGainsLossesBeforeTax",
+            6
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanAccumulatedOtherComprehensiveIncomeNetPriorServiceCostCreditBeforeTax",
+            6
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanAccumulatedOtherComprehensiveIncomeBeforeTax",
+            6
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanAssumptionsUsedCalculatingBenefitObligationDiscountRate",
+            6
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanAssumptionsUsedCalculatingNetPeriodicBenefitCostWeightedAverageInterestCreditingRate",
+            6
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanAssumptionsUsedCalculatingNetPeriodicBenefitCostExpectedLongTermReturnOnAssets",
+            6
+          ],
+          [
+            "us-gaap:UnrecognizedTaxBenefits",
+            6
+          ],
+          [
+            "us-gaap:AntidilutiveSecuritiesExcludedFromComputationOfEarningsPerShareAmount",
+            6
+          ],
+          [
+            "us-gaap:DividendIncomeOperating",
+            6
+          ],
+          [
+            "us-gaap:HedgedAssetFairValueHedgePortfolioLayerMethodCumulativeIncreaseDecreaseExcludedFromAmortizedCost",
+            5
+          ],
+          [
+            "us-gaap:ServicingAsset",
+            5
+          ],
+          [
+            "wfc:DeferredTaxAssetsTaxDeferredAdjustmentsRelatedToNetOperatingLossAndTaxCreditCarryForwards",
+            5
+          ],
+          [
+            "us-gaap:ShareBasedCompensationArrangementByShareBasedPaymentAwardAwardVestingPeriod1",
+            4
+          ],
+          [
+            "wfc:DebtSecuritiesAvailableForSaleAmortizedCostExcludingAccruedInterestIncludingPortfolioLevelBasisAdjustmentsAfterAllowanceForCreditLoss",
+            4
+          ],
+          [
+            "wfc:FinancingReceivableAndNetInvestmentInLeaseAllowanceForLoanLossesExcludingAccruedInterest",
+            4
+          ],
+          [
+            "wfc:EquitySecuritiesFVNIAndWithoutReadilyDeterminableFairValueNotHeldForTrading",
+            4
+          ],
+          [
+            "us-gaap:TradingLiabilities",
+            4
+          ],
+          [
+            "us-gaap:StockholdersEquity",
+            4
+          ],
+          [
+            "us-gaap:LiabilitiesAndStockholdersEquity",
+            4
+          ],
+          [
+            "wfc:PercentageOfAFSAndHTMDebtSecuritiesWithTheSameCreditRating",
+            4
+          ],
+          [
+            "us-gaap:FinancingReceivableAccruedInterestWriteoff",
+            4
+          ],
+          [
+            "us-gaap:NetInvestmentInLeaseAllowanceForCreditLossWriteoff",
+            4
+          ],
+          [
+            "us-gaap:NetInvestmentInLeaseNonaccrual",
+            4
+          ],
+          [
+            "wfc:FinancingReceivableAndNetInvestmentInLeaseExcludingAccruedInterestNonaccrualNoAllowance",
+            4
+          ],
+          [
+            "us-gaap:MortgageLoansInProcessOfForeclosureAmount",
+            4
+          ],
+          [
+            "us-gaap:OperatingLeaseRightOfUseAsset",
+            4
+          ],
+          [
+            "wfc:LoansServicedAndSubservicedForOthers",
+            4
+          ],
+          [
+            "wfc:OwnedLoansServiced",
+            4
+          ],
+          [
+            "wfc:ManagedServicingPortfolio",
+            4
+          ],
+          [
+            "wfc:LoansServicedforOthers",
+            4
+          ],
+          [
+            "wfc:RatioOfMortgageServicingRightsToRelatedLoansServicedForOthers",
+            4
+          ],
+          [
+            "wfc:WeightedAverageNoteRateMortgageLoansServicedForOthers",
+            4
+          ],
+          [
+            "wfc:ServicerAdvancesonMortgageLoans",
+            4
+          ],
+          [
+            "us-gaap:DeferredFinanceCostsGross",
+            4
+          ],
+          [
+            "us-gaap:ShareBasedCompensationArrangementByShareBasedPaymentAwardEquityInstrumentsOtherThanOptionsNonvestedNumber",
+            4
+          ],
+          [
+            "us-gaap:ShareBasedCompensationArrangementByShareBasedPaymentAwardEquityInstrumentsOtherThanOptionsNonvestedWeightedAverageGrantDateFairValue",
+            4
+          ],
+          [
+            "us-gaap:DerivativeAssetFairValueGrossLiabilityAndObligationToReturnCashOffset",
+            4
+          ],
+          [
+            "us-gaap:DerivativeLiabilityFairValueGrossAssetAndRightToReclaimCashOffset",
+            4
+          ],
+          [
+            "us-gaap:DerivativeAssets",
+            4
+          ],
+          [
+            "us-gaap:DerivativeLiabilities",
+            4
+          ],
+          [
+            "us-gaap:HedgedAssetDiscontinuedFairValueHedgeCumulativeIncreaseDecrease",
+            4
+          ],
+          [
+            "us-gaap:HedgedLiabilityDiscontinuedFairValueHedgeCumulativeIncreaseDecrease",
+            4
+          ],
+          [
+            "wfc:ForeclosedAssetsManagedAndSecuritizedOrAssetBackedFinancingArrangement",
+            4
+          ],
+          [
+            "us-gaap:InterestsContinuedToBeHeldByTransferorFairValue",
+            4
+          ],
+          [
+            "wfc:SecuritiesPurchasedUnderAgreementsToResellAndSecuritiesBorrowedNetAmountInConsolidatedBalanceSheet",
+            4
+          ],
+          [
+            "us-gaap:SecuritiesLoanedAndSecuritiesSoldUnderAgreementToRepurchaseGrossIncludingNotSubjectToMasterNettingArrangement",
+            4
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanPensionPlansWithAccumulatedBenefitObligationsInExcessOfPlanAssetsAggregateAccumulatedBenefitObligation",
+            4
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanPensionPlansWithAccumulatedBenefitObligationsInExcessOfPlanAssetsAggregateFairValueOfPlanAssets",
+            4
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanAssumptionsUsedCalculatingBenefitObligationWeightedAverageInterestCreditingRate",
+            4
+          ],
+          [
+            "wfc:TotalLeverageExposure",
+            4
+          ],
+          [
+            "us-gaap:SupplementaryLeverageRatio",
+            4
+          ],
+          [
+            "us-gaap:TierOneLeverageCapitalToAverageAssets",
+            4
+          ],
+          [
+            "us-gaap:BankingRegulationSupplementaryLeverageRatioWellCapitalizedMinimum",
+            4
+          ],
+          [
+            "us-gaap:TierOneLeverageCapitalRequiredForCapitalAdequacyToAverageAssets",
+            4
+          ],
+          [
+            "us-gaap:RestrictedCashEquivalents",
+            4
+          ],
+          [
+            "us-gaap:InvestmentsInAffiliatesSubsidiariesAssociatesAndJointVentures",
+            4
+          ],
+          [
+            "wfc:FinancingReceivableModifiedPaymentPerformanceToBecomeCurrentPeriod",
+            3
+          ],
+          [
+            "us-gaap:OperatingLeaseIncomeComprehensiveIncomeExtensibleList",
+            3
+          ],
+          [
+            "us-gaap:LossContingencyPendingClaimsNumber",
+            3
+          ],
+          [
+            "us-gaap:FairValueNetDerivativeAssetLiabilityRecurringBasisStillHeldUnrealizedGainLossStatementOfIncomeExtensibleList",
+            3
+          ],
+          [
+            "us-gaap:FairValueRecurringBasisUnobservableInputReconciliationNetDerivativeAssetLiabilityGainLossStatementOfIncomeExtensibleList",
+            3
+          ],
+          [
+            "us-gaap:InvestmentProgramProportionalAmortizationMethodAppliedNonIncomeTaxRelatedActivityAndOtherReturnStatementOfIncomeOrComprehensiveIncomeExtensibleEnumeration",
+            3
+          ],
+          [
+            "us-gaap:InvestmentProgramProportionalAmortizationMethodAppliedIncomeTaxCreditAndOtherTaxBenefitAmortizationStatementOfIncomeOrComprehensiveIncomeExtensibleEnumeration",
+            3
+          ],
+          [
+            "us-gaap:InvestmentProgramProportionalAmortizationMethodElectedIncomeTaxCreditAndOtherIncomeTaxBenefitBeforeAmortizationStatementOfIncomeOrComprehensiveIncomeExtensibleEnumeration",
+            3
+          ],
+          [
+            "us-gaap:InvestmentProgramProportionalAmortizationMethodElectedIncomeTaxCreditAndOtherIncomeTaxBenefitAfterAmortizationStatementOfIncomeOrComprehensiveIncomeExtensibleEnumeration",
+            3
+          ],
+          [
+            "us-gaap:EarningsPerShareDilutedShareBasedPaymentMethodExtensibleEnumeration",
+            3
+          ],
+          [
+            "us-gaap:InterestIncomeDepositsWithFinancialInstitutions",
+            3
+          ],
+          [
+            "us-gaap:InterestIncomeFederalFundsSoldAndSecuritiesPurchasedUnderAgreementsToResell",
+            3
+          ],
+          [
+            "us-gaap:InterestIncomeDebtSecuritiesTradingOperating",
+            3
+          ],
+          [
+            "us-gaap:InterestAndDividendIncomeOperating",
+            3
+          ],
+          [
+            "us-gaap:InterestExpenseFederalFundsPurchasedAndSecuritiesSoldUnderAgreementsToRepurchase",
+            3
+          ],
+          [
+            "us-gaap:InterestExpenseTradingLiabilities",
+            3
+          ],
+          [
+            "us-gaap:InterestExpenseOther",
+            3
+          ],
+          [
+            "us-gaap:InterestExpenseOperating",
+            3
+          ],
+          [
+            "wfc:FeesAndCommissionsOnDepositAccountsAndLendingActivities",
+            3
+          ],
+          [
+            "us-gaap:LaborAndRelatedExpense",
+            3
+          ],
+          [
+            "wfc:InformationTechnologyCommunicationsAndEquipmentExpense",
+            3
+          ],
+          [
+            "us-gaap:OccupancyNet",
+            3
+          ],
+          [
+            "us-gaap:ProfessionalAndContractServicesExpense",
+            3
+          ],
+          [
+            "us-gaap:MarketingAndAdvertisingExpense",
+            3
+          ],
+          [
+            "us-gaap:OtherNoninterestExpense",
+            3
+          ],
+          [
+            "wfc:OtherComprehensiveIncomeLossOtherNetOfTax",
+            3
+          ],
+          [
+            "us-gaap:ComprehensiveIncomeNetOfTaxIncludingPortionAttributableToNoncontrollingInterest",
+            3
+          ],
+          [
+            "us-gaap:CommonStockSharesAuthorized",
+            3
+          ],
+          [
+            "us-gaap:CommonStockSharesIssued",
+            3
+          ],
+          [
+            "us-gaap:StockRedeemedOrCalledDuringPeriodValue",
+            3
+          ],
+          [
+            "us-gaap:AdjustmentsToAdditionalPaidInCapitalSharebasedCompensationRequisiteServicePeriodRecognitionValue",
+            3
+          ],
+          [
+            "us-gaap:StockIssuedDuringPeriodValueEmployeeBenefitPlan",
+            3
+          ],
+          [
+            "us-gaap:AdjustmentsToAdditionalPaidInCapitalOther",
+            3
+          ],
+          [
+            "us-gaap:ProfitLoss",
+            3
+          ],
+          [
+            "us-gaap:DividendsCommonStock",
+            3
+          ],
+          [
+            "us-gaap:DividendsPreferredStockCash",
+            3
+          ],
+          [
+            "us-gaap:TreasuryStockValueAcquiredCostMethod",
+            3
+          ],
+          [
+            "wfc:AmortizationOfESOPAwardCommonStock",
+            3
+          ],
+          [
+            "wfc:ChangeInFairValueOfMortgageServicingRightsMortgagesHeldForSaleAndLoansHeldForSale",
+            3
+          ],
+          [
+            "us-gaap:DepreciationAmortizationAndAccretionNet",
+            3
+          ],
+          [
+            "us-gaap:IncreaseDecreaseInDeferredIncomeTaxes",
+            3
+          ],
+          [
+            "us-gaap:OtherNoncashIncomeExpense",
+            3
+          ],
+          [
+            "us-gaap:PaymentsForOriginationAndPurchasesOfLoansHeldForSale",
+            3
+          ],
+          [
+            "us-gaap:ProceedsFromSaleAndCollectionOfLoansHeldforsale",
+            3
+          ],
+          [
+            "us-gaap:IncreaseDecreaseInTradingSecurities",
+            3
+          ],
+          [
+            "us-gaap:IncreaseDecreaseInOtherOperatingAssets",
+            3
+          ],
+          [
+            "us-gaap:IncreaseDecreaseInOtherAccountsPayableAndAccruedLiabilities",
+            3
+          ],
+          [
+            "us-gaap:ProceedsFromPaymentsForFederalFundsSoldAndSecuritiesPurchasedUnderAgreementsToResellNet",
+            3
+          ],
+          [
+            "us-gaap:ProceedsFromSaleOfAvailableForSaleSecuritiesDebt",
+            3
+          ],
+          [
+            "us-gaap:ProceedsFromMaturitiesPrepaymentsAndCallsOfAvailableForSaleSecurities",
+            3
+          ],
+          [
+            "us-gaap:PaymentsToAcquireAvailableForSaleSecuritiesDebt",
+            3
+          ],
+          [
+            "us-gaap:ProceedsFromMaturitiesPrepaymentsAndCallsOfHeldToMaturitySecurities",
+            3
+          ],
+          [
+            "us-gaap:PaymentsToAcquireHeldToMaturitySecurities",
+            3
+          ],
+          [
+            "wfc:ProceedsfromSaleandCapitalReturnsofEquitySecuritiesNotHeldForTrading",
+            3
+          ],
+          [
+            "wfc:PaymentstoAcquireNotHeldForTradingEquitySecurities",
+            3
+          ],
+          [
+            "wfc:ProceedsPaymentsFromLoanAndLeaseOriginationsAndPrincipalCollections",
+            3
+          ],
+          [
+            "us-gaap:ProceedsFromSaleOfLoansAndLeasesHeldForInvestment",
+            3
+          ],
+          [
+            "us-gaap:PaymentsToAcquireLoansAndLeasesHeldForInvestment",
+            3
+          ],
+          [
+            "us-gaap:IncreaseDecreaseInDeposits",
+            3
+          ],
+          [
+            "us-gaap:IncreaseDecreaseInFederalFundsPurchasedAndSecuritiesSoldUnderAgreementsToRepurchaseNet",
+            3
+          ],
+          [
+            "wfc:ProceedsFromRepaymentsOfShortTermDebtNet",
+            3
+          ],
+          [
+            "us-gaap:InterestPaidNet",
+            3
+          ],
+          [
+            "wfc:TransfersFromAvailableForSaleDebtSecuritiesToHeldToMaturityDebtSecurities",
+            3
+          ],
+          [
+            "us-gaap:DebtSecuritiesHeldToMaturityTransferAmount",
+            3
+          ],
+          [
+            "wfc:LongTermDebtTransferAmount",
+            3
+          ],
+          [
+            "wfc:MarketableAndNonmarketableSecuritiesPolicyPolicyTextBlock",
+            3
+          ],
+          [
+            "wfc:FinancingReceivableThresholdPeriodPastDueNonaccrualStatus",
+            3
+          ],
+          [
+            "us-gaap:DepreciationAndAmortization",
+            3
+          ],
+          [
+            "us-gaap:PropertyPlantAndEquipmentUsefulLife",
+            3
+          ],
+          [
+            "us-gaap:InterestIncomeDebtSecuritiesAvailableForSaleOperating",
+            3
+          ],
+          [
+            "us-gaap:InterestAndDividendIncomeSecuritiesHeldToMaturity",
+            3
+          ],
+          [
+            "wfc:DebtSecuritiesAvailableForSaleCreditLossExpenseReversal",
+            3
+          ],
+          [
+            "us-gaap:DebtSecuritiesHeldToMaturityCreditLossExpenseReversal",
+            3
+          ],
+          [
+            "wfc:DebtSecuritiesAvailableForSaleAndHeldToMaturityCreditLossExpenseReversal",
+            3
+          ],
+          [
+            "us-gaap:DebtSecuritiesAvailableForSaleRealizedGain",
+            3
+          ],
+          [
+            "us-gaap:DebtSecuritiesAvailableForSaleRealizedLoss",
+            3
+          ],
+          [
+            "us-gaap:HeldtomaturitySecuritiesSoldSecurityRealizedGainLossExcludingOtherThanTemporaryImpairments",
+            3
+          ],
+          [
+            "us-gaap:FinancingReceivableExcludingAccruedInterestModifiedAccumulated",
+            3
+          ],
+          [
+            "wfc:FinancingReceivableExcludingAccruedInterestModifiedWeightedAveragePaymentDeferralPeriod",
+            3
+          ],
+          [
+            "wfc:FinancingReceivableExcludingAccruedInterestModifiedWeightedAveragePrincipalDeferred",
+            3
+          ],
+          [
+            "us-gaap:FinancingReceivableExcludingAccruedInterestModifiedSubsequentDefault",
+            3
+          ],
+          [
+            "wfc:FinancingReceivableModifiedCommitmentToLendDuringThePeriod",
+            3
+          ],
+          [
+            "wfc:EquitySecuritiesFVNIGainLossNotHeldForTrading",
+            3
+          ],
+          [
+            "wfc:EquitySecuritiesWithoutReadilyDeterminableFairValueNotHeldForTradingGainLossImpairmentInValueOfAsset",
+            3
+          ],
+          [
+            "wfc:EquitySecuritiesWithoutReadilyDeterminableFairValueNotHeldForTradingUnrealizedGainLoss",
+            3
+          ],
+          [
+            "wfc:EquitySecuritiesWithoutReadilyDeterminableFairValueNotHeldForTradingRealizedGainLoss",
+            3
+          ],
+          [
+            "us-gaap:EquitySecuritiesWithoutReadilyDeterminableFairValueUpwardPriceAdjustmentAnnualAmount",
+            3
+          ],
+          [
+            "us-gaap:EquitySecuritiesWithoutReadilyDeterminableFairValueDownwardPriceAdjustmentAnnualAmount",
+            3
+          ],
+          [
+            "us-gaap:EquitySecuritiesWithoutReadilyDeterminableFairValueImpairmentLossAnnualAmount",
+            3
+          ],
+          [
+            "us-gaap:GainLossOnSaleOfInvestments",
+            3
+          ],
+          [
+            "us-gaap:EquitySecuritiesWithoutReadilyDeterminableFairValueUpwardPriceAdjustmentCumulativeAmount",
+            3
+          ],
+          [
+            "us-gaap:EquitySecuritiesWithoutReadilyDeterminableFairValueDownwardPriceAdjustmentCumulativeAmount",
+            3
+          ],
+          [
+            "us-gaap:EquitySecuritiesWithoutReadilyDeterminableFairValueImpairmentLossCumulativeAmount",
+            3
+          ],
+          [
+            "us-gaap:LoansReceivableHeldForSaleNetNotPartOfDisposalGroup",
+            3
+          ],
+          [
+            "us-gaap:ServicingAssetAtFairValueAdditions",
+            3
+          ],
+          [
+            "us-gaap:ServicingAssetAtFairValueOtherChangesThatAffectBalance",
+            3
+          ],
+          [
+            "wfc:NetAdditionsReductionsToServicingAssetsAtFairValueFromOriginationOfMortgageServicingRightsMsrsOrServicingAssetsAtFairValueDisposals",
+            3
+          ],
+          [
+            "us-gaap:ServicingAssetAtFairValuePeriodIncreaseDecrease",
+            3
+          ],
+          [
+            "us-gaap:ServicingAssetAtAmortizedValue",
+            3
+          ],
+          [
+            "us-gaap:ServicingAssetAtAmortizedValueFairValue",
+            3
+          ],
+          [
+            "us-gaap:ContractuallySpecifiedServicingFeesLateFeesAndAncillaryFeesEarnedInExchangeForServicingFinancialAssets",
+            3
+          ],
+          [
+            "wfc:UnreimbursedServicingCosts",
+            3
+          ],
+          [
+            "us-gaap:AmortizationOfMortgageServicingRightsMSRs",
+            3
+          ],
+          [
+            "wfc:NetServicingFees",
+            3
+          ],
+          [
+            "wfc:NetDerivativeGainsLossesFromEconomicHedgesRelatedToMortgageServicingActivities",
+            3
+          ],
+          [
+            "wfc:ServicingAssetAtFairValueSumOfChangesInFairValueResultingFromChangesInValuationInputsOrChangesInAssumptionsAndNetDerivativeGainsLosses",
+            3
+          ],
+          [
+            "wfc:MortgageServicingNoninterestIncome",
+            3
+          ],
+          [
+            "wfc:GainLossOnMortgageLoanOriginationAndSalesActivities",
+            3
+          ],
+          [
+            "wfc:NetDerivativeGainsLossesFromEconomicHedgesRelatedToMortgageLoansHeldforSaleandDerivativeLoanCommitments",
+            3
+          ],
+          [
+            "us-gaap:DirectCostsOfLeasedAndRentedPropertyOrEquipment",
+            3
+          ],
+          [
+            "us-gaap:SalesTypeAndDirectFinancingLeasesInterestIncome",
+            3
+          ],
+          [
+            "us-gaap:VariableLeaseIncome",
+            3
+          ],
+          [
+            "us-gaap:OperatingLeaseLeaseIncome",
+            3
+          ],
+          [
+            "wfc:OtherRevenueOfLeasedAssetsNetOperatingLeasesAndLeaseFinancing",
+            3
+          ],
+          [
+            "wfc:LeaseNoninterestIncomeLessor",
+            3
+          ],
+          [
+            "wfc:LeaseRevenueLessor",
+            3
+          ],
+          [
+            "us-gaap:OperatingLeasesIncomeStatementDepreciationExpenseOnPropertySubjectToOrHeldForLease",
+            3
+          ],
+          [
+            "us-gaap:OperatingLeaseLiability",
+            3
+          ],
+          [
+            "us-gaap:OperatingLeaseCost",
+            3
+          ],
+          [
+            "us-gaap:VariableLeaseCost",
+            3
+          ],
+          [
+            "wfc:OtherLeaseCost",
+            3
+          ],
+          [
+            "us-gaap:LeaseCost",
+            3
+          ],
+          [
+            "us-gaap:TimeDeposits",
+            3
+          ],
+          [
+            "us-gaap:DividendsPreferredStock",
+            3
+          ],
+          [
+            "us-gaap:StockIssuedDuringPeriodSharesNewIssues",
+            3
+          ],
+          [
+            "us-gaap:StockRepurchasedDuringPeriodShares",
+            3
+          ],
+          [
+            "wfc:RestrictedStockAndStockOptionExpense",
+            3
+          ],
+          [
+            "wfc:PerformanceStockExpense",
+            3
+          ],
+          [
+            "us-gaap:ShareBasedCompensation",
+            3
+          ],
+          [
+            "us-gaap:EmployeeServiceShareBasedCompensationTaxBenefitFromCompensationExpense",
+            3
+          ],
+          [
+            "us-gaap:SharebasedCompensationArrangementBySharebasedPaymentAwardOptionsVestedInPeriodFairValue1",
+            3
+          ],
+          [
+            "us-gaap:ShareBasedCompensationArrangementByShareBasedPaymentAwardEquityInstrumentsOtherThanOptionsVestedInPeriodTotalFairValue",
+            3
+          ],
+          [
+            "us-gaap:LossContingencyEstimateOfPossibleLoss",
+            3
+          ],
+          [
+            "wfc:CreditValuationGainLossOnDerivativeAsset",
+            3
+          ],
+          [
+            "wfc:DebitValuationGainLossOnDerivativeLiability",
+            3
+          ],
+          [
+            "wfc:DerivativeFundingValuationAdjustmentGainLossNet",
+            3
+          ],
+          [
+            "wfc:DerivativeCreditRiskAndFundingValuationAdjustmentGainLossNet",
+            3
+          ],
+          [
+            "us-gaap:FairValueAssetsAndLiabilitiesMeasuredOnRecurringBasisGainLossIncludedInEarnings",
+            3
+          ],
+          [
+            "wfc:FairValueMeasurementWithUnobservableInputsReconciliationRecurringBasisAssetLiabilityPurchases",
+            3
+          ],
+          [
+            "wfc:FairValueMeasurementWithUnobservableInputsReconciliationRecurringBasisAssetLiabilitySales",
+            3
+          ],
+          [
+            "wfc:FairValueMeasurementWithUnobservableInputsReconciliationRecurringBasisAssetLiabilitySettlements",
+            3
+          ],
+          [
+            "wfc:FairValueMeasurementWithUnobservableInputsReconciliationAssetLiabilityTransfersIntoLevel3",
+            3
+          ],
+          [
+            "wfc:FairValueMeasurementWithUnobservableInputsReconciliationAssetLiabilityTransfersOutOfLevel3",
+            3
+          ],
+          [
+            "us-gaap:FairValueAssetLiabilityRecurringBasisStillHeldUnrealizedGainLoss",
+            3
+          ],
+          [
+            "us-gaap:FairValueMeasurementWithUnobservableInputsReconciliationRecurringBasisAssetGainLossIncludedInOtherComprehensiveIncomeLoss",
+            3
+          ],
+          [
+            "us-gaap:FairValueRecurringBasisUnobservableInputReconciliationAssetLiabilityGainLossOci",
+            3
+          ],
+          [
+            "us-gaap:FairValueAssetRecurringBasisStillHeldUnrealizedGainLossOci",
+            3
+          ],
+          [
+            "us-gaap:FairValueAssetLiabilityRecurringBasisStillHeldUnrealizedGainLossOci",
+            3
+          ],
+          [
+            "wfc:FairValueOptionAggregateDifferencesOtherLiabilities",
+            3
+          ],
+          [
+            "us-gaap:CashFlowsBetweenTransfereeAndTransferorPurchasesOfPreviouslyTransferredFinancialAssets",
+            3
+          ],
+          [
+            "wfc:TradingSecuritiesAmountAtSettlementDateMeasurementWithObservableInputsAdditions",
+            3
+          ],
+          [
+            "us-gaap:CashFlowsBetweenTransferorAndTransfereeBeneficialInterest",
+            3
+          ],
+          [
+            "us-gaap:AssumptionForFairValueOnSecuritizationDateOfInterestsContinuedToBeHeldByTransferorServicingAssetsOrLiabilitiesPrepaymentSpeed",
+            3
+          ],
+          [
+            "us-gaap:AssumptionForFairValueOnSecuritizationDateOfInterestsContinuedToBeHeldByTransferorServicingAssetsOrLiabilitiesDiscountRate",
+            3
+          ],
+          [
+            "wfc:FairValueAssumptionDateofSecuritizationorAssetbackedFinancingArrangementTransferorsContinuingInvolvementServicingAssetsorLiabilitiesCosttoService1",
+            3
+          ],
+          [
+            "wfc:SecuritiesAmountMeasurementWithObservableInputsAdditions",
+            3
+          ],
+          [
+            "us-gaap:InvestmentProgramProportionalAmortizationMethodPolicyElection",
+            3
+          ],
+          [
+            "wfc:InvestmentProgramProportionalAmortizationMethodAppliedNonIncomeTaxRelatedActivityAndOtherReturnStatementOfCashFlowsExtensibleEnumerationNotDisclosedFlag",
+            3
+          ],
+          [
+            "us-gaap:InvestmentProgramProportionalAmortizationMethodAppliedNonIncomeTaxRelatedActivityAndOtherReturn",
+            3
+          ],
+          [
+            "wfc:InvestmentProgramProportionalAmortizationMethodElectedIncomeLossBeforeIncomeTaxExpenseBenefit",
+            3
+          ],
+          [
+            "us-gaap:AmortizationMethodQualifiedAffordableHousingProjectInvestmentsAmortization",
+            3
+          ],
+          [
+            "us-gaap:AffordableHousingTaxCreditsAndOtherTaxBenefitsAmount",
+            3
+          ],
+          [
+            "wfc:InvestmentProgramProportionalAmortizationMethodElectedIncomeTaxCreditAndOtherIncomeTaxBenefitAfterAmortizationStatementOfCashFlowsExtensibleEnumerationNotDisclosedFlag",
+            3
+          ],
+          [
+            "us-gaap:InvestmentProgramProportionalAmortizationMethodElectedIncomeTaxCreditAndOtherIncomeTaxBenefitAfterAmortizationExpense",
+            3
+          ],
+          [
+            "wfc:InvestmentProgramProportionalAmortizationMethodElectedIncomeLossAfterIncomeTaxExpenseBenefit",
+            3
+          ],
+          [
+            "us-gaap:SegmentInterestRevenueReportedNetOfInterestExpense",
+            3
+          ],
+          [
+            "us-gaap:OtherCostOfOperatingRevenue",
+            3
+          ],
+          [
+            "us-gaap:SeveranceCosts1",
+            3
+          ],
+          [
+            "wfc:RegulatoryChargesAndAssessments",
+            3
+          ],
+          [
+            "us-gaap:LegalFees",
+            3
+          ],
+          [
+            "wfc:CustomerRemediationExpense",
+            3
+          ],
+          [
+            "wfc:OperatingLossesOther",
+            3
+          ],
+          [
+            "wfc:FederalDepositInsuranceCorporationProposedSpecialAssessmentPreTax",
+            3
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanExpectedFutureBenefitPaymentsNextTwelveMonths",
+            3
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanExpectedFutureBenefitPaymentsYearTwo",
+            3
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanExpectedFutureBenefitPaymentsYearThree",
+            3
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanExpectedFutureBenefitPaymentsYearFour",
+            3
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanExpectedFutureBenefitPaymentsYearFive",
+            3
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanExpectedFutureBenefitPaymentsFiveFiscalYearsThereafter",
+            3
+          ],
+          [
+            "us-gaap:DefinedContributionPlanCostRecognized",
+            3
+          ],
+          [
+            "us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic",
+            3
+          ],
+          [
+            "us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesForeign",
+            3
+          ],
+          [
+            "us-gaap:CurrentFederalTaxExpenseBenefit",
+            3
+          ],
+          [
+            "us-gaap:CurrentStateAndLocalTaxExpenseBenefit",
+            3
+          ],
+          [
+            "us-gaap:CurrentForeignTaxExpenseBenefit",
+            3
+          ],
+          [
+            "us-gaap:CurrentIncomeTaxExpenseBenefit",
+            3
+          ],
+          [
+            "us-gaap:DeferredFederalIncomeTaxExpenseBenefit",
+            3
+          ],
+          [
+            "us-gaap:DeferredStateAndLocalIncomeTaxExpenseBenefit",
+            3
+          ],
+          [
+            "us-gaap:DeferredForeignIncomeTaxExpenseBenefit",
+            3
+          ],
+          [
+            "us-gaap:DeferredIncomeTaxExpenseBenefit",
+            3
+          ],
+          [
+            "us-gaap:IncomeTaxReconciliationIncomeTaxExpenseBenefitAtFederalStatutoryIncomeTaxRate",
+            3
+          ],
+          [
+            "us-gaap:EffectiveIncomeTaxRateReconciliationAtFederalStatutoryIncomeTaxRate",
+            3
+          ],
+          [
+            "us-gaap:IncomeTaxReconciliationStateAndLocalIncomeTaxes",
+            3
+          ],
+          [
+            "us-gaap:EffectiveIncomeTaxRateReconciliationStateAndLocalIncomeTaxes",
+            3
+          ],
+          [
+            "us-gaap:EffectiveIncomeTaxRateReconciliationTaxCreditEnergyRelatedAmount",
+            3
+          ],
+          [
+            "us-gaap:EffectiveIncomeTaxRateReconciliationTaxCreditEnergyRelatedPercent",
+            3
+          ],
+          [
+            "wfc:EffectiveIncomeTaxRateReconciliationTaxCreditAffordableHousingAmount",
+            3
+          ],
+          [
+            "wfc:EffectiveIncomeTaxRateReconciliationTaxCreditAffordableHousingPercent",
+            3
+          ],
+          [
+            "us-gaap:IncomeTaxReconciliationTaxCreditsOther",
+            3
+          ],
+          [
+            "us-gaap:EffectiveIncomeTaxRateReconciliationTaxCreditsOther",
+            3
+          ],
+          [
+            "wfc:EffectiveIncomeTaxRateReconciliationTaxExemptInterestAmount",
+            3
+          ],
+          [
+            "wfc:EffectiveIncomeTaxRateReconciliationTaxExemptInterestPercent",
+            3
+          ],
+          [
+            "us-gaap:IncomeTaxReconciliationNondeductibleExpenseOther",
+            3
+          ],
+          [
+            "us-gaap:EffectiveIncomeTaxRateReconciliationNondeductibleExpenseOther",
+            3
+          ],
+          [
+            "us-gaap:IncomeTaxReconciliationPriorYearIncomeTaxes",
+            3
+          ],
+          [
+            "us-gaap:EffectiveIncomeTaxRateReconciliationPriorYearIncomeTaxes",
+            3
+          ],
+          [
+            "us-gaap:IncomeTaxReconciliationOtherAdjustments",
+            3
+          ],
+          [
+            "us-gaap:EffectiveIncomeTaxRateReconciliationOtherAdjustments",
+            3
+          ],
+          [
+            "us-gaap:EffectiveIncomeTaxRateContinuingOperations",
+            3
+          ],
+          [
+            "us-gaap:DeferredTaxAssetsValuationAllowance",
+            3
+          ],
+          [
+            "us-gaap:UnrecognizedTaxBenefitsIncreasesResultingFromCurrentPeriodTaxPositions",
+            3
+          ],
+          [
+            "us-gaap:UnrecognizedTaxBenefitsIncreasesResultingFromPriorPeriodTaxPositions",
+            3
+          ],
+          [
+            "us-gaap:UnrecognizedTaxBenefitsDecreasesResultingFromPriorPeriodTaxPositions",
+            3
+          ],
+          [
+            "us-gaap:UnrecognizedTaxBenefitsReductionsResultingFromLapseOfApplicableStatuteOfLimitations",
+            3
+          ],
+          [
+            "us-gaap:UnrecognizedTaxBenefitsDecreasesResultingFromSettlementsWithTaxingAuthorities",
+            3
+          ],
+          [
+            "us-gaap:UnrecognizedTaxBenefitsThatWouldImpactEffectiveTaxRate",
+            3
+          ],
+          [
+            "wfc:IncomeTaxExaminationPenaltiesAndInterestExpenseBenefitNetOfTax",
+            3
+          ],
+          [
+            "us-gaap:IncomeTaxPaidFederalBeforeRefundReceived",
+            3
+          ],
+          [
+            "us-gaap:ProceedsFromIncomeTaxRefundFederal",
+            3
+          ],
+          [
+            "us-gaap:IncomeTaxPaidFederalAfterRefundReceived",
+            3
+          ],
+          [
+            "us-gaap:IncomeTaxesPaidNet",
+            3
+          ],
+          [
+            "us-gaap:WeightedAverageNumberDilutedSharesOutstandingAdjustment",
+            3
+          ],
+          [
+            "us-gaap:ContingentlyConvertibleSecuritiesIncludedInDilutedEarningsPerShare",
+            3
+          ],
+          [
+            "us-gaap:CommonStockDividendsPerShareDeclared",
+            3
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodBeforeTax",
+            3
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodTax",
+            3
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax",
+            3
+          ],
+          [
+            "wfc:OtherComprehensiveIncomeLossReclassificationAdjustmentForSaleOrWriteDownOfDebtSecuritiesIncludedInNetIncomeBeforeTax",
+            3
+          ],
+          [
+            "wfc:OtherComprehensiveIncomeLossReclassificationAdjustmentForSaleOrWriteDownOfDebtSecuritiesIncludedInNetIncomeTax",
+            3
+          ],
+          [
+            "wfc:OtherComprehensiveIncomeLossReclassificationAdjustmentForSaleOrWriteDownOfDebtSecuritiesIncludedInNetIncomeNetOfTax",
+            3
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossAvailableForSaleSecuritiesAdjustmentBeforeTax",
+            3
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossAvailableForSaleSecuritiesTax",
+            3
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossDerivativeExcludedComponentIncreaseDecreaseAfterAdjustmentsTax",
+            3
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossDerivativeExcludedComponentIncreaseDecreaseAfterAdjustmentsAndTax",
+            3
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossCashFlowHedgeGainLossBeforeReclassificationTax",
+            3
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossCashFlowHedgeGainLossBeforeReclassificationAfterTax",
+            3
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossCashFlowHedgeGainLossReclassificationTax",
+            3
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossCashFlowHedgeGainLossReclassificationAfterTax",
+            3
+          ],
+          [
+            "wfc:OtherComprehensiveIncomeLossCashFlowHedgeAndFairValueHedgeIncludingDerivativeExcludedComponentGainLossAfterReclassificationTax",
+            3
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeDefinedBenefitPlansNetUnamortizedGainLossArisingDuringPeriodTax",
+            3
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeDefinedBenefitPlansNetUnamortizedGainLossArisingDuringPeriodNetOfTax",
+            3
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossReclassificationAdjustmentFromAOCIPensionAndOtherPostretirementBenefitPlansForNetGainLossTax",
+            3
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossReclassificationAdjustmentFromAOCIPensionAndOtherPostretirementBenefitPlansForNetGainLossNetOfTax",
+            3
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossPensionAndOtherPostretirementBenefitPlansTax",
+            3
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossPensionAndOtherPostretirementBenefitPlansAdjustmentNetOfTax",
+            3
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossFinancialLiabilityFairValueOptionUnrealizedGainLossArisingDuringPeriodBeforeTax",
+            3
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossFinancialLiabilityFairValueOptionUnrealizedGainLossArisingDuringPeriodTax",
+            3
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossFinancialLiabilityFairValueOptionUnrealizedGainLossArisingDuringPeriodAfterTax",
+            3
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossFinancialLiabilityFairValueOptionReclassificationAdjustmentFromAociForDerecognitionBeforeTax",
+            3
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossFinancialLiabilityFairValueOptionReclassificationAdjustmentFromAociForDerecognitionTax",
+            3
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossFinancialLiabilityFairValueOptionReclassificationAdjustmentFromAociForDerecognitionAfterTax",
+            3
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossFinancialLiabilityFairValueOptionBeforeTaxAfterReclassificationAdjustment",
+            3
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossFinancialLiabilityFairValueOptionAfterReclassificationAdjustmentTax",
+            3
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossFinancialLiabilityFairValueOptionAfterTaxAndReclassificationAdjustment",
+            3
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeForeignCurrencyTransactionAndTranslationGainLossBeforeReclassificationAndTax",
+            3
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeForeignCurrencyTranslationGainLossArisingDuringPeriodTax",
+            3
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeForeignCurrencyTransactionAndTranslationGainLossArisingDuringPeriodNetOfTax",
+            3
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossForeignCurrencyTransactionAndTranslationReclassificationAdjustmentFromAOCIRealizedUponSaleOrLiquidationBeforeTax",
+            3
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossForeignCurrencyTransactionAndTranslationReclassificationAdjustmentFromAOCIRealizedUponSaleOrLiquidationTax",
+            3
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossForeignCurrencyTransactionAndTranslationReclassificationAdjustmentFromAOCIRealizedUponSaleOrLiquidationNetOfTax",
+            3
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossForeignCurrencyTransactionAndTranslationAdjustmentBeforeTax",
+            3
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossForeignCurrencyTranslationAdjustmentTax",
+            3
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossForeignCurrencyTransactionAndTranslationAdjustmentNetOfTax",
+            3
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossBeforeTax",
+            3
+          ],
+          [
+            "us-gaap:OtherComprehensiveIncomeLossTax",
+            3
+          ],
+          [
+            "wfc:OCIDebtSecuritiesAvailableForSaleTransferToHeldToMaturityAmountInAOCIOfUnrealizedGainLossAfterTax",
+            3
+          ],
+          [
+            "us-gaap:BankingRegulationCapitalConservationBufferCapitalConservedMinimum",
+            3
+          ],
+          [
+            "us-gaap:InterestIncomeOperating",
+            3
+          ],
+          [
+            "us-gaap:Revenues",
+            3
+          ],
+          [
+            "wfc:InterestExpenseDebtToNonbankEntities",
+            3
+          ],
+          [
+            "us-gaap:OperatingExpenses",
+            3
+          ],
+          [
+            "us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+            3
+          ],
+          [
+            "us-gaap:IncomeLossFromSubsidiariesNetOfTax",
+            3
+          ],
+          [
+            "wfc:CapitalNotesAndTermLoansMadeToSubsidiaries",
+            3
+          ],
+          [
+            "wfc:PrincipalCollectedOnNotesLoansMadeToSubsidiaries",
+            3
+          ],
+          [
+            "us-gaap:ProceedsFromRepaymentsOfShortTermDebt",
+            3
+          ],
+          [
+            "us-gaap:VariableInterestEntityLiabilityRecourseStatusExtensibleList",
+            2
+          ],
+          [
+            "us-gaap:CommonStockParOrStatedValuePerShare",
+            2
+          ],
+          [
+            "us-gaap:DebtSecuritiesHeldToMaturityCreditQualityIndicatorUpdateFrequencyExtensibleList",
+            2
+          ],
+          [
+            "us-gaap:DebtSecuritiesAvailableForSaleAccountingPolicyElectionAccruedInterestWriteoffMethodFixedList",
+            2
+          ],
+          [
+            "us-gaap:DebtSecuritiesHeldToMaturityAccountingPolicyElectionAccruedInterestWriteoffMethodFixedList",
+            2
+          ],
+          [
+            "us-gaap:FinancingReceivableAccountingPolicyElectionAccruedInterestWriteoffMethodFixedList",
+            2
+          ],
+          [
+            "us-gaap:NetInvestmentInLeaseAccountingPolicyElectionAccruedInterestWriteoffMethodFixedList",
+            2
+          ],
+          [
+            "us-gaap:NetInvestmentInLeaseCreditQualityIndicatorUpdateFrequencyExtensibleList",
+            2
+          ],
+          [
+            "us-gaap:FinancingReceivableCreditQualityIndicatorUpdateFrequencyExtensibleList",
+            2
+          ],
+          [
+            "wfc:FinancingReceivableModifiedInterestRateDecreasePeriod",
+            2
+          ],
+          [
+            "us-gaap:OperatingLeaseRightOfUseAssetStatementOfFinancialPositionExtensibleList",
+            2
+          ],
+          [
+            "us-gaap:OperatingLeaseLiabilityStatementOfFinancialPositionExtensibleList",
+            2
+          ],
+          [
+            "us-gaap:PreferredStockConvertibleSettlementMethodExtensibleEnumeration",
+            2
+          ],
+          [
+            "us-gaap:PreferredStockConvertibleControlOfRightsFixedList",
+            2
+          ],
+          [
+            "wfc:PreferredStockParOrStatedValue",
+            2
+          ],
+          [
+            "us-gaap:DerivativeAssetStatementOfFinancialPositionExtensibleEnumeration",
+            2
+          ],
+          [
+            "us-gaap:DerivativeLiabilityStatementOfFinancialPositionExtensibleEnumeration",
+            2
+          ],
+          [
+            "us-gaap:ServicingAssetFairValueByFairValueHierarchyLevelExtensibleList",
+            2
+          ],
+          [
+            "us-gaap:ServicingAssetValuationTechniqueExtensibleList",
+            2
+          ],
+          [
+            "us-gaap:DerivativeAssetLiabilityNetValuationTechniqueExtensibleList",
+            2
+          ],
+          [
+            "us-gaap:EquitySecuritiesFvNiValuationTechniqueExtensibleList",
+            2
+          ],
+          [
+            "us-gaap:IncomeTaxInterestRecognitionClassificationExtensibleEnumeration",
+            2
+          ],
+          [
+            "us-gaap:IncomeTaxPenaltyRecognitionClassificationExtensibleEnumeration",
+            2
+          ],
+          [
+            "us-gaap:FederalFundsSoldAndSecuritiesPurchasedUnderAgreementsToResell",
+            2
+          ],
+          [
+            "wfc:FinancingReceivableAndNetInvestmentInLeaseExcludingAccruedInterestAfterAllowanceForCreditLoss",
+            2
+          ],
+          [
+            "us-gaap:PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization",
+            2
+          ],
+          [
+            "wfc:OtherAssetsServicingAssetAtFairValueAmountAndLoansHeldForSaleFairValueDisclosure",
+            2
+          ],
+          [
+            "us-gaap:NoninterestBearingDepositLiabilities",
+            2
+          ],
+          [
+            "us-gaap:InterestBearingDepositLiabilities",
+            2
+          ],
+          [
+            "us-gaap:FederalFundsPurchasedAndSecuritiesSoldUnderAgreementsToRepurchase",
+            2
+          ],
+          [
+            "us-gaap:ShortTermBorrowings",
+            2
+          ],
+          [
+            "us-gaap:AccountsPayableAndAccruedLiabilitiesFairValueDisclosure",
+            2
+          ],
+          [
+            "us-gaap:PreferredStockValue",
+            2
+          ],
+          [
+            "us-gaap:CommonStockValue",
+            2
+          ],
+          [
+            "us-gaap:AdditionalPaidInCapital",
+            2
+          ],
+          [
+            "us-gaap:RetainedEarningsAccumulatedDeficit",
+            2
+          ],
+          [
+            "us-gaap:AccumulatedOtherComprehensiveIncomeLossNetOfTax",
+            2
+          ],
+          [
+            "wfc:TreasuryStockCommonAndPreferredShares",
+            2
+          ],
+          [
+            "us-gaap:TreasuryStockValue",
+            2
+          ],
+          [
+            "us-gaap:MinorityInterest",
+            2
+          ],
+          [
+            "us-gaap:FiniteLivedIntangibleAssetUsefulLife",
+            2
+          ],
+          [
+            "us-gaap:DebtSecuritiesAvailableForSaleExcludedAccruedInterestFromAmortizedCost",
+            2
+          ],
+          [
+            "us-gaap:DebtSecuritiesHeldToMaturityExcludedAccruedInterest",
+            2
+          ],
+          [
+            "wfc:ReversalOfHedgedAssetFairValueHedgePortfolioLayerMethodCumulativeIncreaseDecrease",
+            2
+          ],
+          [
+            "us-gaap:AvailableForSaleDebtSecuritiesAccumulatedGrossUnrealizedGainBeforeTax",
+            2
+          ],
+          [
+            "us-gaap:AvailableForSaleDebtSecuritiesAccumulatedGrossUnrealizedLossBeforeTax",
+            2
+          ],
+          [
+            "us-gaap:DebtSecuritiesAvailableForSaleAccumulatedGrossUnrealizedGainLossBeforeTax",
+            2
+          ],
+          [
+            "wfc:DebtSecuritiesAvailableForSaleAndHeldToMaturityAmortizedCostAfterAllowanceForCreditLossAndIncludingPortfolioLevelBasisAdjustments",
+            2
+          ],
+          [
+            "us-gaap:DebtSecuritiesAvailableForSaleAndHeldToMaturityCumulativeUnrecognizedGain",
+            2
+          ],
+          [
+            "us-gaap:DebtSecuritiesAvailableForSaleAndHeldToMaturityCumulativeUnrecognizedLoss",
+            2
+          ],
+          [
+            "wfc:DebtSecuritiesAvailableForSaleAndHeldToMaturityCumulativeUnrecognizedGainLoss",
+            2
+          ],
+          [
+            "us-gaap:DebtSecuritiesAvailableForSaleAndHeldToMaturityFairValue",
+            2
+          ],
+          [
+            "us-gaap:DebtSecuritiesAvailableForSaleAmortizedCostAllowanceForCreditLossExcludingAccruedInterest",
+            2
+          ],
+          [
+            "us-gaap:DebtSecuritiesHeldToMaturityAllowanceForCreditLossExcludingAccruedInterest",
+            2
+          ],
+          [
+            "wfc:LoansAndLeasesReceivableDeferredIncomeAsaPercentofLoansAndLeasesReceivable",
+            2
+          ],
+          [
+            "us-gaap:FinancingReceivablePracticalExpedientAccruedInterestExclusion",
+            2
+          ],
+          [
+            "us-gaap:NetInvestmentInLeaseSale",
+            2
+          ],
+          [
+            "us-gaap:LettersOfCreditOutstandingAmount",
+            2
+          ],
+          [
+            "wfc:FinancingReceivableLineOfCreditFacilityRemainingBorrowingCapacity",
+            2
+          ],
+          [
+            "us-gaap:NetInvestmentInLeaseAllowanceForCreditLossRecovery",
+            2
+          ],
+          [
+            "us-gaap:OffBalanceSheetCreditLossLiability",
+            2
+          ],
+          [
+            "wfc:FinancingReceivableAndNetInvestmentInLeaseWriteoffAfterRecoveryToAverageOutstandingPercent",
+            2
+          ],
+          [
+            "wfc:FinancingReceivableAndNetInvestmentInLeaseAllowanceForLoanLossesToOutstandingPercent",
+            2
+          ],
+          [
+            "wfc:FinancingReceivableAndNetInvestmentInLeaseAllowanceForCreditLossToOutstandingPercent",
+            2
+          ],
+          [
+            "us-gaap:NetInvestmentInLeaseYearOneOriginatedCurrentFiscalYearWriteoff",
+            2
+          ],
+          [
+            "us-gaap:NetInvestmentInLeaseYearTwoOriginatedFiscalYearBeforeCurrentFiscalYearWriteoff",
+            2
+          ],
+          [
+            "us-gaap:NetInvestmentInLeaseYearThreeOriginatedTwoYearsBeforeCurrentFiscalYearWriteoff",
+            2
+          ],
+          [
+            "us-gaap:NetInvestmentInLeaseYearFourOriginatedThreeYearsBeforeCurrentFiscalYearWriteoff",
+            2
+          ],
+          [
+            "us-gaap:NetInvestmentInLeaseYearFiveOriginatedFourYearsBeforeCurrentFiscalYearWriteoff",
+            2
+          ],
+          [
+            "us-gaap:NetInvestmentInLeaseOriginatedMoreThanFiveYearsBeforeCurrentFiscalYearWriteoff",
+            2
+          ],
+          [
+            "wfc:NetInvestmentInLeaseRevolvingWriteoff",
+            2
+          ],
+          [
+            "wfc:NetInvestmentInLeaseRevolvingConvertedToTermLoanWriteoff",
+            2
+          ],
+          [
+            "wfc:FinancingReceivableAndNetInvestmentInLeaseExcludingAccruedInterestYearOneOriginatedCurrentFiscalYear",
+            2
+          ],
+          [
+            "wfc:FinancingReceivableAndNetInvestmentInLeaseExcludingAccruedInterestYearTwoOriginatedFiscalYearBeforeCurrentFiscalYear",
+            2
+          ],
+          [
+            "wfc:FinancingReceivableAndNetInvestmentInLeaseExcludingAccruedInterestYearThreeOriginatedTwoYearsBeforeCurrentFiscalYear",
+            2
+          ],
+          [
+            "wfc:FinancingReceivableAndNetInvestmentInLeaseExcludingAccruedInterestYearFourOriginatedThreeYearsBeforeCurrentFiscalYear",
+            2
+          ],
+          [
+            "wfc:FinancingReceivableAndNetInvestmentInLeaseExcludingAccruedInterestYearFiveOriginatedFourYearsBeforeCurrentFiscalYear",
+            2
+          ],
+          [
+            "wfc:FinancingReceivableAndNetInvestmentInLeaseExcludingAccruedInterestOriginatedMoreThanFiveYearsBeforeCurrentFiscalYear",
+            2
+          ],
+          [
+            "wfc:FinancingReceivableAndNetInvestmentInLeaseExcludingAccruedInterestRevolving",
+            2
+          ],
+          [
+            "wfc:FinancingReceivableAndNetInvestmentInLeaseExcludingAccruedInterestRevolvingConvertedToTermLoan",
+            2
+          ],
+          [
+            "us-gaap:NetInvestmentInLeaseNonaccrualNoAllowance",
+            2
+          ],
+          [
+            "us-gaap:FinancingReceivableModifiedPaymentDeferralPeriod",
+            2
+          ],
+          [
+            "wfc:FinancingReceivableThresholdPeriodPastDueModificationSubsequentDefault",
+            2
+          ],
+          [
+            "us-gaap:EquitySecurityFvNiContractualSaleRestriction",
+            2
+          ],
+          [
+            "us-gaap:InvestmentTaxCredit",
+            2
+          ],
+          [
+            "us-gaap:FederalReserveBankStock",
+            2
+          ],
+          [
+            "us-gaap:FederalHomeLoanBankStock",
+            2
+          ],
+          [
+            "us-gaap:FiniteLivedIntangibleAssetsNet",
+            2
+          ],
+          [
+            "us-gaap:FiniteLivedIntangibleAssetsAmortizationExpenseYearTwo",
+            2
+          ],
+          [
+            "us-gaap:FiniteLivedIntangibleAssetsAmortizationExpenseYearFive",
+            2
+          ],
+          [
+            "us-gaap:FiniteLivedIntangibleAssetsAmortizationExpenseNextTwelveMonths",
+            2
+          ],
+          [
+            "us-gaap:FiniteLivedIntangibleAssetsAmortizationExpenseYearFour",
+            2
+          ],
+          [
+            "us-gaap:FiniteLivedIntangibleAssetsAmortizationExpenseYearThree",
+            2
+          ],
+          [
+            "us-gaap:LifeInsuranceCorporateOrBankOwnedAmount",
+            2
+          ],
+          [
+            "us-gaap:AccountsReceivableNet",
+            2
+          ],
+          [
+            "us-gaap:OtherAssetsMiscellaneous",
+            2
+          ],
+          [
+            "us-gaap:AssumptionForFairValueOfAssetsOrLiabilitiesThatRelateToTransferorsContinuingInvolvementWeightedAverageLife1",
+            2
+          ],
+          [
+            "us-gaap:AssumptionForFairValueOfInterestsContinuedToBeHeldByTransferorServicingAssetsOrLiabilitiesPrepaymentSpeed",
+            2
+          ],
+          [
+            "us-gaap:SensitivityAnalysisOfFairValueOfInterestsContinuedToBeHeldByTransferorServicingAssetsOrLiabilitiesImpactOf10PercentAdverseChangeInPrepaymentSpeed",
+            2
+          ],
+          [
+            "us-gaap:SensitivityAnalysisOfFairValueOfInterestsContinuedToBeHeldByTransferorServicingAssetsOrLiabilitiesImpactOfOtherThan10Or20PercentAdverseChangeInPrepaymentSpeed",
+            2
+          ],
+          [
+            "us-gaap:AssumptionForFairValueOfInterestsContinuedToBeHeldByTransferorServicingAssetsOrLiabilitiesDiscountRate",
+            2
+          ],
+          [
+            "wfc:SensitivityAnalysisOfFairValueOfInterestsContinuedToBeHeldByTransferorServicingAssetsOrLiabilitiesImpactOfHundredBasisPointAdverseChangeInDiscountRate",
+            2
+          ],
+          [
+            "wfc:SensitivityAnalysisOfFairValueOfInterestsContinuedToBeHeldByTransferorServicingAssetsOrLiabilitiesImpactOfTwoHundredBasisPointAdverseChangeInDiscountRate",
+            2
+          ],
+          [
+            "wfc:AssumptionforFairValueofAssetsorLiabilitiesthatrelatetoTransferorsContinuingInvolvementCostToService1",
+            2
+          ],
+          [
+            "wfc:SensitivityAnalysisOfFairValueOfInterestsContinuedToBeHeldByTransferorServicingFinancialAssetsImpactOf10PercentAdverseChangeInCostToService",
+            2
+          ],
+          [
+            "wfc:SensitivityAnalysisOfFairValueOfInterestsContinuedToBeHeldByTransferorServicingFinancialAssetsImpactOfOtherThan10Or20PercentAdverseChangeInCostToService",
+            2
+          ],
+          [
+            "us-gaap:SalesTypeAndDirectFinancingLeasesLeaseReceivable",
+            2
+          ],
+          [
+            "us-gaap:ResidualValueOfLeasedAsset",
+            2
+          ],
+          [
+            "wfc:DirectFinancingandSalestypeLeaseDeferredSellingProfit",
+            2
+          ],
+          [
+            "us-gaap:LeveragedLeasesBalanceSheetInvestmentInLeveragedLeasesNet",
+            2
+          ],
+          [
+            "us-gaap:PropertySubjectToOrAvailableForOperatingLeaseAccumulatedDepreciation",
+            2
+          ],
+          [
+            "us-gaap:LesseeOperatingLeaseLeaseNotYetCommencedTermOfContract1",
+            2
+          ],
+          [
+            "us-gaap:TimeDepositsAtOrAboveFDICInsuranceLimit",
+            2
+          ],
+          [
+            "us-gaap:FederalHomeLoanBankAdvancesGeneralDebtObligationsDisclosuresInterestRateType",
+            2
+          ],
+          [
+            "us-gaap:DebtInstrumentUnamortizedDiscount",
+            2
+          ],
+          [
+            "us-gaap:PreferredStockSharesAuthorized",
+            2
+          ],
+          [
+            "us-gaap:PreferredStockConvertibleSharesIssuable",
+            2
+          ],
+          [
+            "wfc:PreferredStockConvertibleMaximumAdditionalSharesIssuable",
+            2
+          ],
+          [
+            "wfc:CostAmountToHoldersofIncentiveCompensationSharePlans",
+            2
+          ],
+          [
+            "us-gaap:ShareBasedCompensationArrangementByShareBasedPaymentAwardEquityInstrumentsOtherThanOptionsGrantsInPeriod",
+            2
+          ],
+          [
+            "us-gaap:ShareBasedCompensationArrangementByShareBasedPaymentAwardEquityInstrumentsOtherThanOptionsVestedInPeriod",
+            2
+          ],
+          [
+            "us-gaap:ShareBasedCompensationArrangementByShareBasedPaymentAwardEquityInstrumentsOtherThanOptionsVestedInPeriodWeightedAverageGrantDateFairValue",
+            2
+          ],
+          [
+            "us-gaap:EmployeeServiceShareBasedCompensationNonvestedAwardsTotalCompensationCostNotYetRecognized",
+            2
+          ],
+          [
+            "us-gaap:EmployeeServiceShareBasedCompensationNonvestedAwardsTotalCompensationCostNotYetRecognizedPeriodForRecognition1",
+            2
+          ],
+          [
+            "us-gaap:DerivativeAssetFairValueGrossLiability",
+            2
+          ],
+          [
+            "us-gaap:DerivativeLiabilityFairValueGrossAsset",
+            2
+          ],
+          [
+            "us-gaap:DerivativeAssetCollateralObligationToReturnCashOffset",
+            2
+          ],
+          [
+            "us-gaap:DerivativeLiabilityCollateralRightToReclaimCashOffset",
+            2
+          ],
+          [
+            "us-gaap:DerivativeAssetAfterOffsetSubjectToMasterNettingArrangement",
+            2
+          ],
+          [
+            "us-gaap:DerivativeLiabilityAfterOffsetSubjectToMasterNettingArrangement",
+            2
+          ],
+          [
+            "us-gaap:DerivativeAssetNotSubjectToMasterNettingArrangement",
+            2
+          ],
+          [
+            "us-gaap:DerivativeLiabilityNotSubjectToMasterNettingArrangement",
+            2
+          ],
+          [
+            "us-gaap:DerivativeCollateralObligationToReturnSecurities",
+            2
+          ],
+          [
+            "us-gaap:DerivativeCollateralRightToReclaimSecurities",
+            2
+          ],
+          [
+            "wfc:DerivativeAssetNetExposure",
+            2
+          ],
+          [
+            "wfc:DerivativeLiabilityNetExposure",
+            2
+          ],
+          [
+            "us-gaap:PrepayableFinancialAssetClosedPortfolioLastOfLayerAmortizedCost",
+            2
+          ],
+          [
+            "us-gaap:HedgedAssetFairValueHedgeLastOfLayerAmount",
+            2
+          ],
+          [
+            "us-gaap:DerivativeCreditRiskValuationAdjustmentDerivativeAssets",
+            2
+          ],
+          [
+            "us-gaap:DerivativeCreditRiskValuationAdjustmentDerivativeLiabilities",
+            2
+          ],
+          [
+            "wfc:DerivativeFundingRiskValuationAdjustmentNet",
+            2
+          ],
+          [
+            "wfc:DerivativeCreditRiskAndFundingValuationAdjustmentDerivative",
+            2
+          ],
+          [
+            "us-gaap:DerivativeNetLiabilityPositionAggregateFairValue",
+            2
+          ],
+          [
+            "us-gaap:CollateralAlreadyPostedAggregateFairValue",
+            2
+          ],
+          [
+            "us-gaap:AdditionalCollateralAggregateFairValue",
+            2
+          ],
+          [
+            "us-gaap:FairValueMeasurementsNonrecurringFairValueMeasurementDateIsDifferentThanPeriodEndDateFlag",
+            2
+          ],
+          [
+            "wfc:TradingAssetsAggregateUnpaidPrincipal",
+            2
+          ],
+          [
+            "wfc:FairValueOptionAggregateDifferencesTradingAssets",
+            2
+          ],
+          [
+            "wfc:OtherAssetsAggregateUnpaidPrincipal",
+            2
+          ],
+          [
+            "wfc:FairValueOptionAggregateDifferencesOtherAssets",
+            2
+          ],
+          [
+            "wfc:InterestBearingDepositsAggregateUnpaidPrincipal",
+            2
+          ],
+          [
+            "wfc:FairValueOptionAggregateDifferencesInterestBearingDeposits",
+            2
+          ],
+          [
+            "wfc:OtherLiabilitiesAggregateUnpaidPrincipal",
+            2
+          ],
+          [
+            "wfc:LongTermDebtAggregateUnpaidPrincipal",
+            2
+          ],
+          [
+            "us-gaap:FairValueOptionAggregateDifferencesLongTermDebtInstruments",
+            2
+          ],
+          [
+            "wfc:LoanCommitmentsAndStandbyCommercialAndSimilarLettersOfCredit",
+            2
+          ],
+          [
+            "us-gaap:NetInvestmentInLeaseAfterAllowanceForCreditLoss",
+            2
+          ],
+          [
+            "wfc:DepositLiabilitiesWithNoDefinedorContractualMaturity",
+            2
+          ],
+          [
+            "us-gaap:FinanceLeaseLiability",
+            2
+          ],
+          [
+            "wfc:PrincipalAmountThatWouldBePayableToSecuritizationVehicles",
+            2
+          ],
+          [
+            "wfc:UnpaidPrincipalBalanceOfMortgageLoansEligibleForRepurchase",
+            2
+          ],
+          [
+            "wfc:LiabilityForMortgageRepurchaseReservesAmountFairValue",
+            2
+          ],
+          [
+            "wfc:AssetsStatementOfFinancialPositionOfNonconsolidatedVariableInterestEntitiesWithContinuingInvolvement",
+            2
+          ],
+          [
+            "us-gaap:QualifiedAffordableHousingProjectInvestmentsCommitment",
+            2
+          ],
+          [
+            "wfc:InvestmentProgramProportionalAmortizationMethodElectedCommitmentPaymentPeriod",
+            2
+          ],
+          [
+            "wfc:TransferorsInterestInTransferredFinancialAssetsPercent",
+            2
+          ],
+          [
+            "us-gaap:VariableInterestEntityLackOfRecourse",
+            2
+          ],
+          [
+            "wfc:GuarantorObligationsCurrentCarryingValue1",
+            2
+          ],
+          [
+            "wfc:GuarantorObligationsMaximumExposureExpiresInThreeYearsOrLess",
+            2
+          ],
+          [
+            "us-gaap:OtherCommitment",
+            2
+          ],
+          [
+            "wfc:ResaleAndSecuritiesBorrowingAgreementsUnfundedContractualCommitments",
+            2
+          ],
+          [
+            "wfc:RepurchaseAndSecuritiesLendingAgreementsUnfundedContractualCommitments",
+            2
+          ],
+          [
+            "wfc:SecuritiesPurchasedUnderAgreementsToResellAndSecuritiesBorrowedGross",
+            2
+          ],
+          [
+            "wfc:SecuritiesPurchasedUnderAgreementsToResellAndSecuritiesBorrowedGrossAmountOffsetAgainstBalanceSheetCollateral",
+            2
+          ],
+          [
+            "wfc:SecuritiesPurchasedUnderAgreementsToResellAndSecuritiesBorrowedCollateral",
+            2
+          ],
+          [
+            "wfc:SecuritiesPurchasedUnderAgreementsToResellAndSecuritiesBorrowedNet",
+            2
+          ],
+          [
+            "wfc:SecuritiesSoldUnderAgreementsToRepurchaseAndSecuritiesLoanedGrossAmountOffsetAgainstBalanceSheetCollateral",
+            2
+          ],
+          [
+            "wfc:SecuritiesSoldUnderAgreementsToRepurchaseAndSecuritiesLoanedNetAmountInConsolidatedBalanceSheet",
+            2
+          ],
+          [
+            "wfc:SecuritiesSoldUnderAgreementsToRepurchaseAndSecuritiesLoanedCollateral",
+            2
+          ],
+          [
+            "wfc:SecuritiesSoldUnderAgreementsToRepurchaseAndSecuritiesLoanedNet",
+            2
+          ],
+          [
+            "wfc:AllOtherPledgedAssets",
+            2
+          ],
+          [
+            "us-gaap:FairValueOfSecuritiesReceivedAsCollateralThatCanBeResoldOrRepledged",
+            2
+          ],
+          [
+            "us-gaap:FairValueOfSecuritiesReceivedAsCollateralThatHaveBeenResoldOrRepledged",
+            2
+          ],
+          [
+            "wfc:CustomerRemediationAccrual",
+            2
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanPensionPlansWithAccumulatedBenefitObligationsInExcessOfPlanAssetsAggregateProjectedBenefitObligation",
+            2
+          ],
+          [
+            "wfc:DefinedBenefitPlanIncreaseDecreaseInAssumedHealthCareCostTrendRateProjectedBenefitObligation",
+            2
+          ],
+          [
+            "wfc:DefinedBenefitPlanFairValueOfPlanAssetsNetReceivables",
+            2
+          ],
+          [
+            "us-gaap:DefinedContributionPlanMaximumAnnualContributionsPerEmployeePercent",
+            2
+          ],
+          [
+            "us-gaap:DeferredTaxAssetsTaxDeferredExpenseReservesAndAccrualsProvisionForLoanLosses",
+            2
+          ],
+          [
+            "us-gaap:DeferredTaxAssetsTaxDeferredExpenseCompensationAndBenefits",
+            2
+          ],
+          [
+            "us-gaap:DeferredTaxAssetsOtherComprehensiveLoss",
+            2
+          ],
+          [
+            "wfc:DeferredTaxAssetsTaxDeferredExpenseCapitalizedResearchAndDevelopmentCosts",
+            2
+          ],
+          [
+            "wfc:DeferredTaxAssetsLeaseLiabilities",
+            2
+          ],
+          [
+            "us-gaap:DeferredTaxAssetsTaxDeferredExpenseReservesAndAccrualsAccruedLiabilities",
+            2
+          ],
+          [
+            "wfc:DeferredTaxAssetBasisInEquitySecuritiesAndOtherInvestments",
+            2
+          ],
+          [
+            "us-gaap:DeferredTaxAssetsOther",
+            2
+          ],
+          [
+            "us-gaap:DeferredTaxAssetsGross",
+            2
+          ],
+          [
+            "wfc:DeferredTaxLiabilitiesTaxDeferredAdjustmentsRelatedToMarkToMarketAdjustmentsOnAvailableForSaleSecurities",
+            2
+          ],
+          [
+            "wfc:DeferredTaxLiabilitiesLeasingArrangementsAndPropertyPlantAndEquipment",
+            2
+          ],
+          [
+            "us-gaap:DeferredTaxLiabilitiesMortgageServicingRights",
+            2
+          ],
+          [
+            "us-gaap:DeferredTaxLiabilitiesGoodwillAndIntangibleAssetsIntangibleAssets",
+            2
+          ],
+          [
+            "wfc:DeferredTaxLiabilitiesRightOfUseAssets",
+            2
+          ],
+          [
+            "us-gaap:DeferredTaxLiabilitiesOther",
+            2
+          ],
+          [
+            "us-gaap:DeferredIncomeTaxLiabilities",
+            2
+          ],
+          [
+            "us-gaap:DeferredTaxAssetsLiabilitiesNet",
+            2
+          ],
+          [
+            "wfc:IncomeTaxExaminationPenaltiesAndInterestLiabilityRefundAccrued",
+            2
+          ],
+          [
+            "wfc:FinancingReceivableFromNonbankEntity",
+            2
+          ],
+          [
+            "us-gaap:DebtInstrumentFaceAmount",
+            2
+          ],
+          [
+            "wfc:DebtToNonBankingInstitutions",
+            2
+          ],
+          [
+            "wfc:FinancingReceivableModifiedReturnToAccrualStatusRequiredPaymentPerformancePeriod",
+            1
+          ],
+          [
+            "us-gaap:PropertyPlantAndEquipmentDepreciationMethodExtensibleEnumeration",
+            1
+          ],
+          [
+            "us-gaap:DebtSecuritiesAvailableForSaleMaturityAllocationExtensibleList",
+            1
+          ],
+          [
+            "us-gaap:DebtSecuritiesHeldToMaturityMaturityAllocationExtensibleList",
+            1
+          ],
+          [
+            "us-gaap:UnrecordedUnconditionalPurchaseObligationCategoryExtensibleEnumeration",
+            1
+          ],
+          [
+            "us-gaap:PreferredStockVotingRights",
+            1
+          ],
+          [
+            "us-gaap:SegmentReportingCodmIndividualTitleAndPositionOrGroupOrCommitteeNameExtensibleEnumeration",
+            1
+          ],
+          [
+            "us-gaap:DefinedContributionPlanTaxStatusExtensibleList",
+            1
+          ],
+          [
+            "us-gaap:DefinedContributionPlanSponsorLocationExtensibleList",
+            1
+          ],
+          [
+            "us-gaap:DefinedContributionPlanPlanNameExtensibleList",
+            1
+          ],
+          [
+            "ecd:NonRule10b51ArrAdoptedFlag",
+            1
+          ],
+          [
+            "ecd:Rule10b51ArrAdoptedFlag",
+            1
+          ],
+          [
+            "ecd:NonRule10b51ArrTrmntdFlag",
+            1
+          ],
+          [
+            "ecd:Rule10b51ArrTrmntdFlag",
+            1
+          ],
+          [
+            "dei:EntityRegistrantName",
+            1
+          ],
+          [
+            "dei:DocumentAnnualReport",
+            1
+          ],
+          [
+            "dei:DocumentTransitionReport",
+            1
+          ],
+          [
+            "dei:EntityCentralIndexKey",
+            1
+          ],
+          [
+            "dei:CurrentFiscalYearEndDate",
+            1
+          ],
+          [
+            "dei:DocumentFiscalYearFocus",
+            1
+          ],
+          [
+            "dei:DocumentFiscalPeriodFocus",
+            1
+          ],
+          [
+            "dei:AmendmentFlag",
+            1
+          ],
+          [
+            "dei:SecurityExchangeName",
+            1
+          ],
+          [
+            "dei:AuditorName",
+            1
+          ],
+          [
+            "dei:AuditorLocation",
+            1
+          ],
+          [
+            "dei:AuditorFirmId",
+            1
+          ],
+          [
+            "cyd:CybersecurityRiskBoardOfDirectorsOversightTextBlock",
+            1
+          ],
+          [
+            "cyd:CybersecurityRiskManagementProcessesIntegratedTextBlock",
+            1
+          ],
+          [
+            "cyd:CybersecurityRiskManagementProcessesIntegratedFlag",
+            1
+          ],
+          [
+            "cyd:CybersecurityRiskBoardCommitteeOrSubcommitteeResponsibleForOversightTextBlock",
+            1
+          ],
+          [
+            "cyd:CybersecurityRiskProcessForInformingBoardCommitteeOrSubcommitteeResponsibleForOversightTextBlock",
+            1
+          ],
+          [
+            "cyd:CybersecurityRiskManagementPositionsOrCommitteesResponsibleReportToBoardFlag",
+            1
+          ],
+          [
+            "cyd:CybersecurityRiskProcessForInformingManagementOrCommitteesResponsibleTextBlock",
+            1
+          ],
+          [
+            "cyd:CybersecurityRiskManagementPositionsOrCommitteesResponsibleTextBlock",
+            1
+          ],
+          [
+            "cyd:CybersecurityRiskRoleOfManagementTextBlock",
+            1
+          ],
+          [
+            "cyd:CybersecurityRiskManagementPositionsOrCommitteesResponsibleFlag",
+            1
+          ],
+          [
+            "cyd:CybersecurityRiskManagementExpertiseOfManagementResponsibleTextBlock",
+            1
+          ],
+          [
+            "cyd:CybersecurityRiskManagementProcessesForAssessingIdentifyingAndManagingThreatsTextBlock",
+            1
+          ],
+          [
+            "cyd:CybersecurityRiskManagementThirdPartyEngagedFlag",
+            1
+          ],
+          [
+            "cyd:CybersecurityRiskThirdPartyOversightAndIdentificationProcessesFlag",
+            1
+          ],
+          [
+            "cyd:CybersecurityRiskMateriallyAffectedOrReasonablyLikelyToMateriallyAffectRegistrantFlag",
+            1
+          ],
+          [
+            "us-gaap:SignificantAccountingPoliciesTextBlock",
+            1
+          ],
+          [
+            "us-gaap:BusinessDescriptionAndBasisOfPresentationTextBlock",
+            1
+          ],
+          [
+            "us-gaap:UseOfEstimates",
+            1
+          ],
+          [
+            "us-gaap:NewAccountingPronouncementsPolicyPolicyTextBlock",
+            1
+          ],
+          [
+            "us-gaap:ConsolidationPolicyTextBlock",
+            1
+          ],
+          [
+            "us-gaap:CashAndCashEquivalentsRestrictedCashAndCashEquivalentsPolicy",
+            1
+          ],
+          [
+            "us-gaap:DerivativesPolicyTextBlock",
+            1
+          ],
+          [
+            "us-gaap:FairValueMeasurementAccountingPolicyException",
+            1
+          ],
+          [
+            "us-gaap:RepurchaseAndResaleAgreementsPolicy",
+            1
+          ],
+          [
+            "us-gaap:FinanceLoanAndLeaseReceivablesHeldForSalePolicy",
+            1
+          ],
+          [
+            "us-gaap:FinanceLoanAndLeaseReceivablesHeldForInvestmentPolicy",
+            1
+          ],
+          [
+            "wfc:ForeclosedAssetsMeasurementFinalizationPeriodAfterForeclosure",
+            1
+          ],
+          [
+            "us-gaap:CreditLossFinancialInstrumentPolicyTextBlock",
+            1
+          ],
+          [
+            "wfc:ScheduleOfCreditLossFactorsThatInfluencedManagementsJudgmentTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:DebtSecuritiesHeldToMaturityAccountingPolicyElectionNotToMeasureAllowanceForCreditLossForAccruedInterest",
+            1
+          ],
+          [
+            "us-gaap:FinancingReceivableAccountingPolicyElectionNotToMeasureAllowanceForCreditLossForAccruedInterest",
+            1
+          ],
+          [
+            "us-gaap:NetInvestmentInLeaseAccountingPolicyElectionNotToMeasureAllowanceForCreditLossForAccruedInterest",
+            1
+          ],
+          [
+            "wfc:FinancingReceivableAccruedInterestThresholdPeriodPastDueWriteoff",
+            1
+          ],
+          [
+            "us-gaap:LessorLeasesPolicyTextBlock",
+            1
+          ],
+          [
+            "us-gaap:LessorDirectFinancingLeaseExistenceOfOptionToExtend",
+            1
+          ],
+          [
+            "us-gaap:LessorSalesTypeLeaseExistenceOfOptionToExtend",
+            1
+          ],
+          [
+            "us-gaap:LessorDirectFinancingLeaseExistenceOfLesseeOptionToPurchaseUnderlyingAsset",
+            1
+          ],
+          [
+            "us-gaap:LessorSalesTypeLeaseExistenceOfLesseeOptionToPurchaseUnderlyingAsset",
+            1
+          ],
+          [
+            "us-gaap:LessorDirectFinancingLeaseExistenceOfOptionToTerminate",
+            1
+          ],
+          [
+            "us-gaap:LessorSalesTypeLeaseExistenceOfOptionToTerminate",
+            1
+          ],
+          [
+            "us-gaap:LeasePracticalExpedientLessorSingleLeaseComponent",
+            1
+          ],
+          [
+            "us-gaap:LesseeLeasesPolicyTextBlock",
+            1
+          ],
+          [
+            "us-gaap:LesseeOperatingLeaseExistenceOfOptionToExtend",
+            1
+          ],
+          [
+            "us-gaap:LesseeOperatingLeaseExistenceOfOptionToTerminate",
+            1
+          ],
+          [
+            "us-gaap:DebtPolicyTextBlock",
+            1
+          ],
+          [
+            "us-gaap:TransfersAndServicingOfFinancialAssetsTransfersOfFinancialAssetsPolicy",
+            1
+          ],
+          [
+            "us-gaap:TransfersAndServicingOfFinancialAssetsServicingOfFinancialAssetsPolicy",
+            1
+          ],
+          [
+            "us-gaap:PropertyPlantAndEquipmentPolicyTextBlock",
+            1
+          ],
+          [
+            "us-gaap:GoodwillAndIntangibleAssetsPolicyTextBlock",
+            1
+          ],
+          [
+            "us-gaap:PensionAndOtherPostretirementPlansPolicy",
+            1
+          ],
+          [
+            "wfc:DefinedBenefitPlanPensionAmortizationPensionActuarialGainOrLossAmortizationCorridorPercentage",
+            1
+          ],
+          [
+            "wfc:DefinedBenefitPlanPensionAmortizationEstimatedAverageRemainingParticipationPeriod",
+            1
+          ],
+          [
+            "us-gaap:IncomeTaxPolicyTextBlock",
+            1
+          ],
+          [
+            "us-gaap:ShareBasedCompensationOptionAndIncentivePlansPolicy",
+            1
+          ],
+          [
+            "us-gaap:EarningsPerSharePolicyTextBlock",
+            1
+          ],
+          [
+            "us-gaap:FairValueOfFinancialInstrumentsPolicy",
+            1
+          ],
+          [
+            "us-gaap:ForeignCurrencyTransactionsAndTranslationsPolicyTextBlock",
+            1
+          ],
+          [
+            "us-gaap:SubsequentEventsPolicyPolicyTextBlock",
+            1
+          ],
+          [
+            "wfc:DebtSecuritiesAvailableForSaleAndHeldToMaturityTextBlock",
+            1
+          ],
+          [
+            "wfc:DebtSecuritiesAFSAndHTMAmortizedCostAndFairValueByCategoryTableTextBlock",
+            1
+          ],
+          [
+            "wfc:HeldToMaturityDebtSecuritiesPurchasesAndTransfersTableTextBlock",
+            1
+          ],
+          [
+            "wfc:DebtSecuritiesAvailableForSaleFairValueTransferFromHeldToMaturityAmount",
+            1
+          ],
+          [
+            "wfc:DebtSecuritiesAvailableForSaleTransferToHeldToMaturityUnrealizedHoldingGainLossBeforeTax",
+            1
+          ],
+          [
+            "wfc:IncomeStatementImpactsForAvailableForSaleAndHeldToMaturityDebtSecuritiesTableTextBlock",
+            1
+          ],
+          [
+            "wfc:InvestmentGradePercentageForFairValueOfAFSAndAmortizedCostOfHTMDebtSecurities1TableTextBlock",
+            1
+          ],
+          [
+            "wfc:ScheduleOfUnrealizedLossOnDebtSecuritiesAFSAndHTMTableTextBlock",
+            1
+          ],
+          [
+            "wfc:AvailableForSaleDebtSecuritiesClassifiedByContractualMaturityDateTableTextBlock",
+            1
+          ],
+          [
+            "wfc:HeldToMaturityDebtSecuritiesClassifiedByContractualMaturityDateTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:LoansNotesTradeAndOtherReceivablesDisclosureTextBlock",
+            1
+          ],
+          [
+            "wfc:ScheduleOfFinancingReceivablesTableTextBlock",
+            1
+          ],
+          [
+            "wfc:FinancingReceivablesSignificantActivityTableTextBlock",
+            1
+          ],
+          [
+            "wfc:FinancingReceivablesCommentsToLendTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:AllowanceForCreditLossesOnFinancingReceivablesTableTextBlock",
+            1
+          ],
+          [
+            "wfc:FinancingReceivableAndNetInvestmentInLeaseExcludingAccruedInterestWriteoffRecoveryNetPeriodIncreaseDecrease",
+            1
+          ],
+          [
+            "wfc:FinancingReceivableAndNetInvestmentInLeaseExcludingAccruedInterestAllowanceForCreditLossPeriodIncreaseDecrease",
+            1
+          ],
+          [
+            "wfc:ScheduleOfFinancingReceivablesAllowanceForCreditLossesByLoanCategoryTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:FinancingReceivableCreditQualityIndicatorsTableTextBlock",
+            1
+          ],
+          [
+            "wfc:FinancingReceivablesByDelinquencyStatusCommercialTableTextBlock",
+            1
+          ],
+          [
+            "wfc:FinancingReceivableCreditQualityIndicatorsResidentialLoansTableTextBlock",
+            1
+          ],
+          [
+            "wfc:FinancingReceivableCreditQualityIndicatorsCreditCardTableTextBlock",
+            1
+          ],
+          [
+            "wfc:FinancingReceivableCreditQualityIndicatorsAutoLoansTableTextBlock",
+            1
+          ],
+          [
+            "wfc:FinancingReceivableCreditQualityIndicatorsOtherConsumerLoansTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:ScheduleOfFinancingReceivablesNonAccrualStatusTableTextBlock",
+            1
+          ],
+          [
+            "wfc:FinancingReceivableResidentialMortgageDelinquencyBeforeForeclosureCommencementPeriod",
+            1
+          ],
+          [
+            "us-gaap:PastDueFinancingReceivablesTableTextBlock",
+            1
+          ],
+          [
+            "wfc:FinancingReceivableModifiedTrialModificationTrialPaymentPeriod",
+            1
+          ],
+          [
+            "wfc:CommercialFinancingReceivableModifiedAmortizedCostAndFinancialEffectsFromModificationTableTextBlock",
+            1
+          ],
+          [
+            "wfc:CommercialFinancingReceivableModifiedPaymentPerformanceOnModificationTableTextBlock",
+            1
+          ],
+          [
+            "wfc:ConsumerFinancingReceivableModifiedAmortizedCostAndFinancialEffectsFromModificationTableTextBlock",
+            1
+          ],
+          [
+            "wfc:ConsumerFinancingReceivableModifiedPaymentPerformanceOnModificationTableTextBlock",
+            1
+          ],
+          [
+            "wfc:EquitySecuritiesTextBlock",
+            1
+          ],
+          [
+            "wfc:EquitySecuritiesNotHeldForTradingTableTextBlock",
+            1
+          ],
+          [
+            "wfc:NetGainsLossesFromEquitySecuritiesNotHeldForTradingTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:DeconsolidationGainOrLossAmount",
+            1
+          ],
+          [
+            "us-gaap:DeconsolidationRevaluationOfRetainedInvestmentGainOrLossAmount",
+            1
+          ],
+          [
+            "wfc:NetGainsLossesFromMeasurementAlternativeEquitySecuritiesTableTextBlock",
+            1
+          ],
+          [
+            "wfc:MeasurementAlternativeCumulativeGainsLossesTableTextBlock",
+            1
+          ],
+          [
+            "wfc:IntangibleAssetsAndOtherAssetsDisclosureTextBlock",
+            1
+          ],
+          [
+            "us-gaap:FinitelivedIntangibleAssetsAcquired1",
+            1
+          ],
+          [
+            "us-gaap:ScheduleOfGoodwillTextBlock",
+            1
+          ],
+          [
+            "us-gaap:ScheduleOfOtherAssetsTableTextBlock",
+            1
+          ],
+          [
+            "wfc:MortgageBankingActivitiesTextBlock",
+            1
+          ],
+          [
+            "us-gaap:ScheduleOfServicingAssetsAtFairValueTextBlock",
+            1
+          ],
+          [
+            "us-gaap:ScheduleOfSensitivityAnalysisOfFairValueOfInterestsContinuedToBeHeldByTransferorServicingAssetsOrServicingLiabilitiesTextBlock",
+            1
+          ],
+          [
+            "wfc:MortgageBankingManagedServicingPortfolioInformationTableTextBlock",
+            1
+          ],
+          [
+            "wfc:ComponentsOfMortgageBankingNoninterestIncomeTableTextBlock",
+            1
+          ],
+          [
+            "wfc:LeasesasLessorandLesseeDisclosureTextBlock",
+            1
+          ],
+          [
+            "wfc:LeasesofLessorLeaseIncomeTableTextBlock",
+            1
+          ],
+          [
+            "wfc:LessorSalesTypeAndDirectFinancingLeasesLeaseReceivableTableTextBlock",
+            1
+          ],
+          [
+            "wfc:LessorOperatingLeaseSalesTypeAndDirectFinancingLeasesPaymentsToBeReceivedMaturityTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:SalesTypeAndDirectFinancingLeasesLeaseReceivablePaymentsToBeReceivedNextTwelveMonths",
+            1
+          ],
+          [
+            "us-gaap:LessorOperatingLeasePaymentsToBeReceivedNextTwelveMonths",
+            1
+          ],
+          [
+            "us-gaap:SalesTypeAndDirectFinancingLeasesLeaseReceivablePaymentsToBeReceivedTwoYears",
+            1
+          ],
+          [
+            "us-gaap:LessorOperatingLeasePaymentsToBeReceivedTwoYears",
+            1
+          ],
+          [
+            "us-gaap:SalesTypeAndDirectFinancingLeasesLeaseReceivablePaymentsToBeReceivedThreeYears",
+            1
+          ],
+          [
+            "us-gaap:LessorOperatingLeasePaymentsToBeReceivedThreeYears",
+            1
+          ],
+          [
+            "us-gaap:SalesTypeAndDirectFinancingLeasesLeaseReceivablePaymentsToBeReceivedFourYears",
+            1
+          ],
+          [
+            "us-gaap:LessorOperatingLeasePaymentsToBeReceivedFourYears",
+            1
+          ],
+          [
+            "us-gaap:SalesTypeAndDirectFinancingLeasesLeaseReceivablePaymentsToBeReceivedFiveYears",
+            1
+          ],
+          [
+            "us-gaap:LessorOperatingLeasePaymentsToBeReceivedFiveYears",
+            1
+          ],
+          [
+            "us-gaap:SalesTypeAndDirectFinancingLeasesLeaseReceivablePaymentsToBeReceivedThereafter",
+            1
+          ],
+          [
+            "us-gaap:LessorOperatingLeasePaymentsToBeReceivedThereafter",
+            1
+          ],
+          [
+            "us-gaap:SalesTypeAndDirectFinancingLeasesLeaseReceivablePaymentsToBeReceived",
+            1
+          ],
+          [
+            "us-gaap:LessorOperatingLeasePaymentsToBeReceived",
+            1
+          ],
+          [
+            "wfc:LesseeOperatingLeaseRightofUseAssetandLiabilityTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:LeaseCostTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:LesseeOperatingLeaseLiabilityMaturityTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:LesseeOperatingLeaseLiabilityPaymentsDueNextTwelveMonths",
+            1
+          ],
+          [
+            "us-gaap:LesseeOperatingLeaseLiabilityPaymentsDueYearTwo",
+            1
+          ],
+          [
+            "us-gaap:LesseeOperatingLeaseLiabilityPaymentsDueYearThree",
+            1
+          ],
+          [
+            "us-gaap:LesseeOperatingLeaseLiabilityPaymentsDueYearFour",
+            1
+          ],
+          [
+            "us-gaap:LesseeOperatingLeaseLiabilityPaymentsDueYearFive",
+            1
+          ],
+          [
+            "us-gaap:LesseeOperatingLeaseLiabilityPaymentsDueAfterYearFive",
+            1
+          ],
+          [
+            "us-gaap:LesseeOperatingLeaseLiabilityPaymentsDue",
+            1
+          ],
+          [
+            "us-gaap:LesseeOperatingLeaseLiabilityUndiscountedExcessAmount",
+            1
+          ],
+          [
+            "us-gaap:OperatingLeaseWeightedAverageRemainingLeaseTerm1",
+            1
+          ],
+          [
+            "us-gaap:OperatingLeaseWeightedAverageDiscountRatePercent",
+            1
+          ],
+          [
+            "us-gaap:LesseeOperatingLeaseTermOfContract",
+            1
+          ],
+          [
+            "wfc:LesseeOperatingLeaseLongestTermofContractExpirationDate",
+            1
+          ],
+          [
+            "us-gaap:LesseeOperatingLeaseLeaseNotYetCommencedExistenceOfOptionToExtend",
+            1
+          ],
+          [
+            "us-gaap:LesseeOperatingLeaseLeaseNotYetCommencedExistenceOfOptionToTerminate",
+            1
+          ],
+          [
+            "us-gaap:UnrecordedUnconditionalPurchaseObligationBalanceSheetAmount",
+            1
+          ],
+          [
+            "wfc:LesseeOperatingLeaseNotYetCommencedEarliestYearofCommencement",
+            1
+          ],
+          [
+            "us-gaap:DepositLiabilitiesDisclosuresTextBlock",
+            1
+          ],
+          [
+            "wfc:ScheduleOfTimeDepositsIssuedDomesticAndForeignTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:TimeDepositMaturitiesTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:TimeDepositMaturitiesYearOne",
+            1
+          ],
+          [
+            "us-gaap:TimeDepositMaturitiesYearTwo",
+            1
+          ],
+          [
+            "us-gaap:TimeDepositMaturitiesYearThree",
+            1
+          ],
+          [
+            "us-gaap:TimeDepositMaturitiesYearFour",
+            1
+          ],
+          [
+            "us-gaap:TimeDepositMaturitiesYearFive",
+            1
+          ],
+          [
+            "us-gaap:TimeDepositMaturitiesAfterYearFive",
+            1
+          ],
+          [
+            "us-gaap:LongTermDebtTextBlock",
+            1
+          ],
+          [
+            "us-gaap:ScheduleOfDebtInstrumentsTextBlock",
+            1
+          ],
+          [
+            "us-gaap:ScheduleOfMaturitiesOfLongTermDebtTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:PreferredStockTextBlock",
+            1
+          ],
+          [
+            "wfc:PreferredStockVotingRightsNumberofVotesPerShare",
+            1
+          ],
+          [
+            "wfc:DetailOfPreferredStockTableTextBlock",
+            1
+          ],
+          [
+            "wfc:CommonStockAndStockPlansTextBlock",
+            1
+          ],
+          [
+            "wfc:ReservedIssuedAndAuthorizedCommonStockTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:CommonStockCapitalSharesReservedForFutureIssuance",
+            1
+          ],
+          [
+            "wfc:CommonStockCapitalSharesNotReserved",
+            1
+          ],
+          [
+            "us-gaap:ScheduleOfCommonStockOutstandingRollForwardTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:ScheduleOfEmployeeServiceShareBasedCompensationAllocationOfRecognizedPeriodCostsTextBlock",
+            1
+          ],
+          [
+            "us-gaap:ShareBasedCompensationArrangementByShareBasedPaymentAwardNumberOfSharesAvailableForGrant",
+            1
+          ],
+          [
+            "us-gaap:ScheduleOfSharebasedCompensationRestrictedStockAndRestrictedStockUnitsActivityTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:ShareBasedCompensationArrangementByShareBasedPaymentAwardEquityInstrumentsOtherThanOptionsForfeitedInPeriod",
+            1
+          ],
+          [
+            "us-gaap:ShareBasedCompensationArrangementByShareBasedPaymentAwardEquityInstrumentsOtherThanOptionsForfeituresWeightedAverageGrantDateFairValue",
+            1
+          ],
+          [
+            "us-gaap:ShareBasedCompensationArrangementByShareBasedPaymentAwardOptionsGrantsInPeriodGross",
+            1
+          ],
+          [
+            "us-gaap:ShareBasedCompensationArrangementsByShareBasedPaymentAwardOptionsGrantsInPeriodWeightedAverageExercisePrice",
+            1
+          ],
+          [
+            "wfc:ShareBasedCompensationArrangementByShareBasedPaymentAwardFutureVestingAmountMinimum",
+            1
+          ],
+          [
+            "wfc:ShareBasedCompensationArrangementByShareBasedPaymentAwardFutureVestingAmountMaximum",
+            1
+          ],
+          [
+            "wfc:ScheduleOfSharebasedCompensationPerformanceSharesActivityTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:CommitmentsAndContingenciesDisclosureTextBlock",
+            1
+          ],
+          [
+            "us-gaap:LossContingencyInestimableLoss1",
+            1
+          ],
+          [
+            "us-gaap:LitigationSettlementExpense",
+            1
+          ],
+          [
+            "wfc:LitigationSettlementFundsRemainingfrom2012",
+            1
+          ],
+          [
+            "wfc:LitigationSettlementAdditionalFunding",
+            1
+          ],
+          [
+            "wfc:LitigationSettlementAdditionalFundingAllocatedtoWFC",
+            1
+          ],
+          [
+            "us-gaap:LossContingencyRangeOfPossibleLossPortionNotAccrued",
+            1
+          ],
+          [
+            "us-gaap:DerivativeInstrumentsAndHedgingActivitiesDisclosureTextBlock",
+            1
+          ],
+          [
+            "us-gaap:ScheduleOfDerivativeInstrumentsTextBlock",
+            1
+          ],
+          [
+            "wfc:OffsettingAssetsAndLiabilitiesTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:CashFlowHedgeGainLossToBeReclassifiedWithinTwelveMonths",
+            1
+          ],
+          [
+            "us-gaap:MaximumLengthOfTimeHedgedInCashFlowHedge1",
+            1
+          ],
+          [
+            "wfc:ScheduleofDerivativesInstrumentsStatementsofFinancialPerformanceandFinancialPositionLocationCashFlowHedgingTableTextBlock",
+            1
+          ],
+          [
+            "wfc:ScheduleofDerivativesInstrumentsStatementsofFinancialPerformanceandFinancialPositionLocationFairValueTableTextBlock",
+            1
+          ],
+          [
+            "wfc:HedgedItemsinFairValueHedgingRelationshipTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:ScheduleOfOtherDerivativesNotDesignatedAsHedgingInstrumentsStatementsOfFinancialPerformanceAndFinancialPositionLocationTableTextBlock",
+            1
+          ],
+          [
+            "wfc:ScheduleOfPretaxGainsLossesRelatedToChangesInCreditValuationAdjustmentsDebitValuationAdjustmentsAssetFundingValuationAdjustmentsAndLiabilityFundingValuationAdjustmentsTableTextBlock",
+            1
+          ],
+          [
+            "wfc:ScheduleOfCreditValueAdjustmentsAndFundingValuationAdjustmentsTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:DisclosureOfCreditDerivativesTextBlock",
+            1
+          ],
+          [
+            "wfc:ScheduleofDerivativeContractsCreditRiskContingentFeaturesTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:FairValueDisclosuresTextBlock",
+            1
+          ],
+          [
+            "us-gaap:ScheduleOfFairValueAssetsAndLiabilitiesMeasuredOnRecurringBasisTableTextBlock",
+            1
+          ],
+          [
+            "wfc:ChangesInFairValueOfLevel3AssetsAndLiabilitiesRecurringBasisTableTextBlock",
+            1
+          ],
+          [
+            "wfc:FairValueInputsAssetsAndLiabilitiesMeasuredOnRecurringBasisQuantitativeInformationTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:FairValueAssetsMeasuredOnNonrecurringBasisTextBlock",
+            1
+          ],
+          [
+            "wfc:FairValueAdjustmentOfCertainAssetsOnNonrecurringBasisTableTextBlock",
+            1
+          ],
+          [
+            "wfc:FairValueInputsAssetsAndLiabilitiesMeasuredOnNonrecurringBasisQuantitativeInformationTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:FairValueOptionQuantitativeDisclosuresTextBlock",
+            1
+          ],
+          [
+            "wfc:FairValueOptionChangesInFairValueIncludedInEarningsTableTextBlock",
+            1
+          ],
+          [
+            "wfc:FairValueOfFinancialInstrumentsTableTextBlock",
+            1
+          ],
+          [
+            "wfc:SecuritizationsAndVariableInterestEntitiesTextBlock",
+            1
+          ],
+          [
+            "wfc:QuantitativeInformationTransferorsContinuingInvolvementTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:ScheduleOfAssumptionsForFairValueOnSecuritizationDateOfInterestsContinuedToBeHeldByTransferorServicingAssetsOrServicingLiabilitiesTextBlock",
+            1
+          ],
+          [
+            "wfc:ScheduleOfOffBalanceSheetLoansSoldOrSecuritizedAndServicedForOthersTableTextBlock",
+            1
+          ],
+          [
+            "wfc:TransactionsWithUnconsolidatedVariableInterestEntitiesTableTextBlock",
+            1
+          ],
+          [
+            "wfc:LowIncomeHousingTaxCreditInvestmentsResultsTableTextBlock",
+            1
+          ],
+          [
+            "wfc:TransactionsWithConsolidatedVariableInterestEntitiesTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:GuaranteesTextBlock",
+            1
+          ],
+          [
+            "us-gaap:ScheduleOfGuaranteeObligationsTextBlock",
+            1
+          ],
+          [
+            "wfc:PercentageShareOfLossesOwedOnLoansAndMHFSSoldWithRecourse",
+            1
+          ],
+          [
+            "srt:DescriptionOfGuaranteesGivenByParentCompany",
+            1
+          ],
+          [
+            "us-gaap:RepurchaseAgreementsResaleAgreementsSecuritiesBorrowedAndSecuritiesLoanedDisclosureTextBlock",
+            1
+          ],
+          [
+            "us-gaap:ScheduleOfSecuritiesFinancingTransactionsTextBlock",
+            1
+          ],
+          [
+            "us-gaap:TransferOfCertainFinancialAssetsAccountedForAsSecuredBorrowingsTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:TransfersAndServicingOfFinancialAssetsTextBlock",
+            1
+          ],
+          [
+            "us-gaap:ScheduleOfFinancialInstrumentsOwnedAndPledgedAsCollateralTextBlock",
+            1
+          ],
+          [
+            "us-gaap:SegmentReportingDisclosureTextBlock",
+            1
+          ],
+          [
+            "us-gaap:NumberOfReportableSegments",
+            1
+          ],
+          [
+            "us-gaap:ScheduleOfSegmentReportingInformationBySegmentTextBlock",
+            1
+          ],
+          [
+            "wfc:LoansRelatedToCertainBusinessCustomersTransferredFromCommercialBankingOperatingSegmentToConsumerBankingAndLendingOperatingSegment",
+            1
+          ],
+          [
+            "wfc:DepositsRelatedToCertainBusinessCustomersTransferredFromCommercialBankingOperatingSegmentToConsumerBankingAndLendingOperatingSegment",
+            1
+          ],
+          [
+            "us-gaap:RevenueFromContractWithCustomerTextBlock",
+            1
+          ],
+          [
+            "us-gaap:ReconciliationOfRevenueFromSegmentsToConsolidatedTextBlock",
+            1
+          ],
+          [
+            "wfc:MerchantServicesJointVentureInterestAcquisitionNetGainLoss",
+            1
+          ],
+          [
+            "wfc:NetGainsLossesFromTradingActivitiesTableTextBlock",
+            1
+          ],
+          [
+            "wfc:ScheduleOfOtherExpensesTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:PensionAndOtherPostretirementBenefitsDisclosureTextBlock",
+            1
+          ],
+          [
+            "wfc:DefinedBenefitPlanNewBenefitsAccrued",
+            1
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanExpectedFutureEmployerContributionsNextFiscalYear",
+            1
+          ],
+          [
+            "wfc:ChangesInProjectedBenefitObligationOfPensionBenefitsAndAccumulatedPostretirementBenefitObligationOfOtherBenefitsAndFairValueOfPlanAssetsTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:ScheduleOfBenefitObligationsInExcessOfFairValueOfPlanAssetsTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:ScheduleOfNetBenefitCostsTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:ScheduleOfAmountsRecognizedInOtherComprehensiveIncomeLossTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:ScheduleOfAssumptionsUsedTableTextBlock",
+            1
+          ],
+          [
+            "wfc:DefinedBenefitPlanHealthCareCostTrendRateAssumedCurrentFiscalYear",
+            1
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanUltimateHealthCareCostTrendRate1",
+            1
+          ],
+          [
+            "us-gaap:DefinedBenefitPlanYearHealthCareCostTrendRateReachesUltimateTrendRate",
+            1
+          ],
+          [
+            "wfc:DefinedBenefitPlanHealthCareCostTrendRateExpectedAnnualIncreaseDecrease",
+            1
+          ],
+          [
+            "us-gaap:ScheduleOfExpectedBenefitPaymentsTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:ScheduleOfAllocationOfPlanAssetsTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:DefinedContributionPlanEmployerMatchingContributionPercent",
+            1
+          ],
+          [
+            "wfc:DefinedContributionPlanEmployerNonDiscretionaryBaseContributionPercentOfEmployeesCertifiedCompensation",
+            1
+          ],
+          [
+            "wfc:DefinedContributionPlanEmployersMatchingContributionVestingAfterThreeYearsVestingPercentage",
+            1
+          ],
+          [
+            "wfc:DefinedContributionPlanEmployersNonDiscretionaryBaseContributionVestingAfterThreeYearsVestingPercentage",
+            1
+          ],
+          [
+            "wfc:DefinedContributionPlanEmployersNonDiscretionaryBaseContributionVestingPeriod",
+            1
+          ],
+          [
+            "wfc:DefinedContributionPlanEmployersMatchingContributionVestingPeriod",
+            1
+          ],
+          [
+            "us-gaap:EmployeeStockOwnershipPlanESOPNumberOfSuspenseShares",
+            1
+          ],
+          [
+            "us-gaap:EmployeeStockOwnershipPlanESOPDeferredSharesFairValue",
+            1
+          ],
+          [
+            "us-gaap:IncomeTaxDisclosureTextBlock",
+            1
+          ],
+          [
+            "us-gaap:ScheduleOfIncomeBeforeIncomeTaxDomesticAndForeignTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:ScheduleOfComponentsOfIncomeTaxExpenseBenefitTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:ScheduleOfEffectiveIncomeTaxRateReconciliationTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:ScheduleOfDeferredTaxAssetsAndLiabilitiesTableTextBlock",
+            1
+          ],
+          [
+            "wfc:SummaryOfOperatingLossAndTaxCreditCarryforwardsTableTextBlock",
+            1
+          ],
+          [
+            "wfc:OperatingLossAndTaxCreditCarryforwardsExpirationDate",
+            1
+          ],
+          [
+            "us-gaap:DeferredTaxAssetsTaxCreditCarryforwards",
+            1
+          ],
+          [
+            "us-gaap:UndistributedEarningsOfForeignSubsidiaries",
+            1
+          ],
+          [
+            "us-gaap:ScheduleOfUnrecognizedTaxBenefitsRollForwardTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:SummaryOfIncomeTaxExaminationsTextBlock",
+            1
+          ],
+          [
+            "wfc:SummaryOfNetCashPaidRefundedForIncomeTaxesTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:EarningsPerShareTextBlock",
+            1
+          ],
+          [
+            "us-gaap:ScheduleOfEarningsPerShareBasicAndDilutedTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:ScheduleOfAntidilutiveSecuritiesExcludedFromComputationOfEarningsPerShareTextBlock",
+            1
+          ],
+          [
+            "us-gaap:DividendsDeclaredTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:ComprehensiveIncomeNoteTextBlock",
+            1
+          ],
+          [
+            "us-gaap:ScheduleOfComprehensiveIncomeLossTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:ScheduleOfAccumulatedOtherComprehensiveIncomeLossTableTextBlock",
+            1
+          ],
+          [
+            "us-gaap:RegulatoryCapitalRequirementsUnderBankingRegulationsTextBlock",
+            1
+          ],
+          [
+            "us-gaap:ScheduleOfComplianceWithRegulatoryCapitalRequirementsUnderBankingRegulationsTextBlock",
+            1
+          ],
+          [
+            "us-gaap:BankingRegulationGlobalSystemicallyImportantBankGsibSurcharge",
+            1
+          ],
+          [
+            "us-gaap:BankingRegulationCountercyclicalCapitalBuffer",
+            1
+          ],
+          [
+            "wfc:BankingRegulationStressCapitalBufferSCB",
+            1
+          ],
+          [
+            "us-gaap:BankingRegulationLeverageBufferMinimum",
+            1
+          ],
+          [
+            "us-gaap:StatutoryAccountingPracticesStatutoryAmountAvailableForDividendPaymentsWithoutRegulatoryApproval",
+            1
+          ],
+          [
+            "us-gaap:ScheduleOfRestrictedCashAndCashEquivalentsTextBlock",
+            1
+          ],
+          [
+            "us-gaap:CondensedFinancialInformationOfParentCompanyOnlyDisclosureTextBlock",
+            1
+          ],
+          [
+            "srt:ScheduleOfCondensedIncomeStatementTableTextBlock",
+            1
+          ],
+          [
+            "srt:ScheduleOfCondensedBalanceSheetTableTextBlock",
+            1
+          ],
+          [
+            "srt:ScheduleOfCondensedCashFlowStatementTableTextBlock",
+            1
+          ]
+        ]
+      },
+      "instance_resolution": {
+        "selected": "wfc-20251231.htm",
+        "reason": "2 of 202 documents carry contexts; wfc-20251231.htm carries the most inline facts (7544) in 1819 contexts",
+        "candidates": [
+          {
+            "name": "0000072971-26-000133-index-headers.html",
+            "bytes": 46694,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "0000072971-26-000133-index.html",
+            "bytes": 16536,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "FilingSummary.xml",
+            "bytes": 113228,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R1.htm",
+            "bytes": 92727,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R10.htm",
+            "bytes": 375530,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R100.htm",
+            "bytes": 20389,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R101.htm",
+            "bytes": 27134,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R102.htm",
+            "bytes": 33914,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R103.htm",
+            "bytes": 10363,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R104.htm",
+            "bytes": 11034,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R105.htm",
+            "bytes": 52767,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R106.htm",
+            "bytes": 20460,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R107.htm",
+            "bytes": 97409,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R108.htm",
+            "bytes": 68781,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R109.htm",
+            "bytes": 82637,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R11.htm",
+            "bytes": 1141878,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R110.htm",
+            "bytes": 10524,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R111.htm",
+            "bytes": 17693,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R112.htm",
+            "bytes": 12511,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R113.htm",
+            "bytes": 42040,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R114.htm",
+            "bytes": 17511,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R115.htm",
+            "bytes": 35810,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R116.htm",
+            "bytes": 35716,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R117.htm",
+            "bytes": 73683,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R118.htm",
+            "bytes": 104296,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R119.htm",
+            "bytes": 68183,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R12.htm",
+            "bytes": 63919,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R120.htm",
+            "bytes": 91493,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R121.htm",
+            "bytes": 45383,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R122.htm",
+            "bytes": 16218,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R123.htm",
+            "bytes": 9478,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R124.htm",
+            "bytes": 9448,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R125.htm",
+            "bytes": 13458,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R126.htm",
+            "bytes": 9883,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R127.htm",
+            "bytes": 242246,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R128.htm",
+            "bytes": 118751,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R129.htm",
+            "bytes": 92803,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R13.htm",
+            "bytes": 51742,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R130.htm",
+            "bytes": 39510,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R131.htm",
+            "bytes": 19232,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R132.htm",
+            "bytes": 26358,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R133.htm",
+            "bytes": 40469,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R134.htm",
+            "bytes": 34434,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R135.htm",
+            "bytes": 83003,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R136.htm",
+            "bytes": 58392,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R137.htm",
+            "bytes": 14355,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R138.htm",
+            "bytes": 23335,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R139.htm",
+            "bytes": 23740,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R14.htm",
+            "bytes": 112151,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R140.htm",
+            "bytes": 83687,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R141.htm",
+            "bytes": 64629,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R142.htm",
+            "bytes": 53700,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R143.htm",
+            "bytes": 87357,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R144.htm",
+            "bytes": 11751,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R145.htm",
+            "bytes": 27785,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R146.htm",
+            "bytes": 29095,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R147.htm",
+            "bytes": 20095,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R148.htm",
+            "bytes": 35986,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R149.htm",
+            "bytes": 6729,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R15.htm",
+            "bytes": 68638,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R150.htm",
+            "bytes": 167942,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R151.htm",
+            "bytes": 151228,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R152.htm",
+            "bytes": 18144,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R153.htm",
+            "bytes": 16113,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R154.htm",
+            "bytes": 92537,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R155.htm",
+            "bytes": 14354,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R156.htm",
+            "bytes": 69383,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R157.htm",
+            "bytes": 77115,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R158.htm",
+            "bytes": 23726,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R159.htm",
+            "bytes": 44999,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R16.htm",
+            "bytes": 19036,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R160.htm",
+            "bytes": 42890,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R161.htm",
+            "bytes": 14239,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R162.htm",
+            "bytes": 32285,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R163.htm",
+            "bytes": 60168,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R164.htm",
+            "bytes": 42150,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R165.htm",
+            "bytes": 16641,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R166.htm",
+            "bytes": 31285,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R167.htm",
+            "bytes": 15647,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R168.htm",
+            "bytes": 34285,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R169.htm",
+            "bytes": 55835,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R17.htm",
+            "bytes": 131657,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R170.htm",
+            "bytes": 14638,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R171.htm",
+            "bytes": 4773,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R172.htm",
+            "bytes": 173541,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R173.htm",
+            "bytes": 101141,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R174.htm",
+            "bytes": 63853,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R175.htm",
+            "bytes": 20653,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R176.htm",
+            "bytes": 5517,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R177.htm",
+            "bytes": 10189,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R178.htm",
+            "bytes": 83016,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R179.htm",
+            "bytes": 70321,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R18.htm",
+            "bytes": 89794,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R180.htm",
+            "bytes": 60389,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R19.htm",
+            "bytes": 52351,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R2.htm",
+            "bytes": 7883,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R20.htm",
+            "bytes": 19903,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R21.htm",
+            "bytes": 448456,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R22.htm",
+            "bytes": 743333,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R23.htm",
+            "bytes": 232063,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R24.htm",
+            "bytes": 82146,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R25.htm",
+            "bytes": 70311,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R26.htm",
+            "bytes": 33714,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R27.htm",
+            "bytes": 247696,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R28.htm",
+            "bytes": 292611,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R29.htm",
+            "bytes": 284606,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R3.htm",
+            "bytes": 167279,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R30.htm",
+            "bytes": 166662,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R31.htm",
+            "bytes": 46411,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R32.htm",
+            "bytes": 255194,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R33.htm",
+            "bytes": 98696,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R34.htm",
+            "bytes": 97519,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R35.htm",
+            "bytes": 8577,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R36.htm",
+            "bytes": 4483,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R37.htm",
+            "bytes": 43409,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R38.htm",
+            "bytes": 209158,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R39.htm",
+            "bytes": 8699,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R4.htm",
+            "bytes": 42791,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R40.htm",
+            "bytes": 380066,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R41.htm",
+            "bytes": 1151334,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R42.htm",
+            "bytes": 67218,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R43.htm",
+            "bytes": 54255,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R44.htm",
+            "bytes": 116436,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R45.htm",
+            "bytes": 76247,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R46.htm",
+            "bytes": 18290,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R47.htm",
+            "bytes": 134230,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R48.htm",
+            "bytes": 86596,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R49.htm",
+            "bytes": 52591,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R5.htm",
+            "bytes": 139110,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R50.htm",
+            "bytes": 442832,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R51.htm",
+            "bytes": 701921,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R52.htm",
+            "bytes": 214008,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R53.htm",
+            "bytes": 59252,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R54.htm",
+            "bytes": 67932,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R55.htm",
+            "bytes": 24393,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R56.htm",
+            "bytes": 231607,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R57.htm",
+            "bytes": 282567,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R58.htm",
+            "bytes": 283234,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R59.htm",
+            "bytes": 172268,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R6.htm",
+            "bytes": 99299,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R60.htm",
+            "bytes": 49157,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R61.htm",
+            "bytes": 256097,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R62.htm",
+            "bytes": 91253,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R63.htm",
+            "bytes": 101404,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R64.htm",
+            "bytes": 83358,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R65.htm",
+            "bytes": 116418,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R66.htm",
+            "bytes": 20452,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R67.htm",
+            "bytes": 26636,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R68.htm",
+            "bytes": 32831,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R69.htm",
+            "bytes": 39722,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R7.htm",
+            "bytes": 106853,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R70.htm",
+            "bytes": 108721,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R71.htm",
+            "bytes": 106234,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R72.htm",
+            "bytes": 59486,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R73.htm",
+            "bytes": 24847,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R74.htm",
+            "bytes": 11753,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R75.htm",
+            "bytes": 27474,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R76.htm",
+            "bytes": 64612,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R77.htm",
+            "bytes": 27468,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R78.htm",
+            "bytes": 162976,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R79.htm",
+            "bytes": 42229,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R8.htm",
+            "bytes": 134851,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R80.htm",
+            "bytes": 133723,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R81.htm",
+            "bytes": 49382,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R82.htm",
+            "bytes": 86586,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R83.htm",
+            "bytes": 107484,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R84.htm",
+            "bytes": 46950,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R85.htm",
+            "bytes": 28101,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R86.htm",
+            "bytes": 47657,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R87.htm",
+            "bytes": 36677,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R88.htm",
+            "bytes": 42981,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R89.htm",
+            "bytes": 54065,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R9.htm",
+            "bytes": 135768,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R90.htm",
+            "bytes": 39856,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R91.htm",
+            "bytes": 18821,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R92.htm",
+            "bytes": 16449,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R93.htm",
+            "bytes": 11221,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R94.htm",
+            "bytes": 57946,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R95.htm",
+            "bytes": 37754,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R96.htm",
+            "bytes": 44925,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R97.htm",
+            "bytes": 34186,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R98.htm",
+            "bytes": 19877,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "R99.htm",
+            "bytes": 56436,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "wfc-1231x2025xex10a.htm",
+            "bytes": 392660,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "wfc-1231x2025xex10b.htm",
+            "bytes": 152354,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "wfc-1231x2025xex10k.htm",
+            "bytes": 17696,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "wfc-1231x2025xex21.htm",
+            "bytes": 11613,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "wfc-1231x2025xex22.htm",
+            "bytes": 2042,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "wfc-1231x2025xex23.htm",
+            "bytes": 15771,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "wfc-1231x2025xex24.htm",
+            "bytes": 7318,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "wfc-1231x2025xex31a.htm",
+            "bytes": 11067,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "wfc-1231x2025xex31b.htm",
+            "bytes": 11299,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "wfc-1231x2025xex32a.htm",
+            "bytes": 6961,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "wfc-1231x2025xex32b.htm",
+            "bytes": 6723,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "wfc-1231x2025xex4c.htm",
+            "bytes": 301575,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "wfc-20251231.htm",
+            "bytes": 11595733,
+            "inline_facts": 7544,
+            "contexts": 1819,
+            "instance_root": false,
+            "usable": true
+          },
+          {
+            "name": "wfc-20251231_cal.xml",
+            "bytes": 392865,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "wfc-20251231_d2.htm",
+            "bytes": 359721,
+            "inline_facts": 54,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "wfc-20251231_d2_htm.xml",
+            "bytes": 14352651,
+            "inline_facts": 0,
+            "contexts": 1819,
+            "instance_root": false,
+            "usable": true
+          },
+          {
+            "name": "wfc-20251231_def.xml",
+            "bytes": 1852912,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "wfc-20251231_lab.xml",
+            "bytes": 2769796,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          },
+          {
+            "name": "wfc-20251231_pre.xml",
+            "bytes": 2243709,
+            "inline_facts": 0,
+            "contexts": 0,
+            "instance_root": false,
+            "usable": false
+          }
+        ]
+      },
+      "primary_document_facts": 54,
+      "document": "WFC-0000072971-26-000133-wfc-20251231.htm",
+      "arelle_seconds": 79.75
+    }
+  ],
+  "schema": "atlas.experiment.xbrl_corpus.v1",
+  "generated_at": "2026-11-30T04:01:11Z",
+  "corpus_target": 30,
+  "corpus_evaluated": 1,
+  "rights": "SEC EDGAR filings are U.S. federal government works; documents are fetched to a temporary cache and only derived measurements are recorded here.",
+  "reference_implementation": "Arelle",
+  "cross_filer": {
+    "issuers": 1,
+    "shared_concept_count": 1181,
+    "union_concept_count": 1181,
+    "issuer_specific_concept_count": 0,
+    "shared_examples": [
+      "cyd:CybersecurityRiskBoardCommitteeOrSubcommitteeResponsibleForOversightTextBlock",
+      "cyd:CybersecurityRiskBoardOfDirectorsOversightTextBlock",
+      "cyd:CybersecurityRiskManagementExpertiseOfManagementResponsibleTextBlock",
+      "cyd:CybersecurityRiskManagementPositionsOrCommitteesResponsibleFlag",
+      "cyd:CybersecurityRiskManagementPositionsOrCommitteesResponsibleReportToBoardFlag",
+      "cyd:CybersecurityRiskManagementPositionsOrCommitteesResponsibleTextBlock",
+      "cyd:CybersecurityRiskManagementProcessesForAssessingIdentifyingAndManagingThreatsTextBlock",
+      "cyd:CybersecurityRiskManagementProcessesIntegratedFlag",
+      "cyd:CybersecurityRiskManagementProcessesIntegratedTextBlock",
+      "cyd:CybersecurityRiskManagementThirdPartyEngagedFlag",
+      "cyd:CybersecurityRiskMateriallyAffectedOrReasonablyLikelyToMateriallyAffectRegistrantFlag",
+      "cyd:CybersecurityRiskProcessForInformingBoardCommitteeOrSubcommitteeResponsibleForOversightTextBlock",
+      "cyd:CybersecurityRiskProcessForInformingManagementOrCommitteesResponsibleTextBlock",
+      "cyd:CybersecurityRiskRoleOfManagementTextBlock",
+      "cyd:CybersecurityRiskThirdPartyOversightAndIdentificationProcessesFlag",
+      "dei:AmendmentFlag",
+      "dei:AuditorFirmId",
+      "dei:AuditorLocation",
+      "dei:AuditorName",
+      "dei:CurrentFiscalYearEndDate",
+      "dei:DocumentAnnualReport",
+      "dei:DocumentFiscalPeriodFocus",
+      "dei:DocumentFiscalYearFocus",
+      "dei:DocumentTransitionReport",
+      "dei:EntityCentralIndexKey"
+    ],
+    "extension_namespaces_by_issuer": {
+      "WFC": [
+        "http://www.wellsfargo.com/20251231",
+        "http://xbrl.sec.gov/cyd/2025",
+        "http://xbrl.sec.gov/ecd/2025"
+      ]
+    }
+  }
+}

@@ -18,7 +18,26 @@ from typing import Any, Iterable, Mapping
 from .rights import RightsClass, VALID_CLASSES, classify, evaluate, review_is_stale
 
 REGISTRY_VERSION = 1
-DEFAULT_REGISTRY = Path(__file__).resolve().parents[3] / "data/open_data/registry.json"
+
+#: The reviewed registry lives at ``data/open_data/registry.json`` in the source checkout.
+#: An installed wheel has no checkout at all: ``Path(__file__).resolve().parents[3]`` then
+#: resolves to the interpreter's ``lib/python3.x`` directory, where the file cannot exist.
+#: The release build therefore stages an identical copy inside the package, and resolution
+#: prefers it. This is what makes ``atlas data list`` and ``Registry.load()`` work from an
+#: installed wheel instead of only from a git checkout.
+PACKAGED_REGISTRY = Path(__file__).resolve().parent / "_data" / "registry.json"
+CHECKOUT_REGISTRY = Path(__file__).resolve().parents[3] / "data/open_data/registry.json"
+
+
+def default_registry_path() -> Path:
+    """Return the packaged registry when installed, else the reviewed checkout copy."""
+    for candidate in (PACKAGED_REGISTRY, CHECKOUT_REGISTRY):
+        if candidate.is_file():
+            return candidate
+    return CHECKOUT_REGISTRY
+
+
+DEFAULT_REGISTRY = default_registry_path()
 
 _ID = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z0-9][a-z0-9_-]*)+$")
 
@@ -115,6 +134,14 @@ class Registry:
     @classmethod
     def load(cls, path: str | Path = DEFAULT_REGISTRY) -> "Registry":
         target = Path(path)
+        if not target.is_file():
+            # A missing registry is a missing licence decision, not an empty catalogue: it
+            # must never be interpreted as "nothing is prohibited". Name both locations so
+            # a packaging defect is diagnosable without reading this module.
+            raise FileNotFoundError(
+                f"no dataset registry at {target}; looked for the packaged copy at "
+                f"{PACKAGED_REGISTRY} and the checkout copy at {CHECKOUT_REGISTRY}"
+            )
         payload = json.loads(target.read_text(encoding="utf-8"))
         errors = validate_payload(payload)
         if errors:

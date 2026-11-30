@@ -44,6 +44,13 @@ class ConceptDef:
     note: str = ""
 
     @property
+    def equivalences(self) -> tuple[object, ...]:
+        """Declared equivalence class per source tag; see :mod:`atlas.core.equivalence`."""
+        from .equivalence import mappings_for
+
+        return mappings_for(self.key)
+
+    @property
     def primary_tag(self) -> tuple[str, str] | None:
         return self.source_tags[0] if self.source_tags else None
 
@@ -593,6 +600,11 @@ def concept_metadata() -> dict[str, dict[str, object]]:
             "period_type": c.period_type,
             "sign_policy": c.sign_policy,
             "source_tags": [f"{ns}:{tag}" for ns, tag in c.source_tags],
+            "equivalences": [
+                {"tag": mapping.tag, "equivalence": mapping.equivalence,
+                 "condition": mapping.condition}
+                for mapping in c.equivalences
+            ],
             "note": c.note,
         }
         for key, c in CONCEPTS.items()

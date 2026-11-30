@@ -1,0 +1,178 @@
+{
+  "schema": "atlas.experiment.columnar_integrity.v1",
+  "generated_at": "2026-11-30T04:24:07Z",
+  "engine": "atlas.open_data.columnar",
+  "archive": {
+    "companies": 5,
+    "observations": 60,
+    "bytes": 2195,
+    "sha256": "211ababb1787ea16c5958e11b6be345365885fbe2fe5bdeef58a9f5ee7c6b7b2",
+    "synthetic": true
+  },
+  "build": {
+    "records": 60,
+    "files": 5,
+    "parquet_bytes": 56638,
+    "snapshot_id": "phase11.2-integrity"
+  },
+  "checks": [
+    {
+      "check": "evidence_identifier_uniqueness",
+      "passed": true,
+      "status": "pass",
+      "detail": "60 rows, 60 distinct evidence ids, 60 source observations",
+      "manifest_records": 60
+    },
+    {
+      "check": "evidence_identifier_preservation",
+      "passed": true,
+      "status": "pass",
+      "detail": "0 source observations missing, 0 invented",
+      "missing": [],
+      "invented": []
+    },
+    {
+      "check": "numeric_precision_parity",
+      "passed": true,
+      "status": "pass",
+      "detail": "0 of 60 values differ from the source exactly; 0 source values have no row",
+      "examples": []
+    },
+    {
+      "check": "source_taxonomy_identifier_preserved",
+      "passed": true,
+      "status": "pass",
+      "detail": "every row carries the original us-gaap element name in source_concept"
+    },
+    {
+      "check": "point_in_time_selection_agreement",
+      "passed": true,
+      "status": "pass",
+      "detail": "cutoff 2025-06-30: 45 selected in SQL, 45 in Python from the source records",
+      "only_in_sql": [],
+      "only_in_python": []
+    },
+    {
+      "check": "snapshot_pinned_replay",
+      "passed": true,
+      "status": "pass",
+      "detail": "5 members replayed and hash-verified from the archive",
+      "snapshot_id": "phase11.2-integrity"
+    },
+    {
+      "check": "atomic_manifest_publication",
+      "passed": true,
+      "status": "pass",
+      "detail": "5 files bound by sha256, no temporary manifest left",
+      "missing": [],
+      "corrupted": []
+    },
+    {
+      "check": "truncated_manifest_is_refused",
+      "passed": true,
+      "status": "pass",
+      "detail": "a half-written manifest raises instead of being read as a shorter one"
+    },
+    {
+      "check": "interrupted_write_detection",
+      "passed": true,
+      "status": "pass",
+      "detail": "detector names the missing partition; the engine silently read 48 of 60 rows",
+      "missing": [
+        "evidence/cik_bucket=01/part-00000.parquet"
+      ],
+      "rows_after": 48
+    },
+    {
+      "check": "corrupted_partition_detection",
+      "passed": true,
+      "status": "pass",
+      "detail": "a single flipped byte is caught by the manifest hash",
+      "corrupted": [
+        "evidence/cik_bucket=01/part-00000.parquet"
+      ]
+    },
+    {
+      "check": "concurrent_readers",
+      "passed": true,
+      "status": "pass",
+      "detail": "4 concurrent readers returned [60] (expected 60)",
+      "errors": []
+    },
+    {
+      "check": "rights_aware_export",
+      "passed": true,
+      "status": "pass",
+      "detail": "publish allowed for ['permissive', 'public_domain', 'redistributable_conditions']; blocked variants {'no_redistribution': False, 'stale_review': False, 'no_commercial_use': False, 'restricted': False}",
+      "decisions": {
+        "public_domain": {
+          "dataset_id": "synthetic-companyfacts",
+          "action": "publish",
+          "allowed": true,
+          "reason": "rights class and asserted permissions permit public distribution",
+          "rights_class": "public_domain"
+        },
+        "permissive": {
+          "dataset_id": "synthetic-companyfacts",
+          "action": "publish",
+          "allowed": true,
+          "reason": "rights class and asserted permissions permit public distribution",
+          "rights_class": "permissive"
+        },
+        "redistributable_conditions": {
+          "dataset_id": "synthetic-companyfacts",
+          "action": "publish",
+          "allowed": true,
+          "reason": "rights class and asserted permissions permit public distribution",
+          "rights_class": "redistributable_conditions"
+        },
+        "local_use_only": {
+          "dataset_id": "synthetic-companyfacts",
+          "action": "publish",
+          "allowed": false,
+          "reason": "rights class local_use_only does not permit public redistribution",
+          "rights_class": "local_use_only"
+        },
+        "restricted": {
+          "dataset_id": "synthetic-companyfacts",
+          "action": "publish",
+          "allowed": false,
+          "reason": "rights class restricted does not permit public redistribution",
+          "rights_class": "restricted"
+        },
+        "unverified": {
+          "dataset_id": "synthetic-companyfacts",
+          "action": "publish",
+          "allowed": false,
+          "reason": "rights class unverified does not permit public redistribution",
+          "rights_class": "unverified"
+        },
+        "not_a_class": {
+          "dataset_id": "synthetic-companyfacts",
+          "action": "publish",
+          "allowed": false,
+          "reason": "unknown rights class 'not_a_class'; expected one of ['local_use_only', 'permissive', 'public_domain', 'redistributable_conditions', 'restricted', 'unverified']",
+          "rights_class": "not_a_class"
+        }
+      }
+    },
+    {
+      "check": "ten_million_row_run",
+      "passed": false,
+      "status": "not_executed",
+      "detail": "not executed: Phase 11.1 measured ~9 GB at 10M rows and this host has 3 GiB; the reproducible entry point is `python experiments/phase11_1/columnar_scale_benchmark.py --rows 10000000`",
+      "rows": 0
+    }
+  ],
+  "summary": {
+    "checks": 12,
+    "passed": 12,
+    "failed": 0,
+    "not_executed": 1
+  },
+  "limits": [
+    "The archive is synthetic; it exercises the engine's plumbing and arithmetic, not the variety of real filer data.",
+    "Concurrency is four readers on one process; it is not a multi-writer test.",
+    "The ten-million-row invariant is untested on this hardware and no result is extrapolated from the smaller runs."
+  ]
+}

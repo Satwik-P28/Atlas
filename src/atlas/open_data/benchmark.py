@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 import os
-import resource
 import shutil
 import sqlite3
 import statistics
@@ -20,9 +19,27 @@ from typing import Any, Callable
 
 from .engine import AcquisitionEngine
 
+try:  # POSIX only: Windows and some embedded builds have no ``resource`` module
+    import resource
+except ImportError:  # pragma: no cover - exercised on the Windows CI matrix
+    resource = None  # type: ignore[assignment]
 
-def _rss_mb() -> float:
+#: Reported instead of a number. A missing measurement is stated, never reported as zero.
+RSS_UNAVAILABLE = "peak RSS is not measurable here: this platform has no 'resource' module"
+
+
+def _rss_mb() -> float | None:
+    if resource is None:
+        return None
     return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0
+
+
+def _peak_rss_field() -> dict[str, Any]:
+    """Peak RSS for a benchmark record, or an explicit statement that it is unavailable."""
+    value = _rss_mb()
+    if value is None:
+        return {"peak_rss_mb": None, "peak_rss_unavailable": RSS_UNAVAILABLE}
+    return {"peak_rss_mb": round(value, 1)}
 
 
 def _timed(action: Callable[[], Any]) -> tuple[float, Any]:
@@ -43,7 +60,7 @@ def benchmark_dataset(engine: AcquisitionEngine, dataset_id: str, *, queries: in
         "snapshot_id": snapshot.snapshot_id,
         "raw_bytes": raw_bytes,
         "raw_files": len(raw_files),
-        "peak_rss_mb": round(_rss_mb(), 1),
+        **_peak_rss_field(),
         "measurements": {},
         "limits": [],
     }
@@ -148,7 +165,7 @@ def benchmark_dataset(engine: AcquisitionEngine, dataset_id: str, *, queries: in
                 "queries_per_second": round(len(sample) / elapsed, 1) if elapsed else None,
             }
             connection.close()
-        results["peak_rss_mb"] = round(_rss_mb(), 1)
+        results.update(_peak_rss_field())
         results["benchmark_workspace_mb"] = round(
             sum(p.stat().st_size for p in workdir.rglob("*") if p.is_file()) / 1e6, 2)
         return results

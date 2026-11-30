@@ -1,0 +1,183 @@
+{
+  "schema": "atlas.phase11.columnar_probe.v1",
+  "source_database": "/tmp/phase9.db",
+  "source_database_bytes": 34086912,
+  "evidence_rows": 26440,
+  "decimal_scale": 2,
+  "mirror": {
+    "rows": 26440,
+    "row_groups": 1,
+    "bytes": 1673172,
+    "write_seconds": 0.0521,
+    "rows_per_second": 507855.8
+  },
+  "storage": {
+    "sqlite_database_bytes": 34086912,
+    "parquet_mirror_bytes": 1673172,
+    "ratio_parquet_over_sqlite": 0.049,
+    "caveat": "the SQLite file also holds filings, raw documents, market and research tables; the mirror holds the evidence rows only"
+  },
+  "queries": {
+    "point_asof": {
+      "description": "one issuer's facts available at a cutoff (the point-in-time read)",
+      "sqlite": {
+        "cold_ms": 458.6,
+        "warm": {
+          "median_ms": 1.862,
+          "min_ms": 1.757,
+          "max_ms": 2.366,
+          "rows": 1,
+          "iterations": 7
+        },
+        "cold_self_rss_mb": 232.9
+      },
+      "parquet_duckdb": {
+        "cold_ms": 451.4,
+        "warm": {
+          "median_ms": 1.497,
+          "min_ms": 1.382,
+          "max_ms": 1.844,
+          "rows": 1,
+          "iterations": 7
+        },
+        "cold_self_rss_mb": 232.9
+      },
+      "rows": 1,
+      "warm_speedup_parquet": 1.24
+    },
+    "series": {
+      "description": "one concept's history for one issuer, ordered (a bounded lookup)",
+      "sqlite": {
+        "cold_ms": 433.9,
+        "warm": {
+          "median_ms": 0.989,
+          "min_ms": 0.946,
+          "max_ms": 1.267,
+          "rows": 70,
+          "iterations": 7
+        },
+        "cold_self_rss_mb": 232.9
+      },
+      "parquet_duckdb": {
+        "cold_ms": 439.1,
+        "warm": {
+          "median_ms": 2.412,
+          "min_ms": 2.329,
+          "max_ms": 2.908,
+          "rows": 70,
+          "iterations": 7
+        },
+        "cold_self_rss_mb": 232.9
+      },
+      "rows": 70,
+      "warm_speedup_parquet": 0.41
+    },
+    "latest_revision": {
+      "description": "latest revision per (entity, concept, period) for one concept",
+      "sqlite": {
+        "cold_ms": 445.1,
+        "warm": {
+          "median_ms": 8.597,
+          "min_ms": 8.501,
+          "max_ms": 9.113,
+          "rows": 433,
+          "iterations": 7
+        },
+        "cold_self_rss_mb": 232.9
+      },
+      "parquet_duckdb": {
+        "cold_ms": 451.8,
+        "warm": {
+          "median_ms": 8.007,
+          "min_ms": 6.679,
+          "max_ms": 15.498,
+          "rows": 433,
+          "iterations": 7
+        },
+        "cold_self_rss_mb": 232.9
+      },
+      "rows": 433,
+      "warm_speedup_parquet": 1.07
+    },
+    "scan_aggregate": {
+      "description": "cross-issuer aggregation over every fact (analytic scan)",
+      "sqlite": {
+        "cold_ms": 451.9,
+        "warm": {
+          "median_ms": 13.432,
+          "min_ms": 13.102,
+          "max_ms": 15.455,
+          "rows": 33,
+          "iterations": 7
+        },
+        "cold_self_rss_mb": 234.7
+      },
+      "parquet_duckdb": {
+        "cold_ms": 433.3,
+        "warm": {
+          "median_ms": 3.425,
+          "min_ms": 3.195,
+          "max_ms": 8.063,
+          "rows": 33,
+          "iterations": 7
+        },
+        "cold_self_rss_mb": 234.7
+      },
+      "rows": 33,
+      "warm_speedup_parquet": 3.92
+    }
+  },
+  "peak_child_rss_mb_cumulative": {
+    "point_asof": {
+      "cumulative_child_max_mb": 232.9,
+      "note": "cumulative maximum over every child process, dominated by interpreter and library import; the per-query figure is cold_self_rss_mb"
+    },
+    "series": {
+      "cumulative_child_max_mb": 232.9,
+      "note": "cumulative maximum over every child process, dominated by interpreter and library import; the per-query figure is cold_self_rss_mb"
+    },
+    "latest_revision": {
+      "cumulative_child_max_mb": 232.9,
+      "note": "cumulative maximum over every child process, dominated by interpreter and library import; the per-query figure is cold_self_rss_mb"
+    },
+    "scan_aggregate": {
+      "cumulative_child_max_mb": 234.7,
+      "note": "cumulative maximum over every child process, dominated by interpreter and library import; the per-query figure is cold_self_rss_mb"
+    }
+  },
+  "incremental": {
+    "sqlite_append": {
+      "seconds": 0.00358,
+      "row_count_after": 26441,
+      "bytes_before": 34086912,
+      "bytes_after": 34086912,
+      "note": "one appended revision in a transactional copy of the kernel"
+    },
+    "parquet_rewrite": {
+      "rows": 26441,
+      "row_groups": 1,
+      "bytes": 1673646,
+      "write_seconds": 0.0419,
+      "rows_per_second": 631310.1
+    }
+  },
+  "recovery": {
+    "truncated_file": "refused: InvalidInputException",
+    "rows_when_only_committed_parts_match": 26440,
+    "temp_file_ignored": true,
+    "design": "each part is written to *.parquet.tmp and renamed on success; readers glob *.parquet"
+  },
+  "environment": {
+    "python": "3.12.3",
+    "duckdb": "1.5.6",
+    "pyarrow": "26.0.1",
+    "sqlite": "3.45.1",
+    "platform": "linux"
+  },
+  "limits": [
+    "26,440 evidence rows: this locates a crossover on the reference corpus, not a market-wide one",
+    "cold timing includes interpreter start-up, because a cold query means a new process",
+    "SQLite aggregation sums CAST(value_numeric AS REAL); DuckDB sums DECIMAL. Values here are integers with at most two decimals, so both are exact below 2^53",
+    "peak RSS is cumulative maximum of child processes and is unavailable where the platform has no resource module"
+  ]
+}

@@ -1,0 +1,84 @@
+{
+  "command": "atlas verify-certificate fixtures/certificate_walkthrough/certificate.tampered.json --manifest fixtures/certificate_walkthrough/manifest.json --snapshots fixtures/certificate_walkthrough/snapshots",
+  "exit": 1,
+  "payload": {
+    "certificate_fingerprint": "246c0edc216bcdc99e731e99bb6cdd6d5b2ea30cae714c3ee73faa89c3f5f01f",
+    "checks": [
+      {
+        "check": "schema",
+        "detail": "expected atlas.research_certificate.v1, found 'atlas.research_certificate.v1'",
+        "passed": true
+      },
+      {
+        "check": "certificate_fingerprint",
+        "passed": true
+      },
+      {
+        "check": "bindings",
+        "detail": "no input bindings",
+        "passed": true
+      },
+      {
+        "check": "binding_objects",
+        "detail": "all input bindings must be objects",
+        "passed": true
+      },
+      {
+        "check": "operator",
+        "detail": "cannot resolve operator from {'operator': 'lookup', 'concept': 'revenue', 'metric': 'Net sales', 'period': '2022', 'answer_type': 'reported_value'}",
+        "passed": true
+      },
+      {
+        "check": "binding_count",
+        "detail": "lookup needs 1 inputs, certificate has 1",
+        "passed": true
+      },
+      {
+        "check": "result_fields_present",
+        "detail": [],
+        "passed": true
+      },
+      {
+        "check": "availability_present_0",
+        "detail": "binding has no availability time",
+        "passed": true
+      },
+      {
+        "check": "not_future_evidence_0",
+        "detail": "available 2023-02-10T12:15:00Z after cutoff 2024-01-01T00:00:00Z",
+        "passed": true
+      },
+      {
+        "check": "scale_present_0",
+        "detail": "scale must be an integer exponent between -12 and 18",
+        "passed": true
+      },
+      {
+        "check": "binding_scale_consistent",
+        "detail": "input scales ['6'] must agree",
+        "passed": true
+      },
+      {
+        "check": "independent_arithmetic",
+        "detail": "claimed '34,999' recomputed 34229.00",
+        "passed": false
+      }
+    ],
+    "level": "INVALID",
+    "limitations": [],
+    "method": "fraction_reimplementation_v2",
+    "path": "fixtures/certificate_walkthrough/certificate.tampered.json",
+    "problems": [
+      "independent_arithmetic:claimed '34,999' recomputed 34229.00"
+    ],
+    "reasons": [
+      "independent_arithmetic:claimed '34,999' recomputed 34229.00"
+    ],
+    "recomputed_value": "34229.00",
+    "schema": "atlas.research_certificate.verify.v1",
+    "semantic_status": null,
+    "source_route": null,
+    "status": "invalid",
+    "verifier_version": "1.1.0"
+  }
+}

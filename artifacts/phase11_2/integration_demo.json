@@ -1,0 +1,159 @@
+{
+  "schema": "atlas.examples.stock_research_integration.v1",
+  "fixture": {
+    "issuer": "ATLS-DEMO (synthetic, CIK 0009999901)",
+    "concept": "revenue",
+    "period": "2024-01-01..2024-03-31",
+    "numbers": "invented",
+    "rights": "synthetic; published under the repository licence. No market data, no real filing and no licensed dataset is redistributed by this demo."
+  },
+  "as_reported_and_restated": {
+    "before": {
+      "as_of": "2024-06-03T00:00:00Z",
+      "value": "100000000",
+      "value_display": "100,000,000 USD",
+      "evidence_id": "EV-fe5ae56918bc572c901f67f9",
+      "accession_number": "0009999901-24-000004",
+      "form_type": "10-Q",
+      "source_concept": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax",
+      "availability_time": "2024-05-01T16:05:12Z",
+      "revision_kind": "original",
+      "revision_count": 1,
+      "superseded": [],
+      "excluded_not_yet_available": 1
+    },
+    "after": {
+      "as_of": "2024-09-03T00:00:00Z",
+      "value": "92000000",
+      "value_display": "92,000,000 USD",
+      "evidence_id": "EV-ed9f0edc6d7f58189589d332",
+      "accession_number": "0009999901-24-000031",
+      "form_type": "10-Q/A",
+      "source_concept": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax",
+      "availability_time": "2024-08-14T16:02:00Z",
+      "revision_kind": "restatement",
+      "revision_count": 2,
+      "superseded": [
+        "EV-fe5ae56918bc572c901f67f9"
+      ],
+      "excluded_not_yet_available": 0
+    }
+  },
+  "historical_cutoff_cli": {
+    "command": "atlas --db research.db --json asof --cik 0009999901 --date 2024-06-03 --concept revenue",
+    "value": "100000000",
+    "evidence_id": "EV-fe5ae56918bc572c901f67f9",
+    "accession_number": "0009999901-24-000004",
+    "excluded_not_yet_available": 1
+  },
+  "provenance": {
+    "evidence_id": "EV-fe5ae56918bc572c901f67f9",
+    "filing": null,
+    "source": {
+      "source_id": "sec-edgar",
+      "name": "U.S. SEC EDGAR",
+      "kind": "sec_edgar",
+      "homepage": "https://www.sec.gov/edgar/sec-api-documentation",
+      "licence": "U.S. federal government work - public domain",
+      "redistribution": "public_domain",
+      "notes": "Access requires a descriptive User-Agent with contact details and at most 10 requests per second. XBRL company facts are authoritative for reported values; public availability is evidenced by filing acceptance timestamps.",
+      "created_at": "2026-11-30T04:18:54Z"
+    },
+    "transformation": [],
+    "revision_chain": [
+      {
+        "evidence_id": "EV-fe5ae56918bc572c901f67f9",
+        "concept": "revenue",
+        "value": "100000000",
+        "unit": "USD",
+        "period_start": "2024-01-01",
+        "period_end": "2024-03-31",
+        "revision_kind": "original",
+        "derivation_kind": "source_observation",
+        "availability_time": "2024-05-01T16:05:12Z",
+        "availability_precision": "exact",
+        "observed_at": "2024-05-01T16:05:12Z",
+        "ingest_seq": 1,
+        "accession_number": "0009999901-24-000004",
+        "superseded_by": [
+          "EV-ed9f0edc6d7f58189589d332"
+        ],
+        "quality": "verified"
+      },
+      {
+        "evidence_id": "EV-ed9f0edc6d7f58189589d332",
+        "concept": "revenue",
+        "value": "92000000",
+        "unit": "USD",
+        "period_start": "2024-01-01",
+        "period_end": "2024-03-31",
+        "revision_kind": "restatement",
+        "derivation_kind": "source_observation",
+        "availability_time": "2024-08-14T16:02:00Z",
+        "availability_precision": "exact",
+        "observed_at": "2024-08-14T16:02:00Z",
+        "ingest_seq": 2,
+        "accession_number": "0009999901-24-000031",
+        "superseded_by": [],
+        "quality": "verified"
+      }
+    ],
+    "limitations": []
+  },
+  "revision_history": [
+    {
+      "evidence_id": "EV-fe5ae56918bc572c901f67f9",
+      "value": "100000000",
+      "accession_number": "0009999901-24-000004",
+      "revision_kind": "original",
+      "availability_time": "2024-05-01T16:05:12Z"
+    },
+    {
+      "evidence_id": "EV-ed9f0edc6d7f58189589d332",
+      "value": "92000000",
+      "accession_number": "0009999901-24-000031",
+      "revision_kind": "restatement",
+      "availability_time": "2024-08-14T16:02:00Z"
+    }
+  ],
+  "certificate": {
+    "exit": 0,
+    "status": "valid",
+    "level": "SOURCE_VERIFIED",
+    "source_route": "snapshot",
+    "recomputed_value": "34229.00",
+    "certificate_fingerprint": "8190ebff771f2e69d59c116b0fe5e6d75a9904bffdbe96241388cdf30e4c7d69",
+    "checks_passed": 67,
+    "checks_total": 67,
+    "problems": [],
+    "fixture": "fixtures/certificate_walkthrough (synthetic)"
+  },
+  "mcp": {
+    "exit": 0,
+    "server": {
+      "name": "atlas",
+      "version": "0.2.0b2"
+    },
+    "tool_count": 17,
+    "tools": [
+      "search_companies",
+      "search_columnar_companies",
+      "query_columnar_evidence",
+      "screen_columnar",
+      "get_company_financials",
+      "search_filings",
+      "get_evidence",
+      "resolve_financial_question",
+      "verify_financial_answer",
+      "compare_companies",
+      "inspect_model",
+      "run_supported_model",
+      "run_scenario",
+      "get_research_workspace",
+      "verify_research_artifact",
+      "inspect_data_health",
+      "save_research_object"
+    ]
+  },
+  "claim": "the reference integration runs against the repository; no external application is claimed to have adopted Atlas"
+}

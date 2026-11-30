@@ -1,6 +1,6 @@
 # Quickstart
 
-Atlas v0.2.0-beta.2 (`0.2.0b2`). Python 3.12+ on Linux, macOS or Windows. No Node, no database
+Atlas v0.3.0-beta.1 (`0.3.0b1`). Python 3.12+ on Linux, macOS or Windows. No Node, no database
 server, no paid data provider and no API key are required for the local workflows.
 
 ## 1. Install
@@ -11,13 +11,13 @@ From PyPI (recommended):
 python -m venv .venv
 . .venv/bin/activate            # Windows: .venv\Scripts\activate
 python -m pip install --upgrade pip
-pip install "atlas-quant[terminal]==0.2.0b2"
+pip install "atlas-quant[terminal]==0.3.0b1"
 ```
 
 Or install the wheel attached to the release, after verifying `SHA256SUMS`:
 
 ```bash
-pip install "atlas_quant-0.2.0b2-py3-none-any.whl[terminal]"
+pip install "atlas_quant-0.3.0b1-py3-none-any.whl[terminal]"
 ```
 
 From a source checkout:
@@ -25,8 +25,11 @@ From a source checkout:
 ```bash
 make install            # creates .venv and installs .[dev]
 # optional: the terminal extra, the numerical stack, columnar import
-.venv/bin/python -m pip install -e ".[dev,terminal,learning,columnar,optimization]"
+.venv/bin/python -m pip install -e ".[dev,terminal,learning,columnar,optimization,open-data]"
 ```
+
+The open-data engine is its own extra (`open-data`: Zstandard, PyArrow and DuckDB). The base
+install has no DuckDB requirement, and the MCP server runs from the base install with no extras.
 
 The wheel bundles the built terminal and the demonstration fixture subset, so `atlas serve` and
 `atlas demo` work without a source tree or a Node toolchain. `atlas doctor` prints what is missing if

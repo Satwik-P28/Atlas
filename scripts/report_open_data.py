@@ -165,7 +165,10 @@ def main(argv=None) -> int:
                     lines.append(f"- `{result['dataset']}`: benchmark failed: {result['error']}")
                     continue
                 lines.append(f"### {result['dataset']}\n")
-                lines.append(f"- raw bytes: {human_bytes(result['raw_bytes'])}; peak RSS {result['peak_rss_mb']} MB")
+                rss = result.get("peak_rss_mb")
+                rss_text = (f"peak RSS {rss} MB" if rss is not None
+                            else result.get("peak_rss_unavailable", "peak RSS not reported"))
+                lines.append(f"- raw bytes: {human_bytes(result['raw_bytes'])}; {rss_text}")
                 zstd = result["measurements"].get("zstd")
                 if zstd:
                     lines.append(f"- Zstd over {human_bytes(zstd.get('source_bytes'))} of parsed text: "

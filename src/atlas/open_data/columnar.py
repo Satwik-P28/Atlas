@@ -119,7 +119,12 @@ def availability_class(row: Mapping[str, Any]) -> str:
 
 #: Parquet columns, in the order rows are built. `value_numeric` stays a canonical
 #: decimal string: a float column would round the source.
+#:
+#: `evidence_id` is the identity the canonical evidence kernel assigns to the same observation.
+#: Without it the projection cannot answer "which evidence record is this row?", and a consumer
+#: comparing the columnar store against the transactional one had no key to join on.
 COLUMNS: tuple[str, ...] = (
+    "evidence_id",
     "cik",
     "entity_name",
     "member",
@@ -187,6 +192,7 @@ def bucket_for(cik: str, buckets: int = BUCKET_COUNT) -> int:
 
 def _row(record, *, cik: str, entity_name: str, member: str, snapshot_id: str) -> dict[str, Any]:
     return {
+        "evidence_id": record.evidence_id,
         "cik": cik,
         "entity_name": entity_name,
         "member": member,

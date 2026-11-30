@@ -98,18 +98,32 @@ def diagonal_loading(covariance: Sequence[Sequence[float]], *, floor: float = 1e
     return (loaded + loaded.T) / 2.0
 
 
+#: Relative floor for the *diagnostic* positive-definiteness predicate. A sample
+#: covariance with fewer observations than assets is singular in exact arithmetic, but a
+#: floating-point eigensolver can return an eigenvalue of order 1e-18 for its null direction;
+#: on macOS/Accelerate that value has been observed positive where LAPACK returned a negative
+#: one. Testing ``lambda_min > 0`` therefore classified the same matrix differently by
+#: platform. The predicate is not a solver tolerance: it says whether the matrix is positive
+#: definite at the precision the eigenvalues were computed to.
+DIAGNOSTIC_RTOL = 1e-12
+
+
 def covariance_diagnostics(covariance: Sequence[Sequence[float]]) -> dict[str, Any]:
     matrix = np.asarray(covariance, dtype=float)
     eigenvalues = np.linalg.eigvalsh((matrix + matrix.T) / 2.0)
     largest = float(eigenvalues[-1])
     smallest = float(eigenvalues[0])
+    # Scale against the largest magnitude so equally ill-conditioned covariances above and
+    # below unit scale are judged the same way.
+    floor = DIAGNOSTIC_RTOL * max(abs(largest), 1.0)
+    positive_definite = bool(smallest > floor)
     return {
         "schema": ESTIMATOR_SCHEMA,
         "dimension": int(matrix.shape[0]),
         "smallest_eigenvalue": smallest,
         "largest_eigenvalue": largest,
-        "positive_definite": bool(smallest > 0.0),
-        "condition_number": float(largest / smallest) if smallest > 0 else float("inf"),
+        "positive_definite": positive_definite,
+        "condition_number": float(largest / smallest) if positive_definite else float("inf"),
         "trace": float(np.trace(matrix)),
     }
 

@@ -1,0 +1,240 @@
+{
+  "schema": "atlas.experiment.point_in_time.v1",
+  "fixture": {
+    "entity_id": "ISS-CIK0009999901",
+    "ticker_label": "ATLS-DEMO",
+    "concept": "revenue",
+    "unit": "USD",
+    "period": {
+      "start": "2024-01-01",
+      "end": "2024-03-31",
+      "fiscal_period": "Q1"
+    },
+    "synthetic": true,
+    "licence": "Apache-2.0 (repository licence); numbers are invented",
+    "filings": {
+      "original": {
+        "accession_number": "0009999901-24-000004",
+        "form_type": "10-Q",
+        "availability_time": "2024-05-01T16:05:12Z",
+        "accession_url": "https://example.invalid/atlas-demo/0009999901-24-000004"
+      },
+      "restatement": {
+        "accession_number": "0009999901-24-000031",
+        "form_type": "10-Q/A",
+        "availability_time": "2024-08-14T16:02:00Z",
+        "accession_url": "https://example.invalid/atlas-demo/0009999901-24-000031"
+      }
+    }
+  },
+  "ingest": {
+    "original": {
+      "status": "inserted",
+      "evidence_id": "EV-fe5ae56918bc572c901f67f9",
+      "superseded": [],
+      "notes": []
+    },
+    "restatement": {
+      "status": "superseding",
+      "evidence_id": "EV-ed9f0edc6d7f58189589d332",
+      "superseded": [
+        "EV-fe5ae56918bc572c901f67f9"
+      ],
+      "notes": [
+        "value differs from an earlier version of the same fact in RevenueFromContractWithCustomerExcludingAssessedTax"
+      ]
+    }
+  },
+  "queries": {
+    "before": {
+      "as_of": "2024-06-03T00:00:00Z",
+      "mode": "public_available",
+      "value": "100000000",
+      "value_display": "100,000,000",
+      "evidence_id": "EV-fe5ae56918bc572c901f67f9",
+      "accession_number": "0009999901-24-000004",
+      "form_type": "10-Q",
+      "availability_time": "2024-05-01T16:05:12Z",
+      "availability_basis": "synthetic.demo",
+      "availability_precision": "exact",
+      "unit": "USD",
+      "period": "2024-01-01..2024-03-31",
+      "revision_count": 1,
+      "revision_kind": "original",
+      "superseded": [],
+      "flags": [],
+      "quality": "verified",
+      "verification": "source_primary"
+    },
+    "after": {
+      "as_of": "2024-09-03T00:00:00Z",
+      "mode": "public_available",
+      "value": "92000000",
+      "value_display": "92,000,000",
+      "evidence_id": "EV-ed9f0edc6d7f58189589d332",
+      "accession_number": "0009999901-24-000031",
+      "form_type": "10-Q/A",
+      "availability_time": "2024-08-14T16:02:00Z",
+      "availability_basis": "synthetic.demo",
+      "availability_precision": "exact",
+      "unit": "USD",
+      "period": "2024-01-01..2024-03-31",
+      "revision_count": 2,
+      "revision_kind": "restatement",
+      "superseded": [
+        "EV-fe5ae56918bc572c901f67f9"
+      ],
+      "flags": [
+        "multiple_versions"
+      ],
+      "quality": "verified",
+      "verification": "source_primary"
+    },
+    "before_ingested": {
+      "as_of": "2024-06-03T00:00:00Z",
+      "mode": "atlas_ingested",
+      "value": "100000000",
+      "value_display": "100,000,000",
+      "evidence_id": "EV-fe5ae56918bc572c901f67f9",
+      "accession_number": "0009999901-24-000004",
+      "form_type": "10-Q",
+      "availability_time": "2024-05-01T16:05:12Z",
+      "availability_basis": "synthetic.demo",
+      "availability_precision": "exact",
+      "unit": "USD",
+      "period": "2024-01-01..2024-03-31",
+      "revision_count": 1,
+      "revision_kind": "original",
+      "superseded": [],
+      "flags": [],
+      "quality": "verified",
+      "verification": "source_primary"
+    },
+    "after_ingested": {
+      "as_of": "2024-09-03T00:00:00Z",
+      "mode": "atlas_ingested",
+      "value": "92000000",
+      "value_display": "92,000,000",
+      "evidence_id": "EV-ed9f0edc6d7f58189589d332",
+      "accession_number": "0009999901-24-000031",
+      "form_type": "10-Q/A",
+      "availability_time": "2024-08-14T16:02:00Z",
+      "availability_basis": "synthetic.demo",
+      "availability_precision": "exact",
+      "unit": "USD",
+      "period": "2024-01-01..2024-03-31",
+      "revision_count": 2,
+      "revision_kind": "restatement",
+      "superseded": [
+        "EV-fe5ae56918bc572c901f67f9"
+      ],
+      "flags": [
+        "multiple_versions"
+      ],
+      "quality": "verified",
+      "verification": "source_primary"
+    }
+  },
+  "counts": {
+    "before": {
+      "facts": 1,
+      "not_yet_available": 1
+    },
+    "after": {
+      "facts": 1,
+      "not_yet_available": 0
+    }
+  },
+  "revision_chain": [
+    {
+      "evidence_id": "EV-fe5ae56918bc572c901f67f9",
+      "concept": "revenue",
+      "value": "100000000",
+      "unit": "USD",
+      "period_start": "2024-01-01",
+      "period_end": "2024-03-31",
+      "revision_kind": "original",
+      "derivation_kind": "source_observation",
+      "availability_time": "2024-05-01T16:05:12Z",
+      "availability_precision": "exact",
+      "observed_at": "2024-05-01T16:05:12Z",
+      "ingest_seq": 1,
+      "accession_number": "0009999901-24-000004",
+      "superseded_by": [
+        "EV-ed9f0edc6d7f58189589d332"
+      ],
+      "quality": "verified"
+    },
+    {
+      "evidence_id": "EV-ed9f0edc6d7f58189589d332",
+      "concept": "revenue",
+      "value": "92000000",
+      "unit": "USD",
+      "period_start": "2024-01-01",
+      "period_end": "2024-03-31",
+      "revision_kind": "restatement",
+      "derivation_kind": "source_observation",
+      "availability_time": "2024-08-14T16:02:00Z",
+      "availability_precision": "exact",
+      "observed_at": "2024-08-14T16:02:00Z",
+      "ingest_seq": 2,
+      "accession_number": "0009999901-24-000031",
+      "superseded_by": [],
+      "quality": "verified"
+    }
+  ],
+  "history": [
+    {
+      "evidence_id": "EV-fe5ae56918bc572c901f67f9",
+      "value": "100000000",
+      "accession_number": "0009999901-24-000004",
+      "revision_kind": "original",
+      "availability_time": "2024-05-01T16:05:12Z"
+    },
+    {
+      "evidence_id": "EV-ed9f0edc6d7f58189589d332",
+      "value": "92000000",
+      "accession_number": "0009999901-24-000031",
+      "revision_kind": "restatement",
+      "availability_time": "2024-08-14T16:02:00Z"
+    }
+  ],
+  "cli": {
+    "before": {
+      "command": "atlas --db demo.db --json asof --cik 0009999901 --date 2024-06-03 --concept revenue",
+      "exit": 0,
+      "presented": {
+        "value": "100000000",
+        "unit": "USD",
+        "evidence_id": "EV-fe5ae56918bc572c901f67f9",
+        "accession_number": "0009999901-24-000004",
+        "form_type": "10-Q",
+        "availability_time": "2024-05-01T16:05:12Z",
+        "revision_kind": "original",
+        "revision_count": 1,
+        "excluded_not_yet_available": 1,
+        "completeness": "complete_for_query",
+        "notes": [
+          "1 record(s) existed but were not available at the requested instant"
+        ]
+      }
+    },
+    "after": {
+      "command": "atlas --db demo.db --json asof --cik 0009999901 --date 2024-09-03 --concept revenue",
+      "exit": 0,
+      "presented": {
+        "value": "92000000",
+        "unit": "USD",
+        "evidence_id": "EV-ed9f0edc6d7f58189589d332",
+        "accession_number": "0009999901-24-000031",
+        "form_type": "10-Q/A",
+        "availability_time": "2024-08-14T16:02:00Z",
+        "revision_kind": "restatement",
+        "revision_count": 2,
+        "excluded_not_yet_available": 0,
+        "completeness": "complete_for_query",
+        "notes": []
+      }
+    }
+  }
+}

@@ -1,0 +1,3326 @@
+{
+  "schema": "atlas.experiment.wfc_instance_resolution.v1",
+  "generated_at": "2026-11-30T03:59:30Z",
+  "issuer": {
+    "ticker": "WFC",
+    "cik": "0000072971",
+    "name": "WELLS FARGO & COMPANY/MN"
+  },
+  "filing": {
+    "form": "10-K",
+    "accession": "0000072971-26-000133",
+    "document": "wfc-20251231_d2.htm",
+    "filing_date": "2026-02-24",
+    "period": "2025-12-31"
+  },
+  "rights": "SEC EDGAR filing retrieved from www.sec.gov for measurement; the document is not redistributed and only derived counts are recorded.",
+  "phase11_1_measurement": {
+    "facts": 54,
+    "contexts": 0,
+    "units": 0,
+    "messages_with_text": 0,
+    "message_codes": []
+  },
+  "selection": {
+    "selected": "wfc-20251231.htm",
+    "reason": "2 of 202 documents carry contexts; wfc-20251231.htm carries the most inline facts (7544) in 1819 contexts",
+    "candidates": [
+      {
+        "name": "0000072971-26-000133-index-headers.html",
+        "bytes": 46694,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "0000072971-26-000133-index.html",
+        "bytes": 16536,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "FilingSummary.xml",
+        "bytes": 113228,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R1.htm",
+        "bytes": 92727,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R10.htm",
+        "bytes": 375530,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R100.htm",
+        "bytes": 20389,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R101.htm",
+        "bytes": 27134,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R102.htm",
+        "bytes": 33914,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R103.htm",
+        "bytes": 10363,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R104.htm",
+        "bytes": 11034,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R105.htm",
+        "bytes": 52767,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R106.htm",
+        "bytes": 20460,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R107.htm",
+        "bytes": 97409,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R108.htm",
+        "bytes": 68781,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R109.htm",
+        "bytes": 82637,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R11.htm",
+        "bytes": 1141878,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R110.htm",
+        "bytes": 10524,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R111.htm",
+        "bytes": 17693,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R112.htm",
+        "bytes": 12511,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R113.htm",
+        "bytes": 42040,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R114.htm",
+        "bytes": 17511,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R115.htm",
+        "bytes": 35810,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R116.htm",
+        "bytes": 35716,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R117.htm",
+        "bytes": 73683,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R118.htm",
+        "bytes": 104296,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R119.htm",
+        "bytes": 68183,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R12.htm",
+        "bytes": 63919,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R120.htm",
+        "bytes": 91493,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R121.htm",
+        "bytes": 45383,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R122.htm",
+        "bytes": 16218,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R123.htm",
+        "bytes": 9478,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R124.htm",
+        "bytes": 9448,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R125.htm",
+        "bytes": 13458,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R126.htm",
+        "bytes": 9883,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R127.htm",
+        "bytes": 242246,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R128.htm",
+        "bytes": 118751,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R129.htm",
+        "bytes": 92803,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R13.htm",
+        "bytes": 51742,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R130.htm",
+        "bytes": 39510,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R131.htm",
+        "bytes": 19232,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R132.htm",
+        "bytes": 26358,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R133.htm",
+        "bytes": 40469,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R134.htm",
+        "bytes": 34434,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R135.htm",
+        "bytes": 83003,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R136.htm",
+        "bytes": 58392,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R137.htm",
+        "bytes": 14355,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R138.htm",
+        "bytes": 23335,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R139.htm",
+        "bytes": 23740,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R14.htm",
+        "bytes": 112151,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R140.htm",
+        "bytes": 83687,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R141.htm",
+        "bytes": 64629,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R142.htm",
+        "bytes": 53700,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R143.htm",
+        "bytes": 87357,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R144.htm",
+        "bytes": 11751,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R145.htm",
+        "bytes": 27785,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R146.htm",
+        "bytes": 29095,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R147.htm",
+        "bytes": 20095,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R148.htm",
+        "bytes": 35986,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R149.htm",
+        "bytes": 6729,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R15.htm",
+        "bytes": 68638,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R150.htm",
+        "bytes": 167942,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R151.htm",
+        "bytes": 151228,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R152.htm",
+        "bytes": 18144,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R153.htm",
+        "bytes": 16113,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R154.htm",
+        "bytes": 92537,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R155.htm",
+        "bytes": 14354,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R156.htm",
+        "bytes": 69383,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R157.htm",
+        "bytes": 77115,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R158.htm",
+        "bytes": 23726,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R159.htm",
+        "bytes": 44999,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R16.htm",
+        "bytes": 19036,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R160.htm",
+        "bytes": 42890,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R161.htm",
+        "bytes": 14239,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R162.htm",
+        "bytes": 32285,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R163.htm",
+        "bytes": 60168,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R164.htm",
+        "bytes": 42150,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R165.htm",
+        "bytes": 16641,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R166.htm",
+        "bytes": 31285,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R167.htm",
+        "bytes": 15647,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R168.htm",
+        "bytes": 34285,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R169.htm",
+        "bytes": 55835,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R17.htm",
+        "bytes": 131657,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R170.htm",
+        "bytes": 14638,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R171.htm",
+        "bytes": 4773,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R172.htm",
+        "bytes": 173541,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R173.htm",
+        "bytes": 101141,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R174.htm",
+        "bytes": 63853,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R175.htm",
+        "bytes": 20653,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R176.htm",
+        "bytes": 5517,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R177.htm",
+        "bytes": 10189,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R178.htm",
+        "bytes": 83016,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R179.htm",
+        "bytes": 70321,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R18.htm",
+        "bytes": 89794,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R180.htm",
+        "bytes": 60389,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R19.htm",
+        "bytes": 52351,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R2.htm",
+        "bytes": 7883,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R20.htm",
+        "bytes": 19903,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R21.htm",
+        "bytes": 448456,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R22.htm",
+        "bytes": 743333,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R23.htm",
+        "bytes": 232063,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R24.htm",
+        "bytes": 82146,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R25.htm",
+        "bytes": 70311,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R26.htm",
+        "bytes": 33714,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R27.htm",
+        "bytes": 247696,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R28.htm",
+        "bytes": 292611,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R29.htm",
+        "bytes": 284606,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R3.htm",
+        "bytes": 167279,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R30.htm",
+        "bytes": 166662,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R31.htm",
+        "bytes": 46411,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R32.htm",
+        "bytes": 255194,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R33.htm",
+        "bytes": 98696,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R34.htm",
+        "bytes": 97519,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R35.htm",
+        "bytes": 8577,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R36.htm",
+        "bytes": 4483,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R37.htm",
+        "bytes": 43409,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R38.htm",
+        "bytes": 209158,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R39.htm",
+        "bytes": 8699,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R4.htm",
+        "bytes": 42791,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R40.htm",
+        "bytes": 380066,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R41.htm",
+        "bytes": 1151334,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R42.htm",
+        "bytes": 67218,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R43.htm",
+        "bytes": 54255,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R44.htm",
+        "bytes": 116436,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R45.htm",
+        "bytes": 76247,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R46.htm",
+        "bytes": 18290,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R47.htm",
+        "bytes": 134230,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R48.htm",
+        "bytes": 86596,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R49.htm",
+        "bytes": 52591,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R5.htm",
+        "bytes": 139110,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R50.htm",
+        "bytes": 442832,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R51.htm",
+        "bytes": 701921,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R52.htm",
+        "bytes": 214008,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R53.htm",
+        "bytes": 59252,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R54.htm",
+        "bytes": 67932,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R55.htm",
+        "bytes": 24393,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R56.htm",
+        "bytes": 231607,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R57.htm",
+        "bytes": 282567,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R58.htm",
+        "bytes": 283234,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R59.htm",
+        "bytes": 172268,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R6.htm",
+        "bytes": 99299,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R60.htm",
+        "bytes": 49157,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R61.htm",
+        "bytes": 256097,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R62.htm",
+        "bytes": 91253,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R63.htm",
+        "bytes": 101404,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R64.htm",
+        "bytes": 83358,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R65.htm",
+        "bytes": 116418,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R66.htm",
+        "bytes": 20452,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R67.htm",
+        "bytes": 26636,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R68.htm",
+        "bytes": 32831,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R69.htm",
+        "bytes": 39722,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R7.htm",
+        "bytes": 106853,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R70.htm",
+        "bytes": 108721,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R71.htm",
+        "bytes": 106234,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R72.htm",
+        "bytes": 59486,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R73.htm",
+        "bytes": 24847,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R74.htm",
+        "bytes": 11753,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R75.htm",
+        "bytes": 27474,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R76.htm",
+        "bytes": 64612,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R77.htm",
+        "bytes": 27468,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R78.htm",
+        "bytes": 162976,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R79.htm",
+        "bytes": 42229,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R8.htm",
+        "bytes": 134851,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R80.htm",
+        "bytes": 133723,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R81.htm",
+        "bytes": 49382,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R82.htm",
+        "bytes": 86586,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R83.htm",
+        "bytes": 107484,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R84.htm",
+        "bytes": 46950,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R85.htm",
+        "bytes": 28101,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R86.htm",
+        "bytes": 47657,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R87.htm",
+        "bytes": 36677,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R88.htm",
+        "bytes": 42981,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R89.htm",
+        "bytes": 54065,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R9.htm",
+        "bytes": 135768,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R90.htm",
+        "bytes": 39856,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R91.htm",
+        "bytes": 18821,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R92.htm",
+        "bytes": 16449,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R93.htm",
+        "bytes": 11221,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R94.htm",
+        "bytes": 57946,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R95.htm",
+        "bytes": 37754,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R96.htm",
+        "bytes": 44925,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R97.htm",
+        "bytes": 34186,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R98.htm",
+        "bytes": 19877,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "R99.htm",
+        "bytes": 56436,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "wfc-1231x2025xex10a.htm",
+        "bytes": 392660,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "wfc-1231x2025xex10b.htm",
+        "bytes": 152354,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "wfc-1231x2025xex10k.htm",
+        "bytes": 17696,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "wfc-1231x2025xex21.htm",
+        "bytes": 11613,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "wfc-1231x2025xex22.htm",
+        "bytes": 2042,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "wfc-1231x2025xex23.htm",
+        "bytes": 15771,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "wfc-1231x2025xex24.htm",
+        "bytes": 7318,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "wfc-1231x2025xex31a.htm",
+        "bytes": 11067,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "wfc-1231x2025xex31b.htm",
+        "bytes": 11299,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "wfc-1231x2025xex32a.htm",
+        "bytes": 6961,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "wfc-1231x2025xex32b.htm",
+        "bytes": 6723,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "wfc-1231x2025xex4c.htm",
+        "bytes": 301575,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "wfc-20251231.htm",
+        "bytes": 11595733,
+        "inline_facts": 7544,
+        "contexts": 1819,
+        "instance_root": false,
+        "usable": true
+      },
+      {
+        "name": "wfc-20251231_cal.xml",
+        "bytes": 392865,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "wfc-20251231_d2.htm",
+        "bytes": 359721,
+        "inline_facts": 54,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "wfc-20251231_d2_htm.xml",
+        "bytes": 14352651,
+        "inline_facts": 0,
+        "contexts": 1819,
+        "instance_root": false,
+        "usable": true
+      },
+      {
+        "name": "wfc-20251231_def.xml",
+        "bytes": 1852912,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "wfc-20251231_lab.xml",
+        "bytes": 2769796,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      },
+      {
+        "name": "wfc-20251231_pre.xml",
+        "bytes": 2243709,
+        "inline_facts": 0,
+        "contexts": 0,
+        "instance_root": false,
+        "usable": false
+      }
+    ]
+  },
+  "candidates": [
+    {
+      "name": "0000072971-26-000133-index-headers.html",
+      "bytes": 46694,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "0000072971-26-000133-index.html",
+      "bytes": 16536,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "FilingSummary.xml",
+      "bytes": 113228,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R1.htm",
+      "bytes": 92727,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R10.htm",
+      "bytes": 375530,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R100.htm",
+      "bytes": 20389,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R101.htm",
+      "bytes": 27134,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R102.htm",
+      "bytes": 33914,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R103.htm",
+      "bytes": 10363,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R104.htm",
+      "bytes": 11034,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R105.htm",
+      "bytes": 52767,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R106.htm",
+      "bytes": 20460,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R107.htm",
+      "bytes": 97409,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R108.htm",
+      "bytes": 68781,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R109.htm",
+      "bytes": 82637,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R11.htm",
+      "bytes": 1141878,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R110.htm",
+      "bytes": 10524,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R111.htm",
+      "bytes": 17693,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R112.htm",
+      "bytes": 12511,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R113.htm",
+      "bytes": 42040,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R114.htm",
+      "bytes": 17511,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R115.htm",
+      "bytes": 35810,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R116.htm",
+      "bytes": 35716,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R117.htm",
+      "bytes": 73683,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R118.htm",
+      "bytes": 104296,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R119.htm",
+      "bytes": 68183,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R12.htm",
+      "bytes": 63919,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R120.htm",
+      "bytes": 91493,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R121.htm",
+      "bytes": 45383,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R122.htm",
+      "bytes": 16218,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R123.htm",
+      "bytes": 9478,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R124.htm",
+      "bytes": 9448,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R125.htm",
+      "bytes": 13458,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R126.htm",
+      "bytes": 9883,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R127.htm",
+      "bytes": 242246,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R128.htm",
+      "bytes": 118751,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R129.htm",
+      "bytes": 92803,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R13.htm",
+      "bytes": 51742,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R130.htm",
+      "bytes": 39510,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R131.htm",
+      "bytes": 19232,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R132.htm",
+      "bytes": 26358,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R133.htm",
+      "bytes": 40469,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R134.htm",
+      "bytes": 34434,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R135.htm",
+      "bytes": 83003,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R136.htm",
+      "bytes": 58392,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R137.htm",
+      "bytes": 14355,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R138.htm",
+      "bytes": 23335,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R139.htm",
+      "bytes": 23740,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R14.htm",
+      "bytes": 112151,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R140.htm",
+      "bytes": 83687,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R141.htm",
+      "bytes": 64629,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R142.htm",
+      "bytes": 53700,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R143.htm",
+      "bytes": 87357,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R144.htm",
+      "bytes": 11751,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R145.htm",
+      "bytes": 27785,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R146.htm",
+      "bytes": 29095,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R147.htm",
+      "bytes": 20095,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R148.htm",
+      "bytes": 35986,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R149.htm",
+      "bytes": 6729,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R15.htm",
+      "bytes": 68638,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R150.htm",
+      "bytes": 167942,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R151.htm",
+      "bytes": 151228,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R152.htm",
+      "bytes": 18144,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R153.htm",
+      "bytes": 16113,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R154.htm",
+      "bytes": 92537,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R155.htm",
+      "bytes": 14354,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R156.htm",
+      "bytes": 69383,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R157.htm",
+      "bytes": 77115,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R158.htm",
+      "bytes": 23726,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R159.htm",
+      "bytes": 44999,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R16.htm",
+      "bytes": 19036,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R160.htm",
+      "bytes": 42890,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R161.htm",
+      "bytes": 14239,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R162.htm",
+      "bytes": 32285,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R163.htm",
+      "bytes": 60168,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R164.htm",
+      "bytes": 42150,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R165.htm",
+      "bytes": 16641,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R166.htm",
+      "bytes": 31285,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R167.htm",
+      "bytes": 15647,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R168.htm",
+      "bytes": 34285,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R169.htm",
+      "bytes": 55835,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R17.htm",
+      "bytes": 131657,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R170.htm",
+      "bytes": 14638,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R171.htm",
+      "bytes": 4773,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R172.htm",
+      "bytes": 173541,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R173.htm",
+      "bytes": 101141,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R174.htm",
+      "bytes": 63853,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R175.htm",
+      "bytes": 20653,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R176.htm",
+      "bytes": 5517,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R177.htm",
+      "bytes": 10189,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R178.htm",
+      "bytes": 83016,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R179.htm",
+      "bytes": 70321,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R18.htm",
+      "bytes": 89794,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R180.htm",
+      "bytes": 60389,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R19.htm",
+      "bytes": 52351,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R2.htm",
+      "bytes": 7883,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R20.htm",
+      "bytes": 19903,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R21.htm",
+      "bytes": 448456,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R22.htm",
+      "bytes": 743333,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R23.htm",
+      "bytes": 232063,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R24.htm",
+      "bytes": 82146,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R25.htm",
+      "bytes": 70311,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R26.htm",
+      "bytes": 33714,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R27.htm",
+      "bytes": 247696,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R28.htm",
+      "bytes": 292611,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R29.htm",
+      "bytes": 284606,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R3.htm",
+      "bytes": 167279,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R30.htm",
+      "bytes": 166662,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R31.htm",
+      "bytes": 46411,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R32.htm",
+      "bytes": 255194,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R33.htm",
+      "bytes": 98696,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R34.htm",
+      "bytes": 97519,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R35.htm",
+      "bytes": 8577,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R36.htm",
+      "bytes": 4483,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R37.htm",
+      "bytes": 43409,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R38.htm",
+      "bytes": 209158,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R39.htm",
+      "bytes": 8699,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R4.htm",
+      "bytes": 42791,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R40.htm",
+      "bytes": 380066,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R41.htm",
+      "bytes": 1151334,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R42.htm",
+      "bytes": 67218,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R43.htm",
+      "bytes": 54255,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R44.htm",
+      "bytes": 116436,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R45.htm",
+      "bytes": 76247,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R46.htm",
+      "bytes": 18290,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R47.htm",
+      "bytes": 134230,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R48.htm",
+      "bytes": 86596,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R49.htm",
+      "bytes": 52591,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R5.htm",
+      "bytes": 139110,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R50.htm",
+      "bytes": 442832,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R51.htm",
+      "bytes": 701921,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R52.htm",
+      "bytes": 214008,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R53.htm",
+      "bytes": 59252,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R54.htm",
+      "bytes": 67932,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R55.htm",
+      "bytes": 24393,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R56.htm",
+      "bytes": 231607,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R57.htm",
+      "bytes": 282567,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R58.htm",
+      "bytes": 283234,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R59.htm",
+      "bytes": 172268,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R6.htm",
+      "bytes": 99299,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R60.htm",
+      "bytes": 49157,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R61.htm",
+      "bytes": 256097,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R62.htm",
+      "bytes": 91253,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R63.htm",
+      "bytes": 101404,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R64.htm",
+      "bytes": 83358,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R65.htm",
+      "bytes": 116418,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R66.htm",
+      "bytes": 20452,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R67.htm",
+      "bytes": 26636,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R68.htm",
+      "bytes": 32831,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R69.htm",
+      "bytes": 39722,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R7.htm",
+      "bytes": 106853,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R70.htm",
+      "bytes": 108721,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R71.htm",
+      "bytes": 106234,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R72.htm",
+      "bytes": 59486,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R73.htm",
+      "bytes": 24847,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R74.htm",
+      "bytes": 11753,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R75.htm",
+      "bytes": 27474,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R76.htm",
+      "bytes": 64612,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R77.htm",
+      "bytes": 27468,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R78.htm",
+      "bytes": 162976,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R79.htm",
+      "bytes": 42229,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R8.htm",
+      "bytes": 134851,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R80.htm",
+      "bytes": 133723,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R81.htm",
+      "bytes": 49382,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R82.htm",
+      "bytes": 86586,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R83.htm",
+      "bytes": 107484,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R84.htm",
+      "bytes": 46950,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R85.htm",
+      "bytes": 28101,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R86.htm",
+      "bytes": 47657,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R87.htm",
+      "bytes": 36677,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R88.htm",
+      "bytes": 42981,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R89.htm",
+      "bytes": 54065,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R9.htm",
+      "bytes": 135768,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R90.htm",
+      "bytes": 39856,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R91.htm",
+      "bytes": 18821,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R92.htm",
+      "bytes": 16449,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R93.htm",
+      "bytes": 11221,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R94.htm",
+      "bytes": 57946,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R95.htm",
+      "bytes": 37754,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R96.htm",
+      "bytes": 44925,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R97.htm",
+      "bytes": 34186,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R98.htm",
+      "bytes": 19877,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "R99.htm",
+      "bytes": 56436,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "wfc-1231x2025xex10a.htm",
+      "bytes": 392660,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "wfc-1231x2025xex10b.htm",
+      "bytes": 152354,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "wfc-1231x2025xex10k.htm",
+      "bytes": 17696,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "wfc-1231x2025xex21.htm",
+      "bytes": 11613,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "wfc-1231x2025xex22.htm",
+      "bytes": 2042,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "wfc-1231x2025xex23.htm",
+      "bytes": 15771,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "wfc-1231x2025xex24.htm",
+      "bytes": 7318,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "wfc-1231x2025xex31a.htm",
+      "bytes": 11067,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "wfc-1231x2025xex31b.htm",
+      "bytes": 11299,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "wfc-1231x2025xex32a.htm",
+      "bytes": 6961,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "wfc-1231x2025xex32b.htm",
+      "bytes": 6723,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "wfc-1231x2025xex4c.htm",
+      "bytes": 301575,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "wfc-20251231.htm",
+      "bytes": 11595733,
+      "inline_facts": 7544,
+      "contexts": 1819,
+      "usable": true,
+      "is_primary_document": false
+    },
+    {
+      "name": "wfc-20251231_cal.xml",
+      "bytes": 392865,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "wfc-20251231_d2.htm",
+      "bytes": 359721,
+      "inline_facts": 54,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": true
+    },
+    {
+      "name": "wfc-20251231_d2_htm.xml",
+      "bytes": 14352651,
+      "inline_facts": 0,
+      "contexts": 1819,
+      "usable": true,
+      "is_primary_document": false
+    },
+    {
+      "name": "wfc-20251231_def.xml",
+      "bytes": 1852912,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "wfc-20251231_lab.xml",
+      "bytes": 2769796,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    },
+    {
+      "name": "wfc-20251231_pre.xml",
+      "bytes": 2243709,
+      "inline_facts": 0,
+      "contexts": 0,
+      "usable": false,
+      "is_primary_document": false
+    }
+  ],
+  "skipped": [
+    {
+      "name": "0000072971-26-000133.txt",
+      "reason": "not an HTML or XML document"
+    },
+    {
+      "name": "0000072971-26-000133-xbrl.zip",
+      "reason": "not an HTML or XML document"
+    },
+    {
+      "name": "image_0.jpg",
+      "reason": "not an HTML or XML document"
+    },
+    {
+      "name": "kpmgsignature.jpg",
+      "reason": "not an HTML or XML document"
+    },
+    {
+      "name": "MetaLinks.json",
+      "reason": "not an HTML or XML document"
+    },
+    {
+      "name": "report.css",
+      "reason": "not an HTML or XML document"
+    },
+    {
+      "name": "Show.js",
+      "reason": "not an HTML or XML document"
+    },
+    {
+      "name": "wfc-20251231.xsd",
+      "reason": "not an HTML or XML document"
+    },
+    {
+      "name": "wfc-20251231_g1.jpg",
+      "reason": "not an HTML or XML document"
+    },
+    {
+      "name": "wfc-20251231_g2.jpg",
+      "reason": "not an HTML or XML document"
+    },
+    {
+      "name": "wfc-20251231_g3.jpg",
+      "reason": "not an HTML or XML document"
+    },
+    {
+      "name": "wflogoa.jpg",
+      "reason": "not an HTML or XML document"
+    }
+  ],
+  "phase11_2_measurement": {
+    "facts": 7544,
+    "contexts": 1810,
+    "units": 8,
+    "messages_with_text": 0,
+    "message_codes": [],
+    "document": "wfc-20251231.htm"
+  },
+  "verdict": "resolved: the primary document is a cover page and the selected document carries the instance",
+  "expected_behaviour": "selection must reject a document with no xbrli:context and choose the document with the most inline facts among the usable ones",
+  "regression_fixture": "fixtures/xbrl_instance_selection/",
+  "regression_test": "tests/test_xbrl_instance_selection.py"
+}

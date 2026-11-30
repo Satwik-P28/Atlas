@@ -1,0 +1,195 @@
+{
+  "schema": "atlas.experiment.dcf_validation.v1",
+  "generated_at": "2026-11-30T06:02:42Z",
+  "subject": {
+    "module": "atlas.fec.valuation",
+    "entry_points": [
+      "run_dcf",
+      "reverse_dcf",
+      "sensitivity",
+      "scenarios",
+      "POST /api/valuation/dcf",
+      "MCP tool valuation"
+    ],
+    "compiled_to": "atlas.model.v1",
+    "implementation": "second implementation written from the algebra in this file"
+  },
+  "inputs": {
+    "revenue": 1000.0,
+    "horizon": 5,
+    "revenue_growth": [
+      0.08,
+      0.07,
+      0.06,
+      0.05,
+      0.04
+    ],
+    "operating_margin": 0.18,
+    "tax_rate": 0.21,
+    "da_pct_revenue": 0.04,
+    "capex_pct_revenue": 0.05,
+    "nwc_pct_revenue": 0.02,
+    "wacc": 0.09,
+    "terminal_growth": 0.025,
+    "terminal_method": "gordon_growth",
+    "exit_multiple": 12.0,
+    "convention": "end_year",
+    "cash": 120.0,
+    "debt": 250.0,
+    "shares": 100.0
+  },
+  "checks": [
+    {
+      "check": "revenue_forecast",
+      "passed": true,
+      "detail": "compounded revenue matches the independent series",
+      "expected": [
+        "1080.000",
+        "1155.60000",
+        "1224.9360000",
+        "1286.182800000",
+        "1337.63011200000"
+      ],
+      "actual": [
+        "1080.0",
+        "1155.6",
+        "1224.936",
+        "1286.1828",
+        "1337.630112"
+      ]
+    },
+    {
+      "check": "fcff_series",
+      "passed": true,
+      "detail": "NOPAT + D&A - capex - \u0394NWC matches for every forecast year",
+      "expected": [
+        "141.1760000",
+        "151.258320000",
+        "160.54981920000",
+        "168.8084301600000",
+        "175.805754566400000"
+      ],
+      "actual": [
+        "141.176",
+        "151.25832",
+        "160.5498192",
+        "168.80843016",
+        "175.8057545664"
+      ]
+    },
+    {
+      "check": "pv_explicit",
+      "passed": true,
+      "detail": "end-year discounting of the explicit period matches",
+      "expected": "614.6541114774372605863553749614119",
+      "actual": "614.6541114774373"
+    },
+    {
+      "check": "gordon_terminal_value",
+      "passed": true,
+      "detail": "FCFF_n\u00b7(1+g)/(r\u2212g) matches",
+      "expected": "2772.321514316307692307692307692308",
+      "actual": "2772.321514316308"
+    },
+    {
+      "check": "pv_terminal",
+      "passed": true,
+      "detail": "terminal value discounted at the horizon matches",
+      "expected": "1801.818765064326305002917323091203",
+      "actual": "1801.8187650643263"
+    },
+    {
+      "check": "enterprise_value",
+      "passed": true,
+      "detail": "EV = PV(explicit) + PV(terminal)",
+      "expected": "2416.472876541763565589272698052615",
+      "actual": "2416.4728765417635"
+    },
+    {
+      "check": "equity_bridge",
+      "passed": true,
+      "detail": "equity = EV + cash \u2212 debt, so the bridge is additive in both directions",
+      "expected": "2286.472876541763565589272698052615",
+      "actual": "2286.4728765417635"
+    },
+    {
+      "check": "value_per_share",
+      "passed": true,
+      "detail": "equity divided by shares matches",
+      "expected": "22.86472876541763565589272698052615",
+      "actual": "22.864728765417635"
+    },
+    {
+      "check": "exit_multiple_terminal_value",
+      "passed": true,
+      "detail": "exit-multiple terminal value is FCFF_n \u00d7 multiple",
+      "expected": "2021.7661775136000000",
+      "actual": "2021.7661775136"
+    },
+    {
+      "check": "mid_year_convention",
+      "passed": true,
+      "detail": "mid-year discounts by (1+r)^(t\u22120.5), \u221a(1+r) above end-year; the old t+0.5 form was (1+r) below that",
+      "end_year": "614.6541114774373",
+      "mid_year": "641.7177320786519"
+    },
+    {
+      "check": "wacc_monotone",
+      "passed": true,
+      "detail": "raising WACC lowers the value at every tested rate",
+      "tested": [
+        0.07,
+        0.09,
+        0.11
+      ]
+    },
+    {
+      "check": "growth_monotone",
+      "passed": true,
+      "detail": "raising terminal growth raises the value while g < WACC",
+      "tested": [
+        0.0,
+        0.01,
+        0.02
+      ]
+    },
+    {
+      "check": "reverse_dcf_invertible",
+      "passed": true,
+      "detail": "a 10% higher price is reproduced by a solvable terminal growth",
+      "solved_growth": "0.03192958527376124969188178031491551",
+      "target": "25.1512016419593985",
+      "repriced": "25.1512016419594"
+    },
+    {
+      "check": "input_guard_rails",
+      "passed": true,
+      "detail": "invalid assumptions raise rather than defaulting",
+      "rejections": {
+        "growth_at_or_above_wacc": true,
+        "zero_shares": true,
+        "unknown_assumption": true,
+        "negative_horizon": true,
+        "non_finite_wacc": true
+      }
+    },
+    {
+      "check": "assumptions_labelled",
+      "passed": true,
+      "detail": "every valuation assumption is tagged kind=assumption in the spec",
+      "count": 9
+    }
+  ],
+  "summary": {
+    "checks": 15,
+    "passed": 15,
+    "failed": 0
+  },
+  "claim": "arithmetic agreement between two implementations on the exercised inputs. It is not evidence that the assumptions are right, that the company is worth this amount, or that the model is appropriate for a given sector.",
+  "limits": [
+    "One synthetic input set plus sensitivity and convention variants; no market data.",
+    "The reference uses the same convention definitions (end-year, Gordon, unlevered FCFF); a different convention would move both sides.",
+    "Reverse DCF is validated by inversion, not against a third-party solver.",
+    "Sector-specific models (banks, insurers, REITs) are not addressed by this model."
+  ]
+}

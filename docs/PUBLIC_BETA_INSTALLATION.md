@@ -7,7 +7,7 @@ This page covers the released artifacts. For a source checkout see [QUICKSTART.m
 Download the wheel, the source distribution and `SHA256SUMS`, then verify before installing:
 
 ```bash
-pip install "atlas-quant[terminal]==0.2.0b2"     # PyPI
+pip install "atlas-quant[terminal]==0.3.0b1"     # PyPI
 
 atlas --db var/atlas.db init
 atlas --db var/atlas.db doctor
@@ -17,10 +17,13 @@ atlas serve --db-path var/atlas.db --port 8000
 
 From the release page instead, download the wheel, the source distribution and `SHA256SUMS`, verify
 with `sha256sum -c SHA256SUMS` (macOS: `shasum -a 256 -c SHA256SUMS`), then
-`pip install "atlas_quant-0.2.0b2-py3-none-any.whl[terminal]"` and run the same commands.
+`pip install "atlas_quant-0.3.0b1-py3-none-any.whl[terminal]"` and run the same commands.
 
-The `terminal` extra installs the local HTTP API and static hosting. The wheel already contains the
-built terminal and the demonstration fixtures, so no checkout and no Node.js are needed.
+The `terminal` extra installs the local HTTP API and static hosting. The `open-data` extra adds
+DuckDB, PyArrow and Zstandard for the dataset engine and columnar projection; `columnar` adds only
+PyArrow. The base install includes the local MCP server and its seventeen tools. The wheel already
+contains the built terminal, the demonstration fixtures and the dataset rights registry, so no
+checkout and no Node.js are needed.
 
 Expected: `doctor` reports schema 15, integrity ok and zero foreign-key violations; `demo` exits 0
 offline with an evidenced answer; `http://127.0.0.1:8000` serves the terminal and `/api/health`

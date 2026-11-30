@@ -4,6 +4,76 @@ All notable changes to Atlas. This project is a research system; entries describ
 research records, not marketing milestones. Versions before 0.2.0 are engineering phases of the
 research programme and are documented under `docs/`.
 
+## [0.3.0b1] — v0.3.0-beta.1 — 2026-11-30
+
+Stable institutional infrastructure from Phases 11 through 11.7, released without the
+experimental natural-language financial query compiler. The release keeps as-reported and restated
+facts distinct, states the policy a point-in-time answer used, and ships the dataset rights
+registry inside the wheel so an installed Atlas can still make a licence decision.
+
+### Added
+
+- **Open-data engine.** Acquisition, derived observation tables and a reproducible benchmark for the
+  registry's public dataset families, with errors recorded per dataset instead of skipped.
+- **Rights-aware dataset registry.** Every dataset family carries a rights class, redistribution
+  decision and review date; a missing registry raises instead of being read as an empty catalogue.
+- **DuckDB and Parquet integration.** A columnar projection of point-in-time facts for analytical
+  queries, with the same `evidence_id` as the transactional store.
+- **Standalone MCP installation.** The stdio server runs from a base install with no extras and
+  exposes seventeen tools, read-only by default; certified by a handshake and tool invocation.
+- **Point-in-time and certificate demonstrations.** A generated point-in-time walkthrough and a
+  four-case certificate walkthrough, both reproducible offline.
+- **Wells Fargo XBRL instance-selection repair.** Filing documents are classified as cover, exhibit
+  or usable instance; a cover page with no contexts is no longer treated as the whole filing.
+- **Financial fact consistency checks.** Duplicate facts, contradicting values and dimensional scope
+  are classified and reported before a value is accepted.
+- **Canonical taxonomy equivalence classifications.** Concept families are grouped with explicit
+  equivalence classes rather than inferred from label similarity.
+- **Optional Arelle validation adapter.** Cross-checks an instance against a reference processor when
+  Arelle is installed; Atlas does not depend on it.
+- **Historical filing and amendment resolver.** `atlas.finance.filings` separates fiscal period,
+  period end, filing date, acceptance time and acquisition time, applies `as_reported`,
+  `latest_known` or `as_of`, and refuses ambiguous fiscal labels.
+- **External application integration example.** A runnable stock-research example over the local API
+  and MCP server.
+- **Documentation.** Open-data, columnar, XBRL, model-validation, packaging and point-in-time
+  documentation, plus updated known limitations.
+
+### Fixed
+
+- **The installed wheel shipped no dataset registry.** `Registry.load()` and every `atlas data`
+  command failed outside a source checkout. The release build now stages a byte-identical copy into
+  the package, verifies it inside both the wheel and sdist, and a test fails if the copy is absent.
+- **The open-data benchmark imported the POSIX-only `resource` module at module scope.** Windows
+  could not run any open-data command. The import is optional and peak RSS is reported as
+  unavailable instead of crashing.
+- **Tests imported an undeclared PyYAML.** It was satisfied only by an unrelated extra; it is now a
+  declared `dev` dependency.
+- **`py.typed` was declared but did not exist.** The claim was removed rather than invented.
+- **DCF mid-year discounting was applied one period too far back.** `npv`/`discount` paid mid-year
+  flows at `t + 0.5`; they now use `t - 0.5`, matching the stated convention and the independent
+  reference model. The previously mirrored reference was corrected to state the convention.
+- **Positive-definiteness diagnostics were platform-dependent.** `covariance_diagnostics` classified
+  a singular sample covariance by `lambda_min > 0`, which macOS/Accelerate can satisfy with a
+  round-off eigenvalue of order `1e-18`. The predicate now uses a documented relative floor.
+
+### Changed
+
+- Version `0.3.0b1` (label `v0.3.0-beta.1`) in the package attribute, web package, citation metadata
+  and version-consistency test. Historical beta.2 release manifests, hashes and gate records are
+  preserved unchanged.
+- The README leads with as-reported versus restated data, financial provenance, reproducibility and
+  the local MCP server.
+
+### Not included
+
+- The experimental natural-language financial query compiler and compositional query execution.
+- The experimental semantic registry and unvalidated concept-recognition variants.
+- The unfinished source-anchored receipt implementation.
+- CDG integration and model-based query planning.
+- FinanceBench questions, gold answers, derived case artefacts and any accuracy claim from that
+  evaluation. Those remain in the private research archive and are not part of this release.
+
 ## [0.2.0b2] — v0.2.0-beta.2 — 2026-11-26
 
 Corrective release. The `0.2.0b1` files were uploaded to PyPI and then deleted, and PyPI never
