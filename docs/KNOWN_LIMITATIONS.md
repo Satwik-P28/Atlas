@@ -9,17 +9,19 @@ missing feature.
 | Limitation | Impact | Status |
 |---|---|---|
 | Nine Nasdaq and Alpha Vantage files remain reachable in the **development repository's** earlier history | Vendor terms do not permit redistribution; a clone of that repository taken before remediation can recover the blobs | **Not in any artifact** — the wheel, sdist, source snapshot and public candidate contain none. The migration is complete: development pushes now go to `Atlas-development`, which is not publicly readable (unauthenticated API returns 404). Restricting visibility does not recall existing copies. See [REPOSITORY_MIGRATION.md](REPOSITORY_MIGRATION.md) |
-| One open-data bulk release has never been published or restored | The open-data engine's committed artefacts describe historical measurements of bytes that are not in the tree, so nobody has downloaded a published dataset and rebuilt from it | **Open.** Release pages, assets and the PyPI package for earlier betas exist (see below); what is missing is a bulk open-data release and an independent restore |
+| One open-data bulk release has never been published or restored | The open-data engine's committed artefacts describe historical measurements of bytes that are not in the tree, so nobody has downloaded a published dataset and rebuilt from it | **Open.** Release pages, assets and the PyPI package for the published betas and this release exist (see below); what is missing is a bulk open-data release and an independent restore |
 | No external human usability evaluation | Claimed usability is author-tested only | **NOT RUN**; package prepared, results absent, and no release claim depends on it |
 
-## Publication state (verified 2026-11-29)
+## Publication state (verified 2026-11-30)
 
 | Surface | Verified state |
 | --- | --- |
-| GitHub releases | `v0.2.0-beta.1` (2026-11-26) and `v0.2.0-beta.2` (2026-11-27), both prereleases, each shipping wheel, sdist, sanitized source snapshot, SBOM and `SHA256SUMS` |
-| PyPI | `atlas-quant` 0.2.0b2 is published and resolvable from the PyPI JSON API |
-| Pages site | `https://satwik-p28.github.io/Atlas/` returns HTTP 200 |
-| Hosted CI | 14 runs recorded: 12 successful, 2 failed. Both failures are `Release to PyPI` runs (a tag release and one dispatch) that were superseded by a successful dispatch and by the `v0.2.0-beta.2` release. Pull request #1 carries the only currently failing workflow |
+| GitHub releases | `v0.2.0-beta.1` (2026-11-26), `v0.2.0-beta.2` (2026-11-27) and `v0.3.0-beta.1` (2026-11-30), all prereleases; the current one ships wheel, sdist, sanitized source snapshot, SBOM and `SHA256SUMS` |
+| PyPI | `atlas-quant` 0.3.0b1 published on 2026-11-30 by trusted publishing (run `46509249667`). The wheel and sdist SHA-256 served by the PyPI JSON API equal the GitHub release assets. `0.2.0b2` remains published |
+| Pages site | `https://satwik-p28.github.io/Atlas/` returns HTTP 200 and names `v0.3.0-beta.1` (deploy `46509492165`) |
+| Hosted CI | `46507214192` (candidate `f27baf5`), `46508809489` (certification `1dd88f9`) and `46509494405` (published `main` `f547168`): **14/14 jobs each**. The PyPI run and the Pages deploy also succeeded; no failing workflow remains on `main` |
+| Pull requests | PR #1 (`data/open-data-engine`) is merged as `f27baf5`; no pull request is open |
+| PyPI metadata warning | The upload logs `long_description` / `long_description_content_type` missing, so the PyPI project page has no README body. The upload succeeded and the hashes match; correcting the metadata changes the wheel, so it is deferred to the next release rather than retro-fitted here |
 
 ## Product gaps
 
@@ -100,16 +102,18 @@ missing feature.
 ## Engineering limits
 
 - **Windows and macOS are certified by hosted CI, not by the author's environment.** The release
-  wheel is installed on ubuntu, macOS and Windows runners. At `4ec8795` the Ubuntu and macOS jobs
-  pass; the Windows job failed because `atlas.open_data.benchmark` imported the POSIX-only
-  `resource` module at module scope, which broke every `atlas data …` command on Windows. That import
-  is now optional and reports peak RSS as unavailable rather than failing; the fix is verified by
-  simulating an absent `resource` module on Linux and **awaits the hosted Windows re-run**.
-  Author-side execution remains Linux only.
-- **Chromium is the required browser; Firefox and WebKit are reported, not required.** At
-  `4ec8795` all three hosted certification jobs passed (Chromium blocking, Firefox and WebKit
-  non-blocking by workflow design). Responsive checks are limited to the viewports the acceptance
-  scripts exercise, and no engine is claimed for a journey that did not run at the reported commit.
+  wheel installs and runs `init`, `doctor`, `demo`, the health endpoint and the MCP handshake on
+  ubuntu-latest, macos-latest and windows-latest in hosted CI runs `46507214192` and `46508809489`
+  (14/14 jobs each). The earlier Windows failure — `atlas.open_data.benchmark` importing the
+  POSIX-only `resource` module at module scope, which broke every `atlas data …` command — was fixed
+  before this release by making the import optional, and the hosted Windows job now passes.
+  Author-side execution is macOS arm64 (Python 3.12.16); the real-SEC network journey was recorded
+  on Linux only.
+- **Chromium is the required browser; Firefox and WebKit are reported, not required.** Hosted CI
+  runs `46507214192` and `46508809489` passed the certification journey on all three engines
+  (Chromium blocking, Firefox and WebKit non-blocking by workflow design); locally only Chromium was
+  executed (21/21). Responsive checks are limited to the viewports the acceptance scripts exercise,
+  and no engine is claimed for a journey that did not run at the reported commit.
 - **Builds are reproducible for one toolchain, and no more.** Wheel and sdist members are stamped at
   the commit time, so two builds of the same commit with the same interpreter, setuptools and zlib
   produce identical bytes. A different toolchain may not. Artifacts are hashed, not signed and not
@@ -134,8 +138,8 @@ missing feature.
   saving an unchanged memo returned 422 so the export controls never appeared. Both are fixed. The
   report is `artifacts/browser/phase10_5_chromium.json`.
 - **Firefox and WebKit have not passed locally.** The container can install their system libraries but
-  has not been certified on them; hosted CI attempts both and keeps the report of each attempt. No
-  support claim is made for either engine.
+  has not been certified on them; hosted CI runs both and both pass in the release runs recorded
+  above. Local execution remains Chromium-only, and no support claim is made beyond the hosted job.
 - **Resource behaviour is audited in bounded cases, not fuzzed.** `scripts/audit_resource_limits.py`
   covers malformed HTML, a 4,000-row table, a 31 MB filing (refused at the 24 MiB ingestion limit),
   a 200,000-row CSV, a ZIP bomb and a 200-entry package (both refused), 200 concurrent invalid API

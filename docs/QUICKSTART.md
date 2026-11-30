@@ -28,14 +28,21 @@ Windows notes: use PowerShell, and if activation is blocked run
 ## 2. Run the offline demonstration (no network)
 
 ```bash
-atlas demo                        # --db-path var/demo.db to choose the file
+atlas demo                        # writes var/demo/atlas-demo.db in the current directory
 ```
 
-This creates `~/.atlas/atlas.db`, ingests a project-authored synthetic 10-K (not a real company),
-opens the terminal on loopback, and builds a demonstration answer, certificate and memo. Everything
-in it is synthetic and is labelled as such in the interface.
+It ingests bundled fixtures — an archived Apple Inc. SEC payload, synthetic price bars and a
+synthetic registrant — and prints the evidence journey: point-in-time selection, a certificate over
+a synthetic filing, restatement handling, integrity and data-quality counts. It exits 0 and starts
+no server. `--db-path PATH` chooses where the database is written.
 
-Open the address it prints (usually `http://127.0.0.1:3000`). Try:
+To explore that database in the browser, serve it:
+
+```bash
+atlas serve --db-path var/demo/atlas-demo.db
+```
+
+Then open the address it prints (default <http://127.0.0.1:8000>; `--port` changes it). Try:
 
 - **Answer certificates** — company "Atlas Demonstration Industries", concept "gross profit",
   period `2023`; then *Build certificate* → *Verify independently*.
@@ -60,7 +67,7 @@ gated.
 ## 4. MCP clients
 
 ```bash
-atlas mcp                       # read-only: 14 tools, no mutations
+atlas mcp                       # read-only: 17 tools, no mutations
 atlas mcp --allow-mutations     # adds save_research_object
 ```
 

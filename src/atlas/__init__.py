@@ -12,7 +12,7 @@ The package is organised around stable domain contracts:
 ``atlas.ingestion``  Provider adapters (SEC EDGAR, CSV market data) isolated from storage.
 """
 
-# PEP 440 form of the release label v0.2.0-beta.2. This attribute is the single source of
+# PEP 440 form of the release label v0.3.0-beta.1. This attribute is the single source of
 # truth: pyproject.toml reads it dynamically, and the HTTP API reports it.
 __version__ = "0.3.0b1"
 __release_label__ = "v0.3.0-beta.1"

@@ -137,7 +137,7 @@
       <div class="grid" style="margin-top: 24px;">
         <div class="card"><h3>Offline acceptance</h3><p><code>scripts/accept_phase10_4.py</code> — 30/30 steps on a bundled synthetic 10-K: answer, certificate, verify, valuation, scenarios, comparison, memo, PDF, MCP and reproduction.</p></div>
         <div class="card"><h3>Real filing acceptance</h3><p><code>scripts/accept_real_filing_phase10_5.py</code> — 45 steps against Apple's live 10-K from SEC EDGAR, including arithmetic recomputed from the parsed table and a justified refusal.</p></div>
-        <div class="card"><h3>MCP interoperability</h3><p><code>tests/test_mcp_sdk_interop.py</code> — the official <code>mcp</code> SDK initialises, discovers 14 tools, reads structured content, and sees a typed refusal rather than a fabricated answer.</p></div>
+        <div class="card"><h3>MCP interoperability</h3><p><code>tests/test_mcp_sdk_interop.py</code> — the official <code>mcp</code> SDK initialises, discovers 17 tools, reads structured content, and sees a typed refusal rather than a fabricated answer.</p></div>
         <div class="card"><h3>Browser certification</h3><p><code>web/e2e/phase10_5_certification.mjs</code> — palette, certificate, refusal, comparison, onboarding, keyboard focus and mobile viewports, with screenshots committed.</p></div>
       </div>
     </div>
@@ -150,7 +150,8 @@
       <pre><code>python -m venv .venv
 . .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install "atlas-quant[terminal]==0.3.0b1"
-atlas demo                      # builds a synthetic filing and opens the terminal
+atlas demo                      # builds the offline demonstration database
+atlas serve --db-path var/demo/atlas-demo.db   # then open http://127.0.0.1:8000
 </code></pre>
       <p class="sub">Then, if you want a real company: <code>atlas sec sync --cik 320193 --user-agent "Your Name you@example.org"</code> followed by <code>atlas serve</code>.</p>
       <div class="honest"><strong>Local by default.</strong> The server binds to loopback, rejects unrecognised Host headers and requires no account. Do not publish it: it is unauthenticated.</div>

@@ -7,7 +7,7 @@
   "base_commit": "f27baf5fc958f05ace0d963f37068b83fe031a18",
   "base_ci_run": "46507214192",
   "candidate_commit": "f27baf5fc958f05ace0d963f37068b83fe031a18",
-  "evaluated_at_utc": "2026-11-30T20:39:13Z",
+  "evaluated_at_utc": "2026-11-30T21:05:45Z",
   "states": [
     "PASS",
     "FAIL",
@@ -20,21 +20,21 @@
       "id": "financial_correctness",
       "name": "Financial correctness",
       "state": "PASS",
-      "evidence": "Real filing on the release commit (Apple FY2026 10-K, accession 0000320193-26-000026): 45/45 acceptance steps. The answer is 478,834 million; the cited cell's column label '2026' equals the resolved period, citation_quality 'exact'; segment rows recompute to the table's own total and the certificate is independently verified. Seven adversarial period-alignment tests cover currency separator columns, Change columns, shifted and multi-level headers, a header that cannot cover its values, and the API's 422 citation_period_conflict refusal. Offline synthetic acceptance 30/30. Re-verified on the v0.3.0-beta.1 candidate at f27baf5 by hosted CI run 46507214192 (15/15 jobs).",
+      "evidence": "Real filing on the release commit (Apple FY2026 10-K, accession 0000320193-26-000026): 45/45 acceptance steps. The answer is 478,834 million; the cited cell's column label '2026' equals the resolved period, citation_quality 'exact'; segment rows recompute to the table's own total and the certificate is independently verified. Seven adversarial period-alignment tests cover currency separator columns, Change columns, shifted and multi-level headers, a header that cannot cover its values, and the API's 422 citation_period_conflict refusal. Offline synthetic acceptance 30/30. Re-verified on the v0.3.0-beta.1 candidate at f27baf5 by hosted CI run 46507214192 (14/14 jobs).",
       "command": "ATLAS_SEC_USER_AGENT=\"...\" .venv/bin/python scripts/accept_real_filing_phase10_5.py; .venv/bin/python scripts/accept_phase10_4.py"
     },
     {
       "id": "historical_integrity",
       "name": "Historical / point-in-time integrity",
       "state": "PASS",
-      "evidence": "Availability is reported with precision (unknown/date/exact) and modelled bounds are labelled as bounds; cutoffs exclude rather than back-fill. The real-filing acceptance asserts precision=unknown, estimated=true and the exact note text on the release commit. Re-verified on the v0.3.0-beta.1 candidate at f27baf5 by hosted CI run 46507214192 (15/15 jobs).",
+      "evidence": "Availability is reported with precision (unknown/date/exact) and modelled bounds are labelled as bounds; cutoffs exclude rather than back-fill. The real-filing acceptance asserts precision=unknown, estimated=true and the exact note text on the release commit. Re-verified on the v0.3.0-beta.1 candidate at f27baf5 by hosted CI run 46507214192 (14/14 jobs).",
       "command": ".venv/bin/python scripts/accept_real_filing_phase10_5.py --step availability"
     },
     {
       "id": "security",
       "name": "Security audit of the candidate",
       "state": "PASS",
-      "evidence": "SQL inventory: 49 interpolated statements, all classified in docs/SECURITY_SQL_INTERPOLATION.json (21 placeholders_only, 24 review, 4 structure_named) and reviewed in docs/SECURITY_SQL_REVIEW.md; each of the four structure splices is controlled by an enum, a module constant or the _SAFE_IDENTIFIER guard, with 9 adversarial tests. Bounded resource audit on the release commit: 8 pass, 0 fail, 1 not run (expensive model request, no provider configured); a 31.3 MB filing is refused at the 24 MiB ingestion limit, a ZIP bomb and a 200-entry package are refused, 200 consecutive invalid requests are all 4xx with the server healthy afterwards, 20 dropped connections leave the server healthy, and 4 concurrent MCP sessions answer initialize. Dependency scan clean across Python (65 packages) and npm (0 findings). No credential or secret shape in the tree. Re-verified on the v0.3.0-beta.1 candidate at f27baf5 by hosted CI run 46507214192 (15/15 jobs).",
+      "evidence": "SQL inventory: 49 interpolated statements, all classified in docs/SECURITY_SQL_INTERPOLATION.json (21 placeholders_only, 24 review, 4 structure_named) and reviewed in docs/SECURITY_SQL_REVIEW.md; each of the four structure splices is controlled by an enum, a module constant or the _SAFE_IDENTIFIER guard, with 9 adversarial tests. Bounded resource audit on the release commit: 8 pass, 0 fail, 1 not run (expensive model request, no provider configured); a 31.3 MB filing is refused at the 24 MiB ingestion limit, a ZIP bomb and a 200-entry package are refused, 200 consecutive invalid requests are all 4xx with the server healthy afterwards, 20 dropped connections leave the server healthy, and 4 concurrent MCP sessions answer initialize. Dependency scan clean across Python (65 packages) and npm (0 findings). No credential or secret shape in the tree. Re-verified on the v0.3.0-beta.1 candidate at f27baf5 by hosted CI run 46507214192 (14/14 jobs).",
       "command": ".venv/bin/python scripts/audit_sql_interpolation.py; .venv/bin/python scripts/audit_resource_limits.py; .venv/bin/python scripts/scan_dependencies.py"
     },
     {
@@ -48,7 +48,7 @@
       "id": "flagship_workflow",
       "name": "Flagship workflow on real data",
       "state": "PASS",
-      "evidence": "Apple FY2026 10-K journey on the release commit: selection, live sync, ingestion, statements, narrative evidence, answer, exact cell citation, certificate, independent recomputation, availability handling, valuation, scenario, justified refusal on comparison, memo, PDF, structured export, export verification, MCP agreement, and reproduction on a second installation. Re-verified on the v0.3.0-beta.1 candidate at f27baf5 by hosted CI run 46507214192 (15/15 jobs).",
+      "evidence": "Apple FY2026 10-K journey on the release commit: selection, live sync, ingestion, statements, narrative evidence, answer, exact cell citation, certificate, independent recomputation, availability handling, valuation, scenario, justified refusal on comparison, memo, PDF, structured export, export verification, MCP agreement, and reproduction on a second installation. Re-verified on the v0.3.0-beta.1 candidate at f27baf5 by hosted CI run 46507214192 (14/14 jobs).",
       "command": "ATLAS_SEC_USER_AGENT=\"...\" .venv/bin/python scripts/accept_real_filing_phase10_5.py"
     },
     {
@@ -83,14 +83,14 @@
       "id": "browser_certification",
       "name": "Browser certification",
       "state": "PASS",
-      "evidence": "Chromium 21/21 locally (artifacts/browser/phase10_5_chromium.json). Hosted CI run 45921091414 on the release candidate commit ran the same journey on Chromium, Firefox and WebKit and all three certification jobs succeeded, as did the two Playwright acceptance scenarios. Re-verified on the v0.3.0-beta.1 candidate at f27baf5 by hosted CI run 46507214192 (15/15 jobs).",
+      "evidence": "Chromium 21/21 locally on macOS (artifacts/browser/phase10_5_chromium.json). Hosted CI runs 46507214192 (candidate at f27baf5) and 46508809489 (certification at 1dd88f9) ran the same journey on Chromium, Firefox and WebKit and all three certification jobs succeeded in each, as did the two Playwright acceptance scenarios (14/14 jobs per run).",
       "command": "ATLAS_ENGINE=chromium node web/e2e/phase10_5_certification.mjs"
     },
     {
       "id": "performance",
       "name": "Performance validation",
       "state": "PASS",
-      "evidence": "Phase 10.4 baselines unchanged; the bounded resource audit measured 4,000-row table 0.19 s, 200,000-row CSV 2.55 s, peak RSS 109 MB across the suite, cancellation of 20 mid-response connections, and no case left the server unresponsive. Re-verified on the v0.3.0-beta.1 candidate at f27baf5 by hosted CI run 46507214192 (15/15 jobs).",
+      "evidence": "Phase 10.4 baselines unchanged; the bounded resource audit measured 4,000-row table 0.19 s, 200,000-row CSV 2.55 s, peak RSS 109 MB across the suite, cancellation of 20 mid-response connections, and no case left the server unresponsive. Re-verified on the v0.3.0-beta.1 candidate at f27baf5 by hosted CI run 46507214192 (14/14 jobs).",
       "command": ".venv/bin/python scripts/audit_resource_limits.py"
     }
   ],
@@ -100,7 +100,7 @@
       "name": "Data redistribution rights",
       "state": "PASS",
       "evidence": "A clean clone of the public repository at f27baf5 (1,294 tracked files) was audited by scripts/audit_distribution.py: restricted_vendor_paths [], secret_like_paths [], secret_content_findings [], clean true, exit 0 (artifacts/release/distribution_audit.json). The wheel, sdist and sanitized source archive contain no restricted vendor data, and every tracked data path has an entry in docs/DATA_RIGHTS_INVENTORY.json.",
-      "command": ".venv/bin/python scripts/audit_distribution.py; .venv/bin/python scripts/build_sanitized_archive.py --commit 36c7ee8"
+      "command": ".venv/bin/python scripts/audit_distribution.py; .venv/bin/python scripts/build_sanitized_archive.py --commit f27baf5"
     },
     {
       "id": "historical_exposure_remediation",
@@ -113,14 +113,14 @@
       "id": "software_licensing",
       "name": "Software licensing",
       "state": "PASS",
-      "evidence": "Apache-2.0 applied with Copyright 2026 Satwik Peddireddi: root LICENSE is the verbatim 11,358-byte canonical text (sha256 cfc7749b...), NOTICE and THIRD_PARTY_NOTICES.md are effective, pyproject declares license = \"Apache-2.0\" with license-files, and the built wheel reports License-Expression: Apache-2.0 with all three documents in dist-info/licenses. Ownership verification and the one open maintainer confirmation (employer/sponsor claim) are recorded in licenses/AUTHORIZATION-RECORD.md. Re-verified on the v0.3.0-beta.1 candidate at f27baf5 by hosted CI run 46507214192 (15/15 jobs).",
-      "command": ".venv/bin/python -m pytest -o addopts='' -q tests/test_release_safety.py; unzip -p dist/atlas_quant-0.2.0b1-py3-none-any.whl atlas_quant-0.2.0b1.dist-info/METADATA | grep License"
+      "evidence": "Apache-2.0 applied with Copyright 2026 Satwik Peddireddi: root LICENSE is the verbatim 11,358-byte canonical text (sha256 cfc7749b...), NOTICE and THIRD_PARTY_NOTICES.md are effective, pyproject declares license = \"Apache-2.0\" with license-files, and the built wheel reports License-Expression: Apache-2.0 with all three documents in dist-info/licenses. Ownership verification and the one open maintainer confirmation (employer/sponsor claim) are recorded in licenses/AUTHORIZATION-RECORD.md. Re-verified on the v0.3.0-beta.1 candidate at f27baf5 by hosted CI run 46507214192 (14/14 jobs).",
+      "command": ".venv/bin/python -m pytest -o addopts='' -q tests/test_release_safety.py; unzip -p dist/atlas_quant-0.3.0b1-py3-none-any.whl atlas_quant-0.3.0b1.dist-info/METADATA | grep License"
     },
     {
       "id": "third_party_notices",
       "name": "Third-party notices",
       "state": "PASS",
-      "evidence": "THIRD_PARTY_NOTICES.md at the root reproduces the obligations for 11 Python dependencies and 9 bundled npm packages (0 missing licence metadata) and states that data is not covered; it ships inside the wheel and sdist. docs/DEPENDENCY_LICENSES.json is regenerated against the release commit; docs/THIRD_PARTY_ATTRIBUTION.md explains the MPL-2.0 file-level obligation if a future bundle introduces one. Re-verified on the v0.3.0-beta.1 candidate at f27baf5 by hosted CI run 46507214192 (15/15 jobs).",
+      "evidence": "THIRD_PARTY_NOTICES.md at the root reproduces the obligations for 11 Python dependencies and 9 bundled npm packages (0 missing licence metadata) and states that data is not covered; it ships inside the wheel and sdist. docs/DEPENDENCY_LICENSES.json is regenerated against the release commit; docs/THIRD_PARTY_ATTRIBUTION.md explains the MPL-2.0 file-level obligation if a future bundle introduces one. Re-verified on the v0.3.0-beta.1 candidate at f27baf5 by hosted CI run 46507214192 (14/14 jobs).",
       "command": ".venv/bin/python scripts/inventory_dependency_licenses.py"
     },
     {
@@ -128,7 +128,7 @@
       "name": "Authorised publication destination",
       "state": "PASS",
       "evidence": "Public destination Satwik-P28/Atlas (default branch main, Pages enabled) with Satwik-P28/Atlas-development as the private archive. The v0.3.0-beta.1 prerelease is published to that repository with certified assets, and the existing release.yml workflow publishes the same wheel and sdist to PyPI through trusted publishing (OIDC, environment pypi) after re-verifying their SHA-256 against this registry.",
-      "command": "gh release create v0.2.0-beta.1 ... --prerelease; gh api -X POST repos/Satwik-P28/Atlas/pages -f build_type=workflow; gh workflow run pages.yml; gh workflow run release.yml -f tag=..."
+      "command": "gh release create v0.3.0-beta.1 --prerelease --notes-file RELEASE_NOTES.md; gh workflow run release.yml -f tag=v0.3.0-beta.1; gh run watch 46509249667"
     }
   ],
   "validation_milestones": [
@@ -150,7 +150,7 @@
       "id": "adoption",
       "name": "Adoption",
       "state": "NOT RUN",
-      "evidence": "No public release exists yet, so no adoption can exist.",
+      "evidence": "No adoption measurement exists. The v0.3.0-beta.1 release and PyPI package were published on 2026-11-30, but no download, install or usage measurement has been collected and none is claimed.",
       "command": "n/a"
     },
     {
@@ -263,7 +263,7 @@
     "Every engineering gate passes on the exact artifacts built after the licence was applied: real-filing citation integrity, the full browser journey, packaged installation of the distributed wheel, MCP interoperability and reproducible artifacts.",
     "The software licence gate now passes: Apache-2.0 is applied with a named copyright holder and travels inside the wheel and sdist, and the third-party notices are effective.",
     "The data-rights gate passes for the distribution: no restricted vendor material exists in the tree or in any artifact, and the public source candidate has zero restricted objects reachable.",
-    "Two distribution gates remain blocked and both are GitHub administrative actions this environment cannot perform: renaming and restricting the development repository, creating and publishing the replacement public repository, creating the release, enabling Pages, and uploading to PyPI. The registry therefore keeps the private-candidate decision and records the publication verdict separately.",
+    "All five distribution gates pass. The public repository is published with Pages enabled, the v0.3.0-beta.1 prerelease carries the certified assets, and PyPI trusted publishing uploaded the same wheel and sdist, whose hashes match the GitHub release. The publication record above is the evidence, and the artifact hashes were not changed by publication.",
     "Validation milestones (independent human evaluation, external usability, adoption) are NOT RUN and no release claim depends on them."
   ],
   "maintainer_actions": [
@@ -273,7 +273,7 @@
   ],
   "candidate_note": "The tree that produced the artifacts. Two independent builds of the wheel and sdist from this commit were byte-identical. The certification commit that follows changes only docs/ and artifacts/release/, neither of which is inside the wheel or the sdist.",
   "candidate_ci_run": "46507214192",
-  "candidate_ci_conclusion": "success (15/15 jobs on Satwik-P28/Atlas at f27baf5, branch main) — backend tests and audits, frontend test/typecheck/build, database migration integrity, research/market-evidence/rights integrity, clean-checkout reproducibility, the certification journey on Chromium, Firefox and WebKit, the release wheel and sdist build, the open-data clean installation, and the packaged wheel on ubuntu-latest, windows-latest and macos-latest",
+  "candidate_ci_conclusion": "success (14/14 jobs on Satwik-P28/Atlas at f27baf5, branch main) — backend tests and audits, frontend test/typecheck/build, database migration integrity, research/market-evidence/rights integrity, clean-checkout reproducibility, the certification journey on Chromium, Firefox and WebKit, the release wheel and sdist build, the open-data clean installation, and the packaged wheel on ubuntu-latest, windows-latest and macos-latest",
   "publication": {
     "v0.2.0-beta.1": {
       "published_at_utc": "2026-11-26T21:15:00Z",
@@ -309,6 +309,9 @@
       "candidate_ci_run": "46507214192",
       "certification_ci_run": "46508809489",
       "pypi_workflow_run": "46509249667",
+      "published_main_commit": "f54716842aa7d0474bd87f728d63abc19e6056da",
+      "published_main_ci_run": "46509494405",
+      "pages_run": "46509492165",
       "wheel_sha256": "d2c9a3bbf71a0cf22557b3e8aa6d856a76751320db191034531bc4aed1bf0ba7",
       "sdist_sha256": "fba3f73cdbff5d1d05c4191258dfc7727d00f5e42a7253dd03bc838814a88d69",
       "previous_release": "https://github.com/Satwik-P28/Atlas/releases/tag/v0.2.0-beta.2"
@@ -317,5 +320,7 @@
   "corrective_release_reason": null,
   "certification_commit": "1dd88f93940147c0ee715263fce5b0d2e0e25aad",
   "certification_ci_run": "46508809489",
-  "certification_ci_conclusion": "success (15/15 jobs)"
+  "certification_ci_conclusion": "success (14/14 jobs)",
+  "published_main_ci_run": "46509494405",
+  "published_main_ci_conclusion": "success (14/14 jobs at f54716842aa7d0474bd87f728d63abc19e6056da, branch main, after the publication record landed)"
 }

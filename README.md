@@ -113,7 +113,10 @@ Captured from the released build on Chromium at 1440×900; the same pages at 390
 - **Published.** v0.3.0-beta.1 is a GitHub prerelease and `atlas-quant` `0.3.0b1` is published on
   PyPI through trusted publishing. The wheel and sdist attached to the release are the certified
   bytes: two independent builds from the release candidate commit were byte-identical, and the
-  release workflow re-verifies their SHA-256 before uploading. Gate-by-gate evidence is in
+  release workflow re-verifies their SHA-256 before uploading. The published wheel is
+  `d2c9a3bbf71a0cf22557b3e8aa6d856a76751320db191034531bc4aed1bf0ba7` (1,598,747 bytes) and the
+  sdist is `fba3f73cdbff5d1d05c4191258dfc7727d00f5e42a7253dd03bc838814a88d69` (1,730,093 bytes);
+  PyPI serves those same two hashes. Gate-by-gate evidence is in
   [`docs/RELEASE_GATES.json`](docs/RELEASE_GATES.json) and
   [`docs/RELEASE_READINESS.md`](docs/RELEASE_READINESS.md); the historical beta.2 records are
   preserved under versioned filenames.
@@ -153,6 +156,11 @@ global value. To install from the release assets instead of PyPI, download the w
 `SHA256SUMS` from the release page and verify them first
 (`sha256sum -c SHA256SUMS`; macOS: `shasum -a 256 -c SHA256SUMS`), then
 `pip install "atlas_quant-0.3.0b1-py3-none-any.whl[terminal]"`.
+
+The open-data and columnar commands need their own extras:
+`pip install "atlas-quant[open-data]==0.3.0b1"` (DuckDB, PyArrow and Zstandard) or
+`pip install "atlas-quant[columnar]==0.3.0b1"` (PyArrow only). The MCP server is part of the base
+install and needs no extra.
 
 Then open <http://127.0.0.1:8000>. The wheel bundles the built terminal and the small demonstration
 fixture set, so nothing else has to be installed. The API binds to loopback and refuses a

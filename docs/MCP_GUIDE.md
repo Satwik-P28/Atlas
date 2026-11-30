@@ -12,7 +12,9 @@ atlas mcp                 # serve MCP on stdin/stdout
 atlas mcp --allow-mutations   # also allow saving a research object
 ```
 
-Point any MCP client at the command `atlas mcp --db <path>`. Protocol versions
+Point any MCP client at the command `atlas mcp --db-path <path>`. (The global form
+`atlas --db <path> mcp` also works, but a global option must precede the subcommand, so the
+subcommand form takes `--db-path`.) Protocol versions
 `2024-11-05` and `2025-06-18` are negotiated; the tool surface is identical.
 
 ## Tools
@@ -98,7 +100,7 @@ Claude Desktop (`claude_desktop_config.json`):
   "mcpServers": {
     "atlas": {
       "command": "atlas",
-      "args": ["mcp", "--db", "/abs/path/atlas.db"]
+      "args": ["mcp", "--db-path", "/abs/path/atlas.db"]
     }
   }
 }
@@ -107,7 +109,7 @@ Claude Desktop (`claude_desktop_config.json`):
 Claude Code:
 
 ```console
-$ claude mcp add atlas -- atlas mcp --db /abs/path/atlas.db
+$ claude mcp add atlas -- atlas mcp --db-path /abs/path/atlas.db
 ```
 
 Cursor (`.cursor/mcp.json`):
@@ -117,14 +119,14 @@ Cursor (`.cursor/mcp.json`):
   "mcpServers": {
     "atlas": {
       "command": "atlas",
-      "args": ["mcp", "--db", "/abs/path/atlas.db"]
+      "args": ["mcp", "--db-path", "/abs/path/atlas.db"]
     }
   }
 }
 ```
 
 If `atlas` is not on the client's `PATH`, use the virtual environment's interpreter:
-`{"command": "/abs/path/.venv/bin/atlas", "args": ["mcp", "--db", "/abs/path/atlas.db"]}`.
+`{"command": "/abs/path/.venv/bin/atlas", "args": ["mcp", "--db-path", "/abs/path/atlas.db"]}`.
 
 **These configurations were not executed against any client.** The protocol was driven directly over
 stdio and is verified as described above; Claude Desktop, Claude Code and Cursor were not installed

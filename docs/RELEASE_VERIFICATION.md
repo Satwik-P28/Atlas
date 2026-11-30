@@ -10,8 +10,13 @@ exported certificate. Every command below runs offline except where it says othe
 sha256sum -c SHA256SUMS            # macOS: shasum -a 256 -c SHA256SUMS
 ```
 
-All four assets must print `OK`. Compare the values against
-[`RELEASE_GATES.json`](RELEASE_GATES.json) and the release page. A checksum is **not** a signature:
+The four checksummed assets must print `OK` (`SHA256SUMS` itself is the fifth attachment). Compare
+the values against [`RELEASE_GATES.json`](RELEASE_GATES.json) and the release page. For
+`v0.3.0-beta.1` the certified values are: wheel
+`d2c9a3bbf71a0cf22557b3e8aa6d856a76751320db191034531bc4aed1bf0ba7` (1,598,747 bytes), sdist
+`fba3f73cdbff5d1d05c4191258dfc7727d00f5e42a7253dd03bc838814a88d69` (1,730,093 bytes), sanitized
+source archive `986cea3bac292d2a70e98722c48dc9b04d316e75dac2a6f42ac7b060f77532d8` and SBOM
+`942bdd7090d59cfe8749b0c31264895b531405326d78415abba4e6aa29f7867a`. A checksum is **not** a signature:
 it proves the file you have is the file that was recorded, not who built it. No signing key or
 attestation is claimed for this release.
 
@@ -21,9 +26,9 @@ Inspect the SBOM and the licence that travels with the wheel:
 python - <<'PY'
 import json, zipfile
 print(json.load(open("sbom.cdx.json"))["metadata"]["component"]["name"])
-z = zipfile.ZipFile("atlas_quant-0.2.0b2-py3-none-any.whl")
+z = zipfile.ZipFile("atlas_quant-0.3.0b1-py3-none-any.whl")
 print([n for n in z.namelist() if "licenses/" in n])
-print([l for l in z.read("atlas_quant-0.2.0b2.dist-info/METADATA").decode().splitlines()
+print([l for l in z.read("atlas_quant-0.3.0b1.dist-info/METADATA").decode().splitlines()
        if l.startswith("License")])
 PY
 ```
@@ -35,14 +40,14 @@ three `License-File:` lines.
 
 ```bash
 python -m venv .venv && . .venv/bin/activate
-pip install "atlas-quant[terminal]==0.2.0b2"     # or the release wheel, after sha256sum -c
+pip install "atlas-quant[terminal]==0.3.0b1"     # or the release wheel, after sha256sum -c
 atlas --db var/atlas.db init && atlas --db var/atlas.db doctor
 atlas demo --db-path var/demo.db        # offline, exit 0
 atlas serve --db-path var/atlas.db --port 8000 &
 curl -s http://127.0.0.1:8000/api/health | head -c 400
 ```
 
-`doctor` reports schema version 15 and `integrity ok`; `demo` prints an end-to-end answer with its
+`doctor` reports schema version 17 and `integrity ok`; `demo` prints an end-to-end answer with its
 evidence; the health endpoint returns 200 with `release_version`. The service is loopback-only and
 unauthenticated — do not expose it.
 
@@ -65,7 +70,8 @@ then repeats the whole journey on a second installation to prove the value, tabl
 hash are identical. `artifacts/release/acceptance_real_filing.json` records all 45 steps and the
 commit they ran against.
 
-The certified result at commit `36c7ee8` was:
+The recorded result (commit `36c7ee8`; the code path is unchanged in `v0.3.0-beta.1`, whose suite
+and hosted CI re-run the same checks) was:
 
 | Field | Value |
 | --- | --- |

@@ -72,7 +72,7 @@ The wheel and sdist are byte-identical across two independent builds from the re
 commit, and the packaged registry hash matches the reviewed file. Fresh virtualenvs were used to
 verify the base, terminal, open-data and columnar installs, the MCP handshake and tool call, the
 terminal health endpoint, historical filing selection, and the four certificate verification
-outcomes. Hosted CI passed 15/15 jobs, including the packaged wheel on Ubuntu, macOS and Windows.
+outcomes. Hosted CI passed 14/14 jobs, including the packaged wheel on Ubuntu, macOS and Windows.
 
 The certified hashes, CI run identifiers and gate-by-gate evidence are in
 [`docs/RELEASE_GATES.json`](docs/RELEASE_GATES.json) and
