@@ -110,12 +110,13 @@ Captured from the released build on Chromium at 1440×900; the same pages at 390
 
 ## Release status and launch materials
 
-- **Release candidate.** v0.3.0-beta.1 (`0.3.0b1`) is the candidate described in this README. It is
-  certified locally and through hosted CI before publication; `v0.2.0-beta.2` remains the latest
-  **published** prerelease until this candidate is explicitly authorised for release. The historical
-  beta.2 manifests, hashes and gate records are preserved unchanged in
+- **Published.** v0.3.0-beta.1 is a GitHub prerelease and `atlas-quant` `0.3.0b1` is published on
+  PyPI through trusted publishing. The wheel and sdist attached to the release are the certified
+  bytes: two independent builds from the release candidate commit were byte-identical, and the
+  release workflow re-verifies their SHA-256 before uploading. Gate-by-gate evidence is in
   [`docs/RELEASE_GATES.json`](docs/RELEASE_GATES.json) and
-  [`docs/RELEASE_READINESS.md`](docs/RELEASE_READINESS.md).
+  [`docs/RELEASE_READINESS.md`](docs/RELEASE_READINESS.md); the historical beta.2 records are
+  preserved under versioned filenames.
 - **Install guide:** [`docs/QUICKSTART.md`](docs/QUICKSTART.md) · **verify a release**:
   [`docs/RELEASE_VERIFICATION.md`](docs/RELEASE_VERIFICATION.md) · **landing page** (static, no
   server, published through GitHub Pages by `.github/workflows/pages.yml`):
@@ -133,8 +134,7 @@ Captured from the released build on Chromium at 1440×900; the same pages at 390
 
 Requires Python 3.12+. No Node, no database server, no paid data provider, no API key.
 
-The candidate version is `0.3.0b1`; it becomes installable from PyPI when the release is published.
-Until then, install the wheel or sdist from the release candidate's assets.
+Published on PyPI as [`atlas-quant` 0.3.0b1](https://pypi.org/project/atlas-quant/0.3.0b1/).
 
 ```bash
 python -m venv .venv

@@ -1,7 +1,16 @@
 # Release readiness — v0.3.0-beta.1
 
 Registry decision: **READY FOR EXPERIMENTAL PUBLIC PREVIEW**.
-Publication verdict: **READY TO PUBLISH — PRERELEASE, EXPERIMENTAL**.
+Publication verdict: **PUBLIC RELEASE PUBLISHED — PRERELEASE, EXPERIMENTAL**.
+
+| Item | Value |
+|---|---|
+| Release | <https://github.com/Satwik-P28/Atlas/releases/tag/v0.3.0-beta.1> |
+| PyPI | <https://pypi.org/project/atlas-quant/0.3.0b1/> (trusted-publishing run `46509249667`) |
+| Landing page | <https://satwik-p28.github.io/Atlas/> |
+| Certification commit | `1dd88f93940147c0ee715263fce5b0d2e0e25aad` (hosted CI `46508809489`, 15/15) |
+| Artifact build commit | `f27baf5fc958f05ace0d963f37068b83fe031a18` (hosted CI `46507214192`, 15/15) |
+| Previous release (preserved) | <https://github.com/Satwik-P28/Atlas/releases/tag/v0.2.0-beta.2> |
 
 The machine-readable registry is [RELEASE_GATES.json](RELEASE_GATES.json); this page is its
 human-readable form. No readiness percentage is computed: a passing gate never compensates for a

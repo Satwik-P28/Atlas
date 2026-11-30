@@ -78,6 +78,11 @@ The certified hashes, CI run identifiers and gate-by-gate evidence are in
 [`docs/RELEASE_GATES.json`](docs/RELEASE_GATES.json) and
 [`docs/RELEASE_READINESS.md`](docs/RELEASE_READINESS.md).
 
+- Release: <https://github.com/Satwik-P28/Atlas/releases/tag/v0.3.0-beta.1>
+- PyPI: <https://pypi.org/project/atlas-quant/0.3.0b1/>
+- Hosted CI on the certification commit: <https://github.com/Satwik-P28/Atlas/actions/runs/46508809489>
+- PyPI trusted-publishing run: <https://github.com/Satwik-P28/Atlas/actions/runs/46509249667>
+
 ## Known limitations
 
 No bulk open-data release has been published or restored. The 10M-row columnar benchmark and the
