@@ -1,17 +1,17 @@
 {
   "schema": "atlas.release.sanitized_archive.v1",
-  "generated_at": "2026-11-27T01:11:29Z",
-  "commit": "d09e6116d60bc2614bbec512f5537d3038ba9d8c",
-  "commit_subject": "Republish the 0.2.0 preview as v0.2.0-beta.2",
+  "generated_at": "2026-11-30T20:36:53Z",
+  "commit": "f27baf5fc958f05ace0d963f37068b83fe031a18",
+  "commit_subject": "Merge pull request #1 from Satwik-P28/data/open-data-engine",
   "archive": {
-    "path": "/Users/satwikp/Projects/Atlas/.release/public-beta2/dist/atlas-source-HEAD-sanitized.tar.gz",
-    "sha256": "988876fd1d980934b3db2263e612b2f7e62fd29c6a6093a4a22e64c765ae05b3",
-    "bytes": 33918734,
-    "files": 1095
+    "path": "dist/atlas-source-HEAD-sanitized.tar.gz",
+    "sha256": "986cea3bac292d2a70e98722c48dc9b04d316e75dac2a6f42ac7b060f77532d8",
+    "bytes": 34835997,
+    "files": 1294
   },
   "excluded": [],
   "verification": {
-    "files": 1095,
+    "files": 1294,
     "excluded_present": [],
     "clean": true
   },

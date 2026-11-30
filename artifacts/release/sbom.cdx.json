@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:1628ee0f-e188-2bb2-33fd-7f792d4eb7c5",
+  "serialNumber": "urn:uuid:30dd6b98-c703-b87b-997a-60dea38ca53c",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-11-27T01:12:13Z",
+    "timestamp": "2026-11-30T20:36:53Z",
     "tools": [
       {
         "vendor": "Atlas",
@@ -16,24 +16,24 @@
       "type": "application",
       "name": "atlas_quant",
       "version": "d09e6116d60b",
-      "purl": "pkg:pypi/atlas-quant@0.2.0b2",
+      "purl": "pkg:pypi/atlas-quant@0.3.0b1",
       "properties": [
         {
           "name": "atlas:source_commit",
-          "value": "d09e6116d60bc2614bbec512f5537d3038ba9d8c"
+          "value": "f27baf5fc958f05ace0d963f37068b83fe031a18"
         }
       ],
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "5ea9fde5bd257b24ca013ed7137aecb3b1c62829f48cab0ecc63743e8d97d251"
+          "content": "d2c9a3bbf71a0cf22557b3e8aa6d856a76751320db191034531bc4aed1bf0ba7"
         }
       ]
     },
     "properties": [
       {
         "name": "atlas:wheel_filename",
-        "value": "atlas_quant-0.2.0b2-py3-none-any.whl"
+        "value": "atlas_quant-0.3.0b1-py3-none-any.whl"
       }
     ]
   },

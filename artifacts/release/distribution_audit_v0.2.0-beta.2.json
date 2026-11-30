@@ -1,0 +1,22 @@
+{
+  "schema": "atlas.release.distribution_audit.v1",
+  "revision": "d09e6116d60bc2614bbec512f5537d3038ba9d8c",
+  "tracked_file_count": 1095,
+  "current_tree": {
+    "restricted_vendor_paths": [],
+    "vendor_adapter_code": [
+      "src/atlas/ingestion/market_alphavantage.py"
+    ],
+    "secret_like_paths": [],
+    "secret_content_findings": [],
+    "clean": true
+  },
+  "history": {
+    "restricted_vendor_paths_reachable": [],
+    "secret_like_paths_reachable": [],
+    "history_exposed": false,
+    "remediation": "Removing these paths in a later commit does not remove the blobs. A clean distribution requires a rewritten or fresh-history branch, which needs maintainer authorisation because existing clones and forks keep the old objects."
+  },
+  "verdict": "clean",
+  "exit_code": 0
+}

@@ -1,0 +1,291 @@
+{
+  "schema": "atlas.release.gates.v2",
+  "release_label": "v0.2.0-beta.2",
+  "package_version": "0.2.0b2",
+  "phase": "10.7 corrective release (0.2.0b2)",
+  "branch": "release/v0.2.0-closeout",
+  "base_commit": "fd207c84fa5465201dfbbd901c473417312965b3",
+  "base_ci_run": "45705018400",
+  "candidate_commit": "d09e6116d60bc2614bbec512f5537d3038ba9d8c",
+  "evaluated_at_utc": "2026-11-26",
+  "states": [
+    "PASS",
+    "FAIL",
+    "BLOCKED",
+    "NOT RUN",
+    "NOT APPLICABLE"
+  ],
+  "engineering_gates": [
+    {
+      "id": "financial_correctness",
+      "name": "Financial correctness",
+      "state": "PASS",
+      "evidence": "Real filing on the release commit (Apple FY2026 10-K, accession 0000320193-26-000026): 45/45 acceptance steps. The answer is 478,834 million; the cited cell's column label '2026' equals the resolved period, citation_quality 'exact'; segment rows recompute to the table's own total and the certificate is independently verified. Seven adversarial period-alignment tests cover currency separator columns, Change columns, shifted and multi-level headers, a header that cannot cover its values, and the API's 422 citation_period_conflict refusal. Offline synthetic acceptance 30/30.",
+      "command": "ATLAS_SEC_USER_AGENT=\"...\" .venv/bin/python scripts/accept_real_filing_phase10_5.py; .venv/bin/python scripts/accept_phase10_4.py"
+    },
+    {
+      "id": "historical_integrity",
+      "name": "Historical / point-in-time integrity",
+      "state": "PASS",
+      "evidence": "Availability is reported with precision (unknown/date/exact) and modelled bounds are labelled as bounds; cutoffs exclude rather than back-fill. The real-filing acceptance asserts precision=unknown, estimated=true and the exact note text on the release commit.",
+      "command": ".venv/bin/python scripts/accept_real_filing_phase10_5.py --step availability"
+    },
+    {
+      "id": "security",
+      "name": "Security audit of the candidate",
+      "state": "PASS",
+      "evidence": "SQL inventory: 49 interpolated statements, all classified in docs/SECURITY_SQL_INTERPOLATION.json (21 placeholders_only, 24 review, 4 structure_named) and reviewed in docs/SECURITY_SQL_REVIEW.md; each of the four structure splices is controlled by an enum, a module constant or the _SAFE_IDENTIFIER guard, with 9 adversarial tests. Bounded resource audit on the release commit: 8 pass, 0 fail, 1 not run (expensive model request, no provider configured); a 31.3 MB filing is refused at the 24 MiB ingestion limit, a ZIP bomb and a 200-entry package are refused, 200 consecutive invalid requests are all 4xx with the server healthy afterwards, 20 dropped connections leave the server healthy, and 4 concurrent MCP sessions answer initialize. Dependency scan clean across Python (65 packages) and npm (0 findings). No credential or secret shape in the tree.",
+      "command": ".venv/bin/python scripts/audit_sql_interpolation.py; .venv/bin/python scripts/audit_resource_limits.py; .venv/bin/python scripts/scan_dependencies.py"
+    },
+    {
+      "id": "packaged_installation",
+      "name": "Packaged installation",
+      "state": "PASS",
+      "evidence": "scripts/verify_packaged_install.py installed the distributed wheel (sha256 5ea9fde5...) into a fresh virtualenv with PYTHONPATH removed and ran init, doctor, demo, serve/api/health and the MCP handshake: all six steps pass, /api/health reports release_version 0.2.0b2, schema 15/15, integrity ok, and the bundled frontend and command index are served. The wheel carries the built terminal and the demonstration fixtures, so no checkout and no Node.js are needed.",
+      "command": ".venv/bin/python scripts/verify_packaged_install.py --dist dist"
+    },
+    {
+      "id": "flagship_workflow",
+      "name": "Flagship workflow on real data",
+      "state": "PASS",
+      "evidence": "Apple FY2026 10-K journey on the release commit: selection, live sync, ingestion, statements, narrative evidence, answer, exact cell citation, certificate, independent recomputation, availability handling, valuation, scenario, justified refusal on comparison, memo, PDF, structured export, export verification, MCP agreement, and reproduction on a second installation.",
+      "command": "ATLAS_SEC_USER_AGENT=\"...\" .venv/bin/python scripts/accept_real_filing_phase10_5.py"
+    },
+    {
+      "id": "research_reproducibility",
+      "name": "Research reproducibility",
+      "state": "PASS",
+      "evidence": "A second, freshly initialised installation reproduced the value (478834), the source-table hash (616af41f...) and the document hash (f5480847...) exactly; memo exports carry x-atlas-content-sha256 and the PDF text contains 34/34 numeric claims.",
+      "command": ".venv/bin/python scripts/accept_real_filing_phase10_5.py (real_reproduction step)"
+    },
+    {
+      "id": "artifact_integrity",
+      "name": "Artifact integrity",
+      "state": "PASS",
+      "evidence": "Wheel and sdist were each built twice from d09e6116d60b into separate directories and compared: byte-identical (member timestamps stamped at the commit time, PAX headers and gzip mtime cleared, fixed compression levels). sha256sum -c passes for all four artifacts and SHA256SUMS (wheel 5ea9fde5..., sdist 2738f5ff..., source 988876fd..., SBOM ce22c12e...). The artifacts carry License-Expression: Apache-2.0 and the three licence documents in dist-info/licenses. Checksums are hashes, not signatures or attestations.",
+      "command": ".venv/bin/python scripts/build_release_artifacts.py; (cd dist && sha256sum -c SHA256SUMS)"
+    },
+    {
+      "id": "documentation_accuracy",
+      "name": "Documentation accuracy",
+      "state": "PASS",
+      "evidence": "Every measured number is stated; unrun validations are named as unrun. This release corrects the two CLI defects that installing the published 0.2.0b1 wheel exposed: --db is a global option and must precede the subcommand, demo/serve/mcp accept --db-path, and no --version flag exists. All install instructions, the user guide, the verification page, the landing page and the runbook were corrected; the version is consistent across the package attribute, pyproject dynamic version, web package and API health; and the unsupported Python 3.11 claim was removed. A second pass against the published PyPI package found that `atlas doctor --json` does not report the release version; the instructions now name only surfaces that do (/api/health release_version, pip show atlas-quant, atlas.__release_label__).",
+      "command": "review of README.md, RELEASE_NOTES.md, docs/QUICKSTART.md, docs/KNOWN_LIMITATIONS.md, docs/PLATFORM_MATRIX.md, docs/PUBLIC_RELEASE_HANDOVER.md"
+    },
+    {
+      "id": "mcp_interoperability",
+      "name": "MCP interoperability with an independent SDK",
+      "state": "PASS",
+      "evidence": "tests/test_mcp_sdk_interop.py (official mcp Python SDK): initialize, negotiation, 14-tool discovery, typed call with structured content and full citation, invalid enum as a protocol error, missing evidence as a typed not_found result, read-only mutation refusal, clean shutdown. The real-filing acceptance additionally asserts MCP and API agree on 478834. No commercial client was tested and none is claimed.",
+      "command": ".venv/bin/python -m pytest -o addopts='' -q tests/test_mcp_sdk_interop.py"
+    },
+    {
+      "id": "browser_certification",
+      "name": "Browser certification",
+      "state": "PASS",
+      "evidence": "Chromium 21/21 locally (artifacts/browser/phase10_5_chromium.json). Hosted CI run 45921091414 on the release candidate commit ran the same journey on Chromium, Firefox and WebKit and all three certification jobs succeeded, as did the two Playwright acceptance scenarios.",
+      "command": "ATLAS_ENGINE=chromium node web/e2e/phase10_5_certification.mjs"
+    },
+    {
+      "id": "performance",
+      "name": "Performance validation",
+      "state": "PASS",
+      "evidence": "Phase 10.4 baselines unchanged; the bounded resource audit measured 4,000-row table 0.19 s, 200,000-row CSV 2.55 s, peak RSS 109 MB across the suite, cancellation of 20 mid-response connections, and no case left the server unresponsive.",
+      "command": ".venv/bin/python scripts/audit_resource_limits.py"
+    }
+  ],
+  "distribution_gates": [
+    {
+      "id": "data_redistribution_rights",
+      "name": "Data redistribution rights",
+      "state": "PASS",
+      "evidence": "The current tree, the wheel (dist/atlas_quant-0.2.0b2-py3-none-any.whl), the sdist (dist/atlas_quant-0.2.0b2.tar.gz) and the sanitized source snapshot (1,095 files) contain no restricted vendor data: zero of the nine exact vendor paths is reachable in any local or remote ref, in the archive, in the wheel or in the sdist, and the positive control confirms the legitimate provider adapter is still present and correctly not flagged. Every tracked data path has a rights entry in docs/DATA_RIGHTS_INVENTORY.json.",
+      "command": ".venv/bin/python scripts/audit_distribution.py; .venv/bin/python scripts/build_sanitized_archive.py --commit 36c7ee8"
+    },
+    {
+      "id": "historical_exposure_remediation",
+      "name": "Historical exposure remediation",
+      "state": "PASS",
+      "evidence": "Executed on 2026-11-26 with an authenticated GitHub CLI (account Satwik-P28, scopes gist/read:org/repo/workflow, ADMIN on the repository). A --mirror backup was taken before any change and stored privately outside the public distribution: 25 branches, 0 tags, 16 refs/pull refs, all 9 restricted blobs retained, git fsck --full clean, archive sha256 7240146ee9f19d876a985fe050670c9d76a9893185f6c81eb5ca9451275c2605. The development repository was restricted to private and renamed Satwik-P28/Atlas-development. The replacement Satwik-P28/Atlas received exactly one branch from exactly one commit (807a96206177, tree 735b5aa8, 1,094 files) whose CI run 45896178209 passed 13/13 jobs while the repository was still private; only then did visibility change to public. No history rewrite was performed: the original development history is intact and private. Residual exposure is unchanged and recorded: earlier clones, forks, GitHub cached views and search-engine caches were not recalled, and the removal request to GitHub Support has not been sent.",
+      "command": "git clone --mirror ...; gh repo edit Satwik-P28/Atlas --visibility private; gh repo rename Atlas-development; gh repo create Satwik-P28/Atlas --private; git push -u origin main; gh run watch 45896178209; gh repo edit Satwik-P28/Atlas --visibility public"
+    },
+    {
+      "id": "software_licensing",
+      "name": "Software licensing",
+      "state": "PASS",
+      "evidence": "Apache-2.0 applied with Copyright 2026 Satwik Peddireddi: root LICENSE is the verbatim 11,358-byte canonical text (sha256 cfc7749b...), NOTICE and THIRD_PARTY_NOTICES.md are effective, pyproject declares license = \"Apache-2.0\" with license-files, and the built wheel reports License-Expression: Apache-2.0 with all three documents in dist-info/licenses. Ownership verification and the one open maintainer confirmation (employer/sponsor claim) are recorded in licenses/AUTHORIZATION-RECORD.md.",
+      "command": ".venv/bin/python -m pytest -o addopts='' -q tests/test_release_safety.py; unzip -p dist/atlas_quant-0.2.0b1-py3-none-any.whl atlas_quant-0.2.0b1.dist-info/METADATA | grep License"
+    },
+    {
+      "id": "third_party_notices",
+      "name": "Third-party notices",
+      "state": "PASS",
+      "evidence": "THIRD_PARTY_NOTICES.md at the root reproduces the obligations for 11 Python dependencies and 9 bundled npm packages (0 missing licence metadata) and states that data is not covered; it ships inside the wheel and sdist. docs/DEPENDENCY_LICENSES.json is regenerated against the release commit; docs/THIRD_PARTY_ATTRIBUTION.md explains the MPL-2.0 file-level obligation if a future bundle introduces one.",
+      "command": ".venv/bin/python scripts/inventory_dependency_licenses.py"
+    },
+    {
+      "id": "authorized_publication_destination",
+      "name": "Authorised publication destination",
+      "state": "PASS",
+      "evidence": "Published on 2026-11-26 to the authorised destination Satwik-P28/Atlas (public, default branch main, description, homepage https://satwik-p28.github.io/Atlas/ and seven topics set) with Satwik-P28/Atlas-development as the private archive. Tag v0.2.0-beta.1 was created on 807a96206177 and the release published as a prerelease, not latest: https://github.com/Satwik-P28/Atlas/releases/tag/v0.2.0-beta.1. All four assets plus SHA256SUMS were uploaded, re-downloaded and verified with sha256sum -c. GitHub Pages is enabled with build_type workflow and https://satwik-p28.github.io/Atlas/ returns HTTP 200. PyPI trusted publishing is configured: GitHub environment 'pypi' plus a pending publisher for atlas-quant (owner Satwik-P28, repository Atlas, workflow release.yml). The corrective release v0.2.0-beta.2 republished the same tree as 0.2.0b2 from candidate commit d09e6116d60b (CI run 45921091414, 13/13) through the same authorised destination and PyPI trusted publishing, leaving the v0.2.0-beta.1 release and its assets untouched. 0.2.0b2 is live on PyPI through the same trusted publisher and was installed from PyPI into a fresh virtualenv for verification.",
+      "command": "gh release create v0.2.0-beta.1 ... --prerelease; gh api -X POST repos/Satwik-P28/Atlas/pages -f build_type=workflow; gh workflow run pages.yml; gh workflow run release.yml -f tag=..."
+    }
+  ],
+  "validation_milestones": [
+    {
+      "id": "independent_human_evaluation",
+      "name": "Independent human research evaluation",
+      "state": "NOT RUN",
+      "evidence": "No independent evaluators have been recruited. Existing answer-semantics research remains labelled development / post-holdout development. No release claim depends on it.",
+      "command": "docs/launch/BETA_PROGRAM.md"
+    },
+    {
+      "id": "external_usability",
+      "name": "External usability evaluation",
+      "state": "NOT RUN",
+      "evidence": "Invitation-preview package and raw-results schema prepared; zero participants; no fabricated results.",
+      "command": "docs/launch/BETA_PROGRAM.md"
+    },
+    {
+      "id": "adoption",
+      "name": "Adoption",
+      "state": "NOT RUN",
+      "evidence": "No public release exists yet, so no adoption can exist.",
+      "command": "n/a"
+    },
+    {
+      "id": "external_contributions",
+      "name": "External contributions",
+      "state": "NOT APPLICABLE",
+      "evidence": "No third-party contributor commits exist in this repository; CONTRIBUTING.md describes the process for when a public repository accepts contributions.",
+      "command": "n/a"
+    }
+  ],
+  "artifacts": {
+    "note": "Built from the release candidate commit d09e6116d60bc2614bbec512f5537d3038ba9d8c with a clean working tree (two builds of the wheel and sdist are byte-identical). The certification commit that follows changes only docs/ and artifacts/release/, neither of which is inside the wheel or the sdist, so the hashes below remain the hashes of the attached files; the sanitized source archive is built from the candidate commit and therefore predates this registry edit. Checksums are hashes, not signatures or attestations.",
+    "wheel": {
+      "path": "dist/atlas_quant-0.2.0b2-py3-none-any.whl",
+      "bytes": 1436904,
+      "sha256": "5ea9fde5bd257b24ca013ed7137aecb3b1c62829f48cab0ecc63743e8d97d251"
+    },
+    "sdist": {
+      "path": "dist/atlas_quant-0.2.0b2.tar.gz",
+      "bytes": 1544834,
+      "sha256": "2738f5ffa801943b9e99ea04dfd013ffb7f25343a4e6c7891fd34a6520235f3b"
+    },
+    "sanitized_source": {
+      "path": "dist/atlas-source-HEAD-sanitized.tar.gz",
+      "bytes": 33918734,
+      "sha256": "988876fd1d980934b3db2263e612b2f7e62fd29c6a6093a4a22e64c765ae05b3"
+    },
+    "sbom": {
+      "path": "dist/sbom.cdx.json",
+      "bytes": 8087,
+      "sha256": "ce22c12ef5003bad03545c0c0b1a61b1b3d3c021a06de4e9ba7075c62792dcc2"
+    },
+    "license_text": {
+      "path": "LICENSE",
+      "bytes": 11358,
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    "notice": {
+      "path": "NOTICE",
+      "bytes": 1221,
+      "sha256": "b501a99f25c76651f011ad83d8d03d6437957705d12388fe1bf8aec0a3d32a97"
+    },
+    "third_party_notices": {
+      "path": "THIRD_PARTY_NOTICES.md",
+      "bytes": 3912,
+      "sha256": "5c59b70a679bc01238a7cb9e3b17977d64df04103008ccc35760a9b2ae42c68c"
+    },
+    "dependency_licenses": {
+      "path": "docs/DEPENDENCY_LICENSES.json",
+      "bytes": 24286,
+      "sha256": "31d1a72466038c0f5721fbabd8d69d4fad9fb1a2045e40c1bb3044a56677d6f0"
+    },
+    "provenance": {
+      "path": "docs/PROVENANCE_MAPPING.json",
+      "bytes": 1634,
+      "sha256": "d970adc1a5a9392661396e05b87c82f9510fd9bd9e2a4a6178ca7f9cd71dbc1f"
+    },
+    "checksums": "artifacts/release/SHA256SUMS",
+    "acceptance_report": {
+      "path": "artifacts/release/acceptance_real_filing.json"
+    },
+    "packaged_install_report": {
+      "path": "artifacts/release/packaged_install.json"
+    },
+    "resource_limits_report": {
+      "path": "artifacts/release/resource_limits.json"
+    },
+    "dependency_scan_report": {
+      "path": "artifacts/release/dependency_scan.json"
+    },
+    "distribution_audit_report": {
+      "path": "artifacts/release/distribution_audit.json"
+    },
+    "provenance_mapping": {
+      "original_commit": "36c7ee8e09862dd9bcea6d1927a72650a7308937",
+      "release_candidate_commit": "d09e6116d60bc2614bbec512f5537d3038ba9d8c",
+      "tracked_files": 1095,
+      "restricted_paths_reachable": [],
+      "previous_release_commit": "807a96206177bb6ec07d3d5547d045a0c101150c"
+    }
+  },
+  "summary": {
+    "engineering_gates": {
+      "pass": 11
+    },
+    "distribution_gates": {
+      "pass": 5,
+      "blocked": 0
+    },
+    "validation_milestones": {
+      "not_run": 3,
+      "not_applicable": 1
+    }
+  },
+  "decision": "READY FOR EXPERIMENTAL PUBLIC PREVIEW",
+  "publication_verdict": "PUBLIC RELEASE PUBLISHED \u2014 PRERELEASE, EXPERIMENTAL",
+  "decision_basis": [
+    "Every engineering gate passes on the exact artifacts built after the licence was applied: real-filing citation integrity, the full browser journey, packaged installation of the distributed wheel, MCP interoperability and reproducible artifacts.",
+    "The software licence gate now passes: Apache-2.0 is applied with a named copyright holder and travels inside the wheel and sdist, and the third-party notices are effective.",
+    "The data-rights gate passes for the distribution: no restricted vendor material exists in the tree or in any artifact, and the public source candidate has zero restricted objects reachable.",
+    "Two distribution gates remain blocked and both are GitHub administrative actions this environment cannot perform: renaming and restricting the development repository, creating and publishing the replacement public repository, creating the release, enabling Pages, and uploading to PyPI. The registry therefore keeps the private-candidate decision and records the publication verdict separately.",
+    "Validation milestones (independent human evaluation, external usability, adoption) are NOT RUN and no release claim depends on them."
+  ],
+  "maintainer_actions": [
+    "Send the GitHub Support removal request for cached views, including refs/pull/*, of the former public development repository. Restricting visibility did not remove copies already taken.",
+    "Confirm that no employer, client or funding agreement claims the contributed code, as recorded in licenses/AUTHORIZATION-RECORD.md (still an open maintainer confirmation).",
+    "The shipped CLI has no --version flag; this release documents the surfaces that do report the release version instead of adding a feature."
+  ],
+  "candidate_note": "The release candidate commit. Artifacts were built from it with a clean working tree; the certification commit that follows is metadata-only.",
+  "candidate_ci_run": "45921091414",
+  "candidate_ci_conclusion": "success (13/13 jobs on Satwik-P28/Atlas at d09e6116d60b, branch release/v0.2.0-beta.2) \u2014 backend suite and audits, frontend test/typecheck/build, database migration integrity, research and rights integrity, clean-checkout reproducibility, the certification journey on Chromium, Firefox and WebKit, the packaged wheel on ubuntu-latest, windows-latest and macos-latest, and the release wheel build.",
+  "publication": {
+    "v0.2.0-beta.1": {
+      "published_at_utc": "2026-11-26T21:15:00Z",
+      "repository": "https://github.com/Satwik-P28/Atlas",
+      "release": "https://github.com/Satwik-P28/Atlas/releases/tag/v0.2.0-beta.1",
+      "landing_page": "https://satwik-p28.github.io/Atlas/",
+      "private_archive": "https://github.com/Satwik-P28/Atlas-development (private)",
+      "candidate_commit": "807a96206177bb6ec07d3d5547d045a0c101150c",
+      "candidate_ci_run": "45896178209",
+      "pages_run": "45896832258",
+      "tag": "v0.2.0-beta.1 (annotated, prerelease, not latest)",
+      "pypi": "0.2.0b1 was uploaded and then deleted by the maintainer. PyPI permanently prohibits reuse of a deleted distribution filename, so the same tree ships as 0.2.0b2 in v0.2.0-beta.2. The GitHub release and its assets are preserved."
+    },
+    "v0.2.0-beta.2": {
+      "release": "https://github.com/Satwik-P28/Atlas/releases/tag/v0.2.0-beta.2",
+      "tag": "v0.2.0-beta.2 (annotated, prerelease, not latest)",
+      "candidate_commit": "d09e6116d60bc2614bbec512f5537d3038ba9d8c",
+      "candidate_ci_run": "45921091414",
+      "landing_page": "https://satwik-p28.github.io/Atlas/",
+      "previous_release_preserved": "https://github.com/Satwik-P28/Atlas/releases/tag/v0.2.0-beta.1",
+      "pypi": "https://pypi.org/project/atlas-quant/0.2.0b2/ \u2014 uploaded by GitHub Actions trusted publishing (run 45957861894, environment pypi, no token stored). PyPI serves the certified bytes: wheel sha256 5ea9fde5... and sdist sha256 2738f5ff..., matching docs/RELEASE_GATES.json and SHA256SUMS. The project JSON API and the version page return HTTP 200.",
+      "release_workflow_run": "45957861894",
+      "verified_install": "Installed `atlas-quant[terminal]==0.2.0b2` from PyPI into a fresh Python 3.12 virtualenv and ran the documented quickstart: `atlas --db var/atlas.db init` (schema 15), `doctor` (integrity ok, 0 foreign-key violations), `demo --db-path var/demo.db` (exit 0), `serve --db-path var/atlas.db --port 8765` with /api/health reporting release_version 0.2.0b2 and the bundled frontend and command index returning 200, and an MCP `initialize` handshake. `atlas --version` fails as documented, and `import atlas` reports 0.2.0b2."
+    }
+  },
+  "corrective_release_reason": "0.2.0b1's distribution files were deleted from PyPI and those filenames can never be reused. v0.2.0-beta.2 republishes the same tree as 0.2.0b2 and corrects the CLI documentation defects found by installing the published beta.1 wheel. No research, data, schema or feature change."
+}
