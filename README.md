@@ -61,6 +61,7 @@ If Atlas is useful to you, consider starring the repository.
 | Engineering | [Architecture](docs/ARCHITECTURE.md) · [Full project reference](PROJECT_REFERENCE.md) |
 | Release | [v0.3.0-beta.1](https://github.com/Satwik-P28/Atlas/releases/tag/v0.3.0-beta.1) · [Release readiness](docs/RELEASE_READINESS.md) |
 | Safety and rights | [Security](SECURITY.md) · [Data rights](docs/DATA_RIGHTS_AUDIT.md) · [Known limitations](docs/KNOWN_LIMITATIONS.md) |
+| Concepts | [Canonical concepts](docs/CONCEPTS.md) · [Glossary](docs/GLOSSARY.md) |
 
 **Status:** experimental public preview (v0.3.0-beta.1 / 0.3.0b1), not an investment product. Certificates verify internal consistency and source identity, not economic truth. No independent human financial-QA evaluation has been performed. The terminal is unauthenticated and local-only by default; do not expose it publicly.
 
