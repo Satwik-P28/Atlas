@@ -1,47 +1,22 @@
-name: Answer quality or citation problem
-description: A value looks right but is not, or its citation does not support it
-labels: ["answer-quality"]
+name: Financial answer or citation problem
+description: Report a suspect financial value, citation or refusal
+labels: ["bug"]
 body:
-  - type: markdown
+  - type: textarea
+    id: observed
     attributes:
-      value: |
-        This is the most valuable issue type Atlas can receive. Please include the citation fields
-        from the answer card (accession, table, unit, row, column, raw text).
-  - type: input
-    id: citation
-    attributes:
-      label: Citation as shown
-      placeholder: accession 0000320193-26-000026 · table TAB-… · row "Total net sales" · raw "478,834"
-    validations:
-      required: true
-  - type: input
-    id: claimed
-    attributes:
-      label: Value Atlas returned
-    validations:
-      required: true
-  - type: input
-    id: correct
-    attributes:
-      label: Value you believe is correct, with where it appears
-    validations:
-      required: false
-  - type: dropdown
-    id: category
-    attributes:
-      label: Category (best guess)
-      options:
-        - Wrong statement scope (segment vs consolidated)
-        - Wrong filing vintage (original vs amendment)
-        - Wrong period or column
-        - Wrong unit or scale
-        - Row label mismatch
-        - Availability/cutoff behaviour
-        - Something else
+      label: What did Atlas return?
+      description: Include the value or refusal, issuer, concept, period, scope, units, cutoff and citation if available.
     validations:
       required: true
   - type: textarea
-    id: evidence
+    id: expected
     attributes:
-      label: Supporting evidence
-      description: Quote the filing text you compared against. No licensed data, no full filings.
+      label: What did you expect, and why?
+      description: Link the source and identify the precise statement or row. Do not attach restricted data.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction steps and Atlas version (if known)
