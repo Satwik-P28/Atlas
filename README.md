@@ -1,6 +1,6 @@
 # Atlas
 
-**Open-source financial research with answers you can verify.**
+**Building the open-source standard for financial research for humans and AI agents.**
 
 Atlas traces financial numbers to their source filings, checks calculations independently, and tells you when the evidence is insufficient. Use it through a local web interface, CLI, or an MCP-compatible AI assistant.
 
