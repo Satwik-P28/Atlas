@@ -1,0 +1,23 @@
+name: Setup or documentation feedback
+description: Tell us where you got stuck, even if you are not a developer
+labels: ["documentation"]
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: What were you trying to do?
+      placeholder: Install Atlas, run the demo, connect MCP, or follow a guide.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened?
+      description: Include the confusing step, error or suggested correction.
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Platform and Python version (optional)
+      placeholder: Windows 11, Python 3.12
