@@ -14,7 +14,25 @@ concurrency:
   group: atlas-answer-collection-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  input-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify immutable source manifest and report collection readiness
+        env:
+          SEC_CONTACT: ${{ vars.ATLAS_SEC_USER_AGENT != '' }}
+        run: |
+          python -m unittest discover -s tests -p 'test_restore_frozen_answer_filings.py' -v
+          if [ "$SEC_CONTACT" != true ]; then
+            echo '::warning::Fresh SEC collection is BLOCKED: configure ATLAS_SEC_USER_AGENT. No new measurements were collected.'
+            echo 'Fresh SEC collection BLOCKED (no contact configured); offline archive analysis only.' >> "$GITHUB_STEP_SUMMARY"
+          fi
   collect:
+    if: vars.ATLAS_SEC_USER_AGENT != ''
+    needs: input-contract
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
