@@ -1,0 +1,52 @@
+name: Atlas issuer-cluster statistical analysis
+on:
+  schedule:
+    - cron: '35 */6 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/analyze_answer_semantics_pairs.py'
+      - '.github/workflows/research-answer-statistics.yml'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: atlas-answer-statistics-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  analyze:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify analyzer with archived paired development results
+        run: |
+          mkdir -p evidence
+          python scripts/analyze_answer_semantics_pairs.py --report artifacts/answer_semantics/holdout_development_iter5.json --questions fixtures/answer_semantics/holdout_questions.json --out evidence/archived-development-analysis.json
+      - name: Retrieve most recent completed collection
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          run=$(gh api "repos/$GH_REPO/actions/workflows/research-answer-collection.yml/runs?branch=main&status=completed&per_page=30" --jq '[.workflow_runs[] | select(.event == "schedule" or .event == "workflow_dispatch")][0].id // empty')
+          test -n "$run"
+          gh api "repos/$GH_REPO/actions/runs/$run" > evidence/collection-run.json
+          attempt=$(jq -r .run_attempt evidence/collection-run.json)
+          gh run download "$run" --repo "$GH_REPO" -n "atlas-answer-collection-$run-$attempt" -D "$RUNNER_TEMP/answers"
+          test "$(jq -r .head_sha evidence/collection-run.json)" = "$(jq -r .code_commit "$RUNNER_TEMP/answers/answer-results.json")"
+          expected=$(grep 'fixtures/answer_semantics/holdout_questions.json$' "$RUNNER_TEMP/answers/inputs.sha256" | cut -d ' ' -f1)
+          test "$expected" = "$(sha256sum fixtures/answer_semantics/holdout_questions.json | cut -d ' ' -f1)"
+      - name: Analyze issuer-level paired effects
+        if: github.event_name != 'pull_request'
+        run: python scripts/analyze_answer_semantics_pairs.py --report "$RUNNER_TEMP/answers/answer-results.json" --questions fixtures/answer_semantics/holdout_questions.json --out evidence/latest-development-analysis.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: atlas-answer-statistics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: evidence/
+          retention-days: 90
+          if-no-files-found: error

@@ -1,0 +1,48 @@
+name: Nightly contributor issue hygiene
+on:
+  schedule:
+    - cron: '41 4 * * *'
+  workflow_dispatch:
+permissions:
+  issues: write
+  contents: read
+concurrency:
+  group: contributor-issue-hygiene
+  cancel-in-progress: false
+jobs:
+  labels:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Ensure contributor label taxonomy exists without overwriting existing labels
+        run: |
+          set -euo pipefail
+          ensure() {
+            gh label create "$1" --color "$2" --description "$3" --repo "$GH_REPO" 2>/dev/null || {
+              gh label list --repo "$GH_REPO" --limit 1000 --json name --jq '.[].name' | grep -Fx -- "$1" >/dev/null
+            }
+          }
+          ensure 'good first issue' '7057ff' 'Small, scoped, documented task for first-time contributors'
+          ensure 'help wanted' '008672' 'Maintainer welcomes an external contribution'
+          ensure 'bug' 'd73a4a' 'Reproducible defect'
+          ensure 'documentation' '0075ca' 'Guides, examples, and technical documentation'
+          ensure 'research' '5319e7' 'Falsifiable research question or experiment'
+          ensure 'reproducibility' '1d76db' 'Reproduction and artifact integrity'
+          ensure 'verification' '0052cc' 'Independent correctness or evidence checks'
+          ensure 'benchmarking' '0e8a16' 'Measured performance or accuracy comparisons'
+          ensure 'math' 'c2e0c6' 'Mathematical methods and numerical correctness'
+          ensure 'data' 'bfdadc' 'Fixtures, provenance and data quality'
+          ensure 'design' 'f9d0c4' 'UX, accessibility and visual design'
+          ensure 'developer experience' 'd4c5f9' 'Setup, tooling and contribution workflow'
+      - name: Report actionable triage candidates, without modifying contributor issues
+        run: |
+          set -euo pipefail
+          {
+            echo '## Open issue triage'
+            echo 'Review scope, acceptance tests, labels, assignees and duplicates before changing issues.'
+            gh issue list --repo "$GH_REPO" --state open --limit 200 --json number,title,url,labels,assignees --jq '.[] | select((.labels | length) == 0) | "- [#" + (.number | tostring) + "](" + .url + ") " + .title' 
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -9,8 +9,12 @@
 import { chromium } from 'playwright'
 import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { execFileSync } from 'node:child_process'
 
 const BASE = process.env.ATLAS_BASE ?? 'http://127.0.0.1:3000'
+// Read the expected schema from the installed migration contract, not the server being tested.
+const EXPECTED_SCHEMA = Number(execFileSync(process.env.PYTHON ?? 'python', ['-c', 'from atlas.storage.migrations import LATEST_VERSION; print(LATEST_VERSION)'], { encoding: 'utf8' }).trim())
+if (!Number.isSafeInteger(EXPECTED_SCHEMA) || EXPECTED_SCHEMA < 1) throw new Error('invalid migration contract')
 const OUT = path.resolve(process.cwd(), '..', 'artifacts')
 const startedAt = Date.now()
 const problems = []
@@ -87,7 +91,7 @@ async function generate(target, { roe = '', coe = '', previous = null } = {}) {
 
 try {
   const health = await (await page.request.get(`${BASE}/api/health`)).json()
-  assert(health.schema_version === 13, `expected schema 13, found ${health.schema_version}`)
+  assert(health.schema_version === EXPECTED_SCHEMA, `expected schema ${EXPECTED_SCHEMA}, found ${health.schema_version}`)
 
   await page.goto(`${BASE}/equity`, { waitUntil: 'networkidle' })
   await page.getByRole('heading', { name: 'Source-grounded equity research' }).waitFor()

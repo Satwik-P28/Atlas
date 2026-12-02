@@ -213,10 +213,12 @@ jobs:
           echo "server did not become ready"; cat /tmp/atlas-serve.log; exit 1
       - name: Scenario A - real JPM evidence without a bundled market price
         run: |
+          set -euo pipefail
           cd web
           node e2e/phase9_2_jpm.mjs 2>&1 | tee /tmp/phase9_2_jpm_browser.log
       - name: Scenario B - synthetic ATLS market data, provenance and pin replay
         run: |
+          set -euo pipefail
           cd web
           node e2e/phase9_2_market.mjs 2>&1 | tee /tmp/phase9_2_market_browser.log
       - name: Upload browser artifacts and server log
