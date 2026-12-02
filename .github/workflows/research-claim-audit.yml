@@ -1,0 +1,37 @@
+name: Research independent claim arithmetic audit
+on:
+  schedule:
+    - cron: '53 8 * * 2'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'research-governance/reanalyze_claim.py'
+      - '.github/workflows/research-claim-audit.yml'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: claim-audit-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  reanalyze:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Arithmetic negative controls
+        run: python3 research-governance/reanalyze_claim.py --self-test
+      - name: Recompute issuer-paired accuracy from raw archived development records
+        run: |
+          mkdir -p evidence
+          python3 research-governance/reanalyze_claim.py --project Atlas
+          git rev-parse HEAD > evidence/auditor-commit.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: independent-claim-audit-${{ github.run_id }}-${{ github.run_attempt }}
+          path: evidence/
+          retention-days: 90
+          if-no-files-found: error

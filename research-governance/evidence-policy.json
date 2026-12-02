@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "project": "Atlas",
+  "queries": [
+    "parametric convex optimization sensitivity certificates decision perturbation",
+    "financial question answering SEC filings numerical reasoning evidence retrieval",
+    "point in time financial data revision leakage real time economic vintages",
+    "robust optimization decision stability certificates sensitivity analysis"
+  ],
+  "workflows": {
+    "reproduction": "research-reproduction.yml",
+    "benchmark": "research-answer-collection.yml",
+    "verification": "research-certificates.yml",
+    "statistics": "research-answer-statistics.yml",
+    "correctness": "research-verification.yml",
+    "fixtures": "research-fixture-integrity.yml"
+  },
+  "claim_levels": [
+    "exploratory",
+    "internally_reproduced",
+    "prospectively_confirmed",
+    "externally_replicated"
+  ],
+  "policy": {
+    "max_search_results": 8,
+    "max_runs_per_workflow": 15,
+    "production_events": [
+      "schedule",
+      "workflow_dispatch",
+      "workflow_run"
+    ],
+    "freshness_hours": 168,
+    "external_replication_requires_independent_researcher": true
+  }
+}
