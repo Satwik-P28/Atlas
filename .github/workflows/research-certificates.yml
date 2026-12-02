@@ -1,7 +1,7 @@
 name: Atlas adversarial certificate verification
 on:
   schedule:
-    - cron: '11 */4 * * *'
+    - cron: '11 */2 * * *'
   workflow_dispatch:
   pull_request:
     paths:
@@ -11,6 +11,7 @@ on:
       - 'tests/test_focus_certificate.py'
       - 'tests/test_decision_certificate.py'
       - 'tests/test_decision_certification.py'
+      - 'scripts/falsify_revision_certificates.py'
       - 'pyproject.toml'
 permissions:
   contents: read
@@ -61,6 +62,16 @@ jobs:
           assert cases, "no certificate tests ran"
           assert not any(case.find("skipped") is not None for case in cases), "certificate test skipped"
           PY
+      - name: Fresh seeded independent numerical falsification
+        env:
+          RUN_ID: ${{ github.run_id }}
+          EVENT: ${{ github.event_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          seed=$((RUN_ID % 2147483647))
+          if [ "$EVENT" = pull_request ]; then seed=20261202; fi
+          python scripts/falsify_revision_certificates.py --seed "$seed" --count 24 --out evidence/fresh-certificate-trials.json
       - name: Seal evidence
         if: always()
         run: |
