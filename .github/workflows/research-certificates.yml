@@ -1,0 +1,75 @@
+name: Atlas adversarial certificate verification
+on:
+  schedule:
+    - cron: '11 */4 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/research-certificates.yml'
+      - 'src/atlas/research/**'
+      - 'src/atlas/decision/**'
+      - 'tests/test_focus_certificate.py'
+      - 'tests/test_decision_certificate.py'
+      - 'tests/test_decision_certification.py'
+      - 'pyproject.toml'
+permissions:
+  contents: read
+concurrency:
+  group: atlas-certificates-${{ github.event_name == 'pull_request' && github.ref || 'scheduled' }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Record source, environment and fixture digests
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          git rev-parse HEAD > evidence/commit.txt
+          uname -a > evidence/kernel.txt
+          lscpu > evidence/cpu.txt
+          python -VV > evidence/python.txt
+          git ls-files -z fixtures pyproject.toml | xargs -0 -r sha256sum > evidence/inputs.sha256
+      - name: Install declared dependencies without caches
+        run: |
+          set -euo pipefail
+          python -m pip install -e '.[dev,terminal,optimization]' 2>&1 | tee evidence/install.log
+          python -m pip freeze --all > evidence/dependencies.txt
+      - name: Verify financial source and mathematical certificates
+        run: |
+          set -euo pipefail
+          python -c 'import scipy, osqp, clarabel'
+          python -m pytest tests/test_focus_certificate.py tests/test_decision_certificate.py tests/test_decision_certification.py --junitxml=evidence/certificates.xml 2>&1 | tee evidence/certificates.log
+      - name: Refuse skipped certificate verification
+        run: |
+          python - <<'PY'
+          import xml.etree.ElementTree as ET
+          root = ET.parse("evidence/certificates.xml").getroot()
+          cases = list(root.iter("testcase"))
+          assert cases, "no certificate tests ran"
+          assert not any(case.find("skipped") is not None for case in cases), "certificate test skipped"
+          PY
+      - name: Seal evidence
+        if: always()
+        run: |
+          mkdir -p evidence
+          (cd evidence && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: atlas-certificates-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.os }}
+          path: evidence/
+          retention-days: 90
+          if-no-files-found: error
