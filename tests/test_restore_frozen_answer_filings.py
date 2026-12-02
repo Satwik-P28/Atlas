@@ -1,0 +1,35 @@
+"""Offline negative controls for immutable SEC input restoration."""
+import hashlib
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
+import restore_frozen_answer_filings as restore
+
+class RestoreTests(unittest.TestCase):
+    def test_exact_bytes_and_changed_bytes(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            snapshots=root/"snapshots"
+            manifest=root/"manifest.json"
+            data=b"frozen"
+            acc="0000000001-22-000001"
+            row={"accession":acc,"snapshot":f"snapshots/{acc}.html","bytes":len(data),
+                 "document_sha256":hashlib.sha256(data).hexdigest(),
+                 "primary_document_url":"https://www.sec.gov/Archives/edgar/data/1/000000000122000001/test.htm"}
+            manifest.write_text(json.dumps({"filings":[row]}))
+            original=manifest.read_bytes()
+            with patch.multiple(restore, ROOT=root, MANIFEST=manifest, SNAPSHOTS=snapshots), patch.object(restore,"_user_agent",return_value="fixture"), patch.object(restore,"_get",return_value=data), patch.object(restore.time,"sleep"):
+                self.assertEqual(restore.main(),0)
+                dest=snapshots/(acc+".html")
+                self.assertEqual(dest.read_bytes(),data)
+                dest.write_bytes(b"tamper")
+                with self.assertRaises(ValueError): restore.main()
+                self.assertEqual(manifest.read_bytes(),original)
+    def test_missing_contact(self):
+        with patch.dict("os.environ",{"ATLAS_SEC_USER_AGENT":""}):
+            with self.assertRaises(SystemExit): restore._user_agent()
