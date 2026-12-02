@@ -25,8 +25,27 @@ jobs:
         run: |
           mkdir -p evidence
           python scripts/analyze_answer_semantics_pairs.py --report artifacts/answer_semantics/holdout_development_iter5.json --questions fixtures/answer_semantics/holdout_questions.json --out evidence/archived-development-analysis.json
+      - name: Record fresh collection readiness
+        env:
+          SEC_READY: ${{ vars.ATLAS_SEC_USER_AGENT != '' }}
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          ready = os.environ["SEC_READY"] == "true"
+          report = {
+              "fresh_collection_configured": ready,
+              "scope": "archive-only; no new empirical evidence" if not ready else "fresh collection must be independently verified",
+          }
+          Path("evidence/collection-readiness.json").write_text(json.dumps(report, indent=2) + "\n")
+          if not ready:
+              print("::warning::Fresh collection BLOCKED: ATLAS_SEC_USER_AGENT is not configured. Archived paired analysis only.")
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+                  summary.write("Fresh collection BLOCKED; only archived development results were analyzed.\n")
+          PY
       - name: Retrieve most recent completed collection
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && vars.ATLAS_SEC_USER_AGENT != ''
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -41,7 +60,7 @@ jobs:
           expected=$(grep 'fixtures/answer_semantics/holdout_questions.json$' "$RUNNER_TEMP/answers/inputs.sha256" | cut -d ' ' -f1)
           test "$expected" = "$(sha256sum fixtures/answer_semantics/holdout_questions.json | cut -d ' ' -f1)"
       - name: Analyze issuer-level paired effects
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && vars.ATLAS_SEC_USER_AGENT != ''
         run: python scripts/analyze_answer_semantics_pairs.py --report "$RUNNER_TEMP/answers/answer-results.json" --questions fixtures/answer_semantics/holdout_questions.json --out evidence/latest-development-analysis.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
