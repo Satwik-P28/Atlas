@@ -30,6 +30,26 @@ class RestoreTests(unittest.TestCase):
                 dest.write_bytes(b"tamper")
                 with self.assertRaises(ValueError): restore.main()
                 self.assertEqual(manifest.read_bytes(),original)
+    def test_larger_remote_response_is_diagnosed_but_never_installed(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            snapshots=root/"snapshots"
+            manifest=root/"manifest.json"
+            data=b"frozen"
+            acc="0000000001-22-000001"
+            row={"accession":acc,"snapshot":f"snapshots/{acc}.html","bytes":len(data),
+                 "document_sha256":hashlib.sha256(data).hexdigest(),
+                 "primary_document_url":"https://www.sec.gov/Archives/edgar/data/1/000000000122000001/test.htm"}
+            manifest.write_text(json.dumps({"filings":[row]}))
+            original=manifest.read_bytes()
+            with patch.multiple(restore, ROOT=root, MANIFEST=manifest, SNAPSHOTS=snapshots), patch.object(restore,"_user_agent",return_value="fixture"), patch.object(restore,"_get",return_value=data+b"changed") as fetch, patch.object(restore.time,"sleep"), patch("builtins.print") as output:
+                with self.assertRaisesRegex(ValueError,"frozen filing bytes unavailable or changed"): restore.main()
+                self.assertEqual(fetch.call_args.args[2],restore.MAX_BYTES)
+                diagnostic=json.loads(output.call_args.args[0])
+                self.assertEqual(diagnostic["observed_bytes"],len(data+b"changed"))
+                self.assertEqual(diagnostic["status"],"frozen_source_mismatch")
+                self.assertFalse((snapshots/(acc+".html")).exists())
+                self.assertEqual(manifest.read_bytes(),original)
     def test_missing_contact(self):
         with patch.dict("os.environ",{"ATLAS_SEC_USER_AGENT":""}):
             with self.assertRaises(SystemExit): restore._user_agent()

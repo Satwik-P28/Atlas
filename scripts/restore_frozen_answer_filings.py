@@ -29,9 +29,16 @@ def main():
         if destination.exists():
             data = destination.read_bytes()
         else:
-            data = _get(url, agent, size)
+            # Fetch at the original archive safety cap, not the expected length.
+            # The strict identity check below still rejects every changed byte.
+            data = _get(url, agent, MAX_BYTES)
             time.sleep(1.0)
-        if len(data) != size or hashlib.sha256(data).hexdigest() != row["document_sha256"]:
+        observed_sha = hashlib.sha256(data).hexdigest()
+        if len(data) != size or observed_sha != row["document_sha256"]:
+            detail = {"accession": accession, "expected_bytes": size, "observed_bytes": len(data),
+                      "expected_sha256": row["document_sha256"], "observed_sha256": observed_sha,
+                      "status": "frozen_source_mismatch", "scope": "no replacement or new evaluation permitted"}
+            print(json.dumps(detail, sort_keys=True), flush=True)
             raise ValueError(f"frozen filing bytes unavailable or changed: {accession}")
         if not destination.exists():
             temporary = destination.with_suffix(".tmp")
