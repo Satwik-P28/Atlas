@@ -1,12 +1,91 @@
 #!/usr/bin/env python3
 """Restore only the frozen filing bytes. Never rewrite gold, corpus or manifests."""
 import hashlib
+import os
 import json
 from pathlib import Path
 import re
 import time
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlunsplit
 from answer_semantics_holdout_corpus import ROOT, MANIFEST, SNAPSHOTS, MAX_BYTES, _get, _user_agent
+
+# Recovery is byte-exact, not semantic equivalence. The manifest is never edited.
+MAX_SUBMISSION_BYTES = 120 * 1024 * 1024
+MAX_BOUNDARY_BYTES = 32
+
+def exact_match(data, row):
+    return len(data) == row["bytes"] and hashlib.sha256(data).hexdigest() == row["document_sha256"]
+
+def boundary_candidates(data, expected_size):
+    """Remove only bounded outer CR/LF/space/tab framing; never alter body bytes."""
+    if len(data) == expected_size:
+        yield data
+        return
+    excess = len(data) - expected_size
+    if not 0 < excess <= MAX_BOUNDARY_BYTES:
+        return
+    for left in range(excess + 1):
+        right = excess - left
+        if data[:left].strip(b" \t\r\n") or (right and data[-right:].strip(b" \t\r\n")):
+            continue
+        yield data[left:len(data)-right if right else len(data)]
+
+def recover_candidate(data, row):
+    for candidate in boundary_candidates(data, row["bytes"]):
+        if exact_match(candidate, row):
+            return candidate
+    return None
+
+def submission_url(url, accession):
+    parsed = urlparse(url)
+    parent = parsed.path.rsplit("/", 1)[0]
+    if parent.rsplit("/", 1)[-1] != accession.replace("-", ""):
+        raise ValueError("primary document accession directory mismatch")
+    return urlunsplit(("https", "www.sec.gov", parent + "/" + accession + ".txt", "", ""))
+
+def extract_primary(submission, filename):
+    """Read the one named SEC SGML document; reject ambiguous framing."""
+    if not filename or not re.fullmatch(r"[A-Za-z0-9_.-]+", filename):
+        raise ValueError("invalid primary document filename")
+    matches=[]
+    for doc in re.finditer(rb"(?ms)^<DOCUMENT>\r?\n(.*?)^</DOCUMENT>\r?$", submission):
+        block=doc.group(1)
+        header, marker, body=block.partition(b"<TEXT>")
+        if not marker:
+            continue
+        names=re.findall(rb"(?m)^<FILENAME>([^\r\n]+)\r?$",header)
+        if names != [filename.encode("ascii")]:
+            continue
+        ends=list(re.finditer(rb"(?m)^</TEXT>\r?$",body))
+        if len(ends)!=1 or body[ends[0].end():].strip(b" \t\r\n"):
+            raise ValueError("ambiguous SEC primary text framing")
+        matches.append(body[:ends[0].start()])
+    if len(matches)!=1:
+        raise ValueError("primary filename absent or ambiguous in full SEC submission")
+    return matches[0]
+
+def recover_exact(url, row, agent, observed):
+    # Prefer exact original bytes recovered from a user-supplied local archive.
+    # A path is optional and never inferred from an untrusted manifest.
+    restored=recover_candidate(observed,row)
+    if restored is not None:
+        return restored, "primary_boundary_exact_hash"
+    # Full-submission SGML is an independently served representation of the
+    # same accession. Accept only the already committed original digest.
+    filename=urlparse(url).path.rsplit("/",1)[-1]
+    try:
+        full=_get(submission_url(url,row["accession"]),agent,MAX_SUBMISSION_BYTES)
+        time.sleep(1.0)
+        body=extract_primary(full,filename)
+        restored=recover_candidate(body,row)
+        if restored is not None:
+            return restored, "full_submission_exact_hash"
+        print(json.dumps({"accession":row["accession"],"status":"submission_candidate_mismatch",
+                          "candidate_bytes":len(body),"candidate_sha256":hashlib.sha256(body).hexdigest()},sort_keys=True),flush=True)
+    except (OSError,ValueError,SystemExit) as error:
+        print(json.dumps({"accession":row["accession"],"status":"full_submission_recovery_unavailable",
+                          "error_type":type(error).__name__},sort_keys=True),flush=True)
+    return None,None
 
 def main():
     agent = _user_agent()
@@ -26,13 +105,27 @@ def main():
         parsed = urlparse(url)
         if parsed.scheme != "https" or parsed.netloc != "www.sec.gov" or not parsed.path.startswith("/Archives/edgar/data/"):
             raise ValueError("unexpected filing origin")
+        recovery="local_snapshot"
         if destination.exists():
             data = destination.read_bytes()
         else:
-            # Fetch at the original archive safety cap, not the expected length.
-            # The strict identity check below still rejects every changed byte.
-            data = _get(url, agent, MAX_BYTES)
-            time.sleep(1.0)
+            archive=os.environ.get("ATLAS_FROZEN_SNAPSHOT_DIR")
+            archived=Path(archive)/(accession+".html") if archive else None
+            if archived is not None and archived.is_file():
+                if archived.stat().st_size != size:
+                    raise ValueError(f"local recovery archive length mismatch: {accession}")
+                data=archived.read_bytes()
+                recovery="local_recovery_archive"
+            else:
+                data=None
+            if data is None:
+                data = _get(url, agent, MAX_BYTES)
+                time.sleep(1.0)
+                recovery="primary_url"
+                if not exact_match(data,row):
+                    original,method=recover_exact(url,row,agent,data)
+                    if original is not None:
+                        data,recovery=original,method
         observed_sha = hashlib.sha256(data).hexdigest()
         if len(data) != size or observed_sha != row["document_sha256"]:
             detail = {"accession": accession, "expected_bytes": size, "observed_bytes": len(data),
@@ -44,7 +137,7 @@ def main():
             temporary = destination.with_suffix(".tmp")
             temporary.write_bytes(data)
             temporary.replace(destination)
-        print(f"verified {accession}: {size} bytes")
+        print(f"verified {accession}: {size} bytes ({recovery})")
     return 0
 if __name__ == "__main__":
     raise SystemExit(main())
