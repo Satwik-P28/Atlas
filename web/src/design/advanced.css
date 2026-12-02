@@ -408,7 +408,9 @@
   .wb-pane { flex-basis: auto !important; min-height: 240px; }
   .wb-splitter { flex-basis: 6px; }
   .std-header-row { flex-wrap: wrap; padding: var(--space-3) var(--space-4); }
-  .std-nav { order: 3; width: 100%; border-top: var(--hairline); padding-top: var(--space-2); }
+  .std-nav { order: 3; flex: 1 1 100%; min-width: 0; max-width: 100%; border-top: var(--hairline); padding-top: var(--space-2); }
+  .std-utilities { flex: 1 1 100%; min-width: 0; max-width: 100%; flex-wrap: wrap; margin-left: 0; }
+  .std-utilities > * { min-width: 0; max-width: 100%; }
   .std-search { width: min(220px, 44vw); }
   .std-content .page { padding: var(--space-4); }
 }
