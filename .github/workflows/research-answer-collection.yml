@@ -17,21 +17,28 @@ jobs:
   input-contract:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    outputs:
+      ready: ${{ steps.readiness.outputs.ready }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
       - name: Verify immutable source manifest and report collection readiness
+        id: readiness
         env:
-          SEC_CONTACT: ${{ vars.ATLAS_SEC_USER_AGENT != '' }}
+          SEC_CONTACT: ${{ secrets.ATLAS_SEC_USER_AGENT != '' || vars.ATLAS_SEC_USER_AGENT != '' }}
+          EVENT: ${{ github.event_name }}
         run: |
           python -m unittest discover -s tests -p 'test_restore_frozen_answer_filings.py' -v
-          if [ "$SEC_CONTACT" != true ]; then
+          ready=false
+          if [ "$SEC_CONTACT" = true ] && [ "$EVENT" != pull_request ]; then ready=true; fi
+          echo "ready=$ready" >> "$GITHUB_OUTPUT"
+          if [ "$ready" != true ]; then
             echo '::warning::Fresh SEC collection is BLOCKED: configure ATLAS_SEC_USER_AGENT. No new measurements were collected.'
             echo 'Fresh SEC collection BLOCKED (no contact configured); offline archive analysis only.' >> "$GITHUB_STEP_SUMMARY"
           fi
   collect:
-    if: vars.ATLAS_SEC_USER_AGENT != ''
+    if: needs.input-contract.outputs.ready == 'true'
     needs: input-contract
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -52,7 +59,7 @@ jobs:
           sha256sum fixtures/answer_semantics/holdout_questions.json artifacts/answer_semantics/holdout_evaluation.json > evidence/inputs.sha256
       - name: Restore exact frozen filing bytes (SEC fair-access identity required)
         env:
-          ATLAS_SEC_USER_AGENT: ${{ vars.ATLAS_SEC_USER_AGENT }}
+          ATLAS_SEC_USER_AGENT: ${{ secrets.ATLAS_SEC_USER_AGENT || vars.ATLAS_SEC_USER_AGENT }}
         run: python scripts/restore_frozen_answer_filings.py
       - name: Re-evaluate exposed development cohort without touching first-run artifact
         env:

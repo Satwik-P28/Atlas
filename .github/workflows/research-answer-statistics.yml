@@ -1,7 +1,11 @@
 name: Atlas issuer-cluster statistical analysis
 on:
   schedule:
-    - cron: '35 */6 * * *'
+    - cron: '35 5 * * *'
+  workflow_run:
+    workflows: ['Atlas exposed answer-semantics data collection']
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
   pull_request:
     paths:
@@ -15,6 +19,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   analyze:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.event != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -27,7 +32,7 @@ jobs:
           python scripts/analyze_answer_semantics_pairs.py --report artifacts/answer_semantics/holdout_development_iter5.json --questions fixtures/answer_semantics/holdout_questions.json --out evidence/archived-development-analysis.json
       - name: Record fresh collection readiness
         env:
-          SEC_READY: ${{ vars.ATLAS_SEC_USER_AGENT != '' }}
+          SEC_READY: ${{ secrets.ATLAS_SEC_USER_AGENT != '' || vars.ATLAS_SEC_USER_AGENT != '' }}
         shell: bash
         run: |
           python - <<'PY'
@@ -44,23 +49,46 @@ jobs:
               with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
                   summary.write("Fresh collection BLOCKED; only archived development results were analyzed.\n")
           PY
-      - name: Retrieve most recent completed collection
-        if: github.event_name != 'pull_request' && vars.ATLAS_SEC_USER_AGENT != ''
+      - name: Verify exact completed collection before downloading
+        id: collect
+        if: github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          TRIGGER_RUN: ${{ github.event.workflow_run.id }}
+          TRIGGER_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
         shell: bash
         run: |
-          run=$(gh api "repos/$GH_REPO/actions/workflows/research-answer-collection.yml/runs?branch=main&status=completed&per_page=30" --jq '[.workflow_runs[] | select(.event == "schedule" or .event == "workflow_dispatch")][0].id // empty')
-          test -n "$run"
+          echo ready=false >> "$GITHUB_OUTPUT"
+          run="$TRIGGER_RUN"
+          if [ "$EVENT" = workflow_dispatch ]; then
+            run=$(gh api "repos/$GH_REPO/actions/workflows/research-answer-collection.yml/runs?branch=main&status=completed&per_page=30" --jq '[.workflow_runs[] | select(.event == "schedule" or .event == "workflow_dispatch")][0].id // empty')
+          fi
+          if [ -z "$run" ]; then
+            echo 'No completed collection; archive-only analysis.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           gh api "repos/$GH_REPO/actions/runs/$run" > evidence/collection-run.json
           attempt=$(jq -r .run_attempt evidence/collection-run.json)
+          if [ "$EVENT" = workflow_run ]; then test "$attempt" = "$TRIGGER_ATTEMPT"; fi
+          test "$(jq -r .head_branch evidence/collection-run.json)" = main
+          if [ "$(jq -r .conclusion evidence/collection-run.json)" != success ]; then
+            echo 'Upstream collection did not pass; no new empirical analysis.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh api "repos/$GH_REPO/actions/runs/$run/attempts/$attempt/jobs?per_page=100" > evidence/collection-jobs.json
+          count=$(jq '[.jobs[] | select(.name=="collect" and .conclusion=="success")] | length' evidence/collection-jobs.json)
+          if [ "$count" -ne 1 ]; then
+            echo 'Collection job did not execute successfully (possibly blocked); archive-only analysis.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           gh run download "$run" --repo "$GH_REPO" -n "atlas-answer-collection-$run-$attempt" -D "$RUNNER_TEMP/answers"
           test "$(jq -r .head_sha evidence/collection-run.json)" = "$(jq -r .code_commit "$RUNNER_TEMP/answers/answer-results.json")"
-          expected=$(grep 'fixtures/answer_semantics/holdout_questions.json$' "$RUNNER_TEMP/answers/inputs.sha256" | cut -d ' ' -f1)
-          test "$expected" = "$(sha256sum fixtures/answer_semantics/holdout_questions.json | cut -d ' ' -f1)"
+          sha256sum --check --quiet "$RUNNER_TEMP/answers/inputs.sha256"
+          echo ready=true >> "$GITHUB_OUTPUT"
       - name: Analyze issuer-level paired effects
-        if: github.event_name != 'pull_request' && vars.ATLAS_SEC_USER_AGENT != ''
+        if: steps.collect.outputs.ready == 'true'
         run: python scripts/analyze_answer_semantics_pairs.py --report "$RUNNER_TEMP/answers/answer-results.json" --questions fixtures/answer_semantics/holdout_questions.json --out evidence/latest-development-analysis.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
