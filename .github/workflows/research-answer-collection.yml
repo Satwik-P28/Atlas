@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/workflows/research-answer-collection.yml'
       - 'src/atlas/research/answer_semantics.py'
+      - 'scripts/restore_frozen_answer_filings.py'
 permissions:
   contents: read
 concurrency:
@@ -31,6 +32,10 @@ jobs:
           git rev-parse HEAD > evidence/commit.txt
           uname -a > evidence/kernel.txt
           sha256sum fixtures/answer_semantics/holdout_questions.json artifacts/answer_semantics/holdout_evaluation.json > evidence/inputs.sha256
+      - name: Restore exact frozen filing bytes (SEC fair-access identity required)
+        env:
+          ATLAS_SEC_USER_AGENT: ${{ vars.ATLAS_SEC_USER_AGENT }}
+        run: python scripts/restore_frozen_answer_filings.py
       - name: Re-evaluate exposed development cohort without touching first-run artifact
         env:
           RUN_ID: ${{ github.run_id }}
