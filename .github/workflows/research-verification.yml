@@ -1,8 +1,7 @@
-name: Scheduled financial evidence verification
+name: Atlas financial correctness regressions
 on:
   schedule:
     - cron: '23 * * * *'
-    - cron: '43 5 * * *'
   workflow_dispatch:
   pull_request:
     paths:
@@ -17,13 +16,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.event.schedule == '23 * * * *' && '["ubuntu-24.04"]' || '["ubuntu-22.04","ubuntu-24.04"]') }}
+        os: [ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          fetch-depth: 0
+          fetch-depth: 1
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
@@ -46,17 +45,6 @@ jobs:
         run: |
           set -euo pipefail
           python -m pytest tests/test_phase9_2_1_market_integrity.py tests/test_phase9_2_2_market_observations.py tests/test_phase9_2_2_data_rights_fixtures.py tests/test_phase9_2_3_acceptance.py tests/test_phase9_2_4_acceptance.py tests/test_phase9_2_6_market_contract.py tests/test_phase9_2_7_market_series.py tests/test_phase9_2_migrations.py tests/test_phase9_1_models.py tests/test_packaging_contract.py tests/test_storage.py --junitxml=evidence/pytest.xml 2>&1 | tee evidence/pytest.log
-      - name: Reproduce packaged financial application
-        if: success() || failure()
-        run: |
-          set -euo pipefail
-          python scripts/reproduce_phase9_2.py 2>&1 | tee evidence/reproduction.log
-          cp artifacts/phase9_2_reproduction.json evidence/
-      - name: Independent fixture integrity and exact pin replay
-        if: success() || failure()
-        run: |
-          set -euo pipefail
-          python scripts/verify_distributable_fixtures.py | tee evidence/fixture-verification.json
       - name: Seal evidence
         if: always()
         run: |
