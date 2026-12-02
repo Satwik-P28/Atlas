@@ -3,6 +3,10 @@
 Atlas maps XBRL to a **closed registry** of 32 canonical concepts. Mapping is exact and
 auditable; nothing is inferred from name similarity.
 
+For definitions of the evidence-level terms used throughout these docs (accession,
+fiscal period, statement scope, currency, scale, restatement, certificate verification),
+see [`GLOSSARY.md`](GLOSSARY.md).
+
 ## 1. Policy
 
 1. Each concept lists acceptable source elements **in priority order**. The first element
