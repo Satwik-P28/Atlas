@@ -20,7 +20,8 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install pinned experimental signing library
-        run: python -m pip install --only-binary=:all: cryptography==47.0.0 cffi==2.0.0 pycparser==2.23
+        run: |
+          python -m pip install --only-binary=:all: cryptography==47.0.0 cffi==2.0.0 pycparser==2.23
       - name: Test exact inclusion and actual ML-DSA signatures
         run: |
           set -euo pipefail
