@@ -2,6 +2,9 @@ name: Experimental authenticated evidence snapshot oracle
 on:
   pull_request:
     paths: ['research/provenance/**', '.github/workflows/research-provenance.yml']
+  push:
+    branches: ['research/authenticated-snapshot-pilot-20261203']
+    paths: ['research/provenance/**', '.github/workflows/research-provenance.yml']
   workflow_dispatch:
 permissions:
   contents: read
