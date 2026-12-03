@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Restore only the frozen filing bytes. Never rewrite gold, corpus or manifests."""
 import hashlib
+import itertools
 import os
 import json
 from pathlib import Path
@@ -12,16 +13,27 @@ from answer_semantics_holdout_corpus import ROOT, MANIFEST, SNAPSHOTS, MAX_BYTES
 # Recovery is byte-exact, not semantic equivalence. The manifest is never edited.
 MAX_SUBMISSION_BYTES = 120 * 1024 * 1024
 MAX_BOUNDARY_BYTES = 32
+MAX_MISSING_BOUNDARY_BYTES = 2
 
 def exact_match(data, row):
     return len(data) == row["bytes"] and hashlib.sha256(data).hexdigest() == row["document_sha256"]
 
 def boundary_candidates(data, expected_size):
-    """Remove only bounded outer CR/LF/space/tab framing; never alter body bytes."""
+    """Try bounded outer whitespace framing; never alter body bytes."""
     if len(data) == expected_size:
         yield data
         return
     excess = len(data) - expected_size
+    if -MAX_MISSING_BOUNDARY_BYTES <= excess < 0:
+        # A served document may have lost outer whitespace. Enumerate at most
+        # 48 candidates (two bytes, four symbols, three boundary splits).
+        # Every candidate still requires the frozen length AND SHA-256.
+        missing = -excess
+        for symbols in itertools.product(b" \t\r\n", repeat=missing):
+            framing = bytes(symbols)
+            for left in range(missing + 1):
+                yield framing[:left] + data + framing[left:]
+        return
     if not 0 < excess <= MAX_BOUNDARY_BYTES:
         return
     for left in range(excess + 1):
