@@ -3,6 +3,17 @@ on:
   schedule:
     - cron: '11 */2 * * *'
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/research-certificates.yml'
+      - 'src/atlas/research/**'
+      - 'src/atlas/decision/**'
+      - 'tests/test_focus_certificate.py'
+      - 'tests/test_decision_certificate.py'
+      - 'tests/test_decision_certification.py'
+      - 'scripts/falsify_revision_certificates.py'
+      - 'pyproject.toml'
   pull_request:
     paths:
       - '.github/workflows/research-certificates.yml'
