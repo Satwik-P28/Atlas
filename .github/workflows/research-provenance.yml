@@ -21,12 +21,25 @@ jobs:
           python-version: '3.12'
       - name: Install pinned experimental signing library
         run: |
-          python -m pip install --only-binary=:all: cryptography==47.0.0 cffi==2.0.0 pycparser==2.23
+          set -euo pipefail
+          mkdir -p evidence
+          python -m pip install --only-binary=:all: cryptography==50.0.2 cffi==2.0.0 pycparser==2.23
+          python - <<'PY' 2>&1 | tee evidence/backend.log
+          import cryptography
+          from cryptography.hazmat.backends.openssl.backend import backend
+          from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey
+          print(cryptography.__version__, backend.openssl_version_text(), flush=True)
+          key = MLDSA65PrivateKey.generate()
+          signature = key.sign(b"experimental preflight")
+          key.public_key().verify(signature, b"experimental preflight")
+          assert len(signature) == 3309
+          print("ML-DSA-65 actual sign/verify preflight passed")
+          PY
       - name: Test exact inclusion and actual ML-DSA signatures
         run: |
           set -euo pipefail
           mkdir -p evidence
-          python research/provenance/snapshot.py --out evidence/results.json | tee evidence/test.log
+          python research/provenance/snapshot.py --out evidence/results.json 2>&1 | tee evidence/test.log
           python -m pip freeze --all > evidence/dependencies.txt
           git rev-parse HEAD > evidence/execution.txt
           uname -a > evidence/environment.txt
