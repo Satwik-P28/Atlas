@@ -8,6 +8,7 @@ on:
       - '.github/workflows/research-answer-collection.yml'
       - 'src/atlas/research/answer_semantics.py'
       - 'scripts/restore_frozen_answer_filings.py'
+      - 'tests/test_restore_frozen_answer_filings.py'
 permissions:
   contents: read
 concurrency:
@@ -33,7 +34,9 @@ jobs:
           ready=false
           if [ "$SEC_CONTACT" = true ] && [ "$EVENT" != pull_request ]; then ready=true; fi
           echo "ready=$ready" >> "$GITHUB_OUTPUT"
-          if [ "$ready" != true ]; then
+          if [ "$EVENT" = pull_request ]; then
+            echo 'PR: offline input-contract tests only; no SEC collection attempted.' >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$ready" != true ]; then
             echo '::warning::Fresh SEC collection is BLOCKED: configure ATLAS_SEC_USER_AGENT. No new measurements were collected.'
             echo 'Fresh SEC collection BLOCKED (no contact configured); offline archive analysis only.' >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -60,7 +63,10 @@ jobs:
       - name: Restore exact frozen filing bytes (SEC fair-access identity required)
         env:
           ATLAS_SEC_USER_AGENT: ${{ secrets.ATLAS_SEC_USER_AGENT || vars.ATLAS_SEC_USER_AGENT }}
-        run: python scripts/restore_frozen_answer_filings.py
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/restore_frozen_answer_filings.py 2>&1 | tee evidence/frozen-restore.log
       - name: Re-evaluate exposed development cohort without touching first-run artifact
         env:
           RUN_ID: ${{ github.run_id }}
