@@ -57,6 +57,16 @@ class RestoreTests(unittest.TestCase):
         self.assertEqual(restore.recover_candidate(b"\r\n"+data+b"\n",row),data)
         self.assertIsNone(restore.recover_candidate(b"\r\n"+b"changed!\nbody"+b"\n",row))
         self.assertIsNone(restore.recover_candidate(b"X"+data,row))
+    def test_missing_boundary_recovery_is_bounded_and_hash_exact(self):
+        body=b"<html>original</html>"
+        for data in (b"\r\n"+body, body+b"\r\n", b"\n"+body+b"\t", body+b" "):
+            row={"bytes":len(data),"document_sha256":hashlib.sha256(data).hexdigest()}
+            self.assertEqual(restore.recover_candidate(body,row),data)
+            self.assertIsNone(restore.recover_candidate(body.replace(b"original",b"modified"),row))
+        data=b"\n\n\n"+body
+        row={"bytes":len(data),"document_sha256":hashlib.sha256(data).hexdigest()}
+        self.assertIsNone(restore.recover_candidate(body,row))
+        self.assertEqual(len(list(restore.boundary_candidates(body,len(body)+2))),48)
     def test_full_submission_recovery(self):
         data=b"<html>original</html>"
         acc="0000000001-22-000001"
