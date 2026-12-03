@@ -1,7 +1,7 @@
 name: Atlas adversarial certificate verification
 on:
   schedule:
-    - cron: '11 */2 * * *'
+    - cron: '7,37 * * * *'
   workflow_dispatch:
   push:
     branches: [main]
@@ -13,6 +13,7 @@ on:
       - 'tests/test_decision_certificate.py'
       - 'tests/test_decision_certification.py'
       - 'scripts/falsify_revision_certificates.py'
+      - 'scripts/falsify_rational_certificates.py'
       - 'pyproject.toml'
   pull_request:
     paths:
@@ -23,6 +24,7 @@ on:
       - 'tests/test_decision_certificate.py'
       - 'tests/test_decision_certification.py'
       - 'scripts/falsify_revision_certificates.py'
+      - 'scripts/falsify_rational_certificates.py'
       - 'pyproject.toml'
 permissions:
   contents: read
@@ -83,6 +85,17 @@ jobs:
           seed=$((RUN_ID % 2147483647))
           if [ "$EVENT" = pull_request ]; then seed=20261202; fi
           python scripts/falsify_revision_certificates.py --seed "$seed" --count 24 --out evidence/fresh-certificate-trials.json
+      - name: Independently check exact rational diagonal certificates and conditioning
+        env:
+          RUN_ID: ${{ github.run_id }}
+          EVENT: ${{ github.event_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          seed=$((RUN_ID % 2147483647))
+          if [ "$EVENT" = pull_request ]; then seed=20261203; fi
+          python scripts/falsify_rational_certificates.py --self-test
+          python scripts/falsify_rational_certificates.py --seed "$seed" --out evidence/rational-certificate-trials.json
       - name: Seal evidence
         if: always()
         run: |
