@@ -1,7 +1,6 @@
 name: Atlas exposed answer-semantics data collection
 on:
-  schedule:
-    - cron: '5 */6 * * *'
+  # Live external acquisition is explicitly manual while offline research is prioritized.
   workflow_dispatch:
   pull_request:
     paths:
@@ -29,11 +28,14 @@ jobs:
           SEC_CONTACT: ${{ secrets.ATLAS_SEC_USER_AGENT != '' || vars.ATLAS_SEC_USER_AGENT != '' }}
           EVENT: ${{ github.event_name }}
         run: |
+          set -euo pipefail
           python -m unittest discover -s tests -p 'test_restore_frozen_answer_filings.py' -v
           ready=false
-          if [ "$SEC_CONTACT" = true ] && [ "$EVENT" != pull_request ]; then ready=true; fi
+          if [ "$SEC_CONTACT" = true ] && [ "$EVENT" = workflow_dispatch ]; then ready=true; fi
           echo "ready=$ready" >> "$GITHUB_OUTPUT"
-          if [ "$ready" != true ]; then
+          if [ "$EVENT" = pull_request ]; then
+            echo "Offline PR input-contract validation; live collection not requested." >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$ready" != true ]; then
             echo '::warning::Fresh SEC collection is BLOCKED: configure ATLAS_SEC_USER_AGENT. No new measurements were collected.'
             echo 'Fresh SEC collection BLOCKED (no contact configured); offline archive analysis only.' >> "$GITHUB_STEP_SUMMARY"
           fi
