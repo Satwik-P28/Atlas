@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "task": {
+    "id": "RQ-ATLAS-001",
+    "issue": 73,
+    "base_sha": "a6b0f12e03da12361dd877494f7c8465041751be",
+    "branch": "research/regret-evidence-card-20261203",
+    "path": "docs/research/regret-locality-claim-card.md"
+  },
+  "protocol": {
+    "hypothesis": "Local regret estimate can miss global worst case; separate bounded box witness from known midpoint approximation and global regret algorithms.",
+    "scope": "Exact rational synthetic box with fixed zero slack costs; existing data only, no general novelty or investment claim.",
+    "baseline": "One-hop local estimate and exact global enumeration.",
+    "oracle": "Independent rational vertex enumeration and separable continuous lower bound.",
+    "acceptance": "Reconstruct 2/5 local, 4/5 global, 12/25 continuous optimum; cite actual closest primary prior art and state limits.",
+    "budget": "One evidence dossier and bounded exact replay.",
+    "partition": "Existing synthetic development evidence only.",
+    "stopping_rule": "Stop at evidence-linked dossier with explicit novelty disposition and missing baseline.",
+    "reproduction": "Run scripts/falsify_regret_locality.py, inspect #72 and exact artifact 15746290965; separate review of sources."
+  },
+  "events": [
+    {
+      "seq": 1,
+      "state": "PROPOSED",
+      "actor": "manager",
+      "next_action": "Assign scoped research task"
+    },
+    {
+      "seq": 2,
+      "state": "ASSIGNED",
+      "actor": "manager",
+      "owner": "publication",
+      "next_action": "Read linked issue and latest receipts, then resume exact scoped work branch and path."
+    }
+  ]
+}
