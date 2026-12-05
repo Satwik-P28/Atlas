@@ -46,6 +46,8 @@ jobs:
         run: python -m compileall -q src scripts tests
       - name: Run backend suite
         run: python -m pytest
+      - name: Publish matched temporal SQL benchmark receipt
+        run: python -m pytest -s tests/test_phase9_5_knowledge.py::test_weighted_fts_rank_development_benchmark
       - name: Build deterministic reference database
         run: |
           python scripts/build_phase9_db.py --db var/phase9.db --force
