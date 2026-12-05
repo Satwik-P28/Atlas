@@ -366,3 +366,100 @@ def test_answer_normalisation_matches_reference_formatting():
     assert not answer_present("1577", "net sales of 15770 million")
     # Scaling is never inferred: "$1.58 billion" must not match "1580".
     assert not answer_present("$1.58 billion", "revenue of 1580 million")
+
+
+def test_weighted_fts_rank_alias_matches_explicit_bm25_with_temporal_filters(db: Database):
+    """Research control: FTS5 rank alias must match weighted BM25, including ties."""
+    _ingest(db, accession="0000000001-24-000101", html=DOC_A)
+    _ingest(db, accession="0000000001-25-000102", html=DOC_B, filed="2025-03-01",
+            accepted="2025-03-01T12:00:00.000Z")
+    _ingest(db, accession="0000000002-24-000103", html=DOC_A, issuer=ISSUER_B)
+    # Both arms retain global FTS statistics, eligibility filtering before LIMIT,
+    # identical weights, and a deterministic final tie breaker.
+    template = (
+        "SELECT u.unit_id, d.issuer_id, d.availability_time, {score} AS score "
+        "FROM knowledge_fts JOIN knowledge_unit u ON u.unit_id = knowledge_fts.unit_id "
+        "JOIN knowledge_document d ON d.document_id = u.document_id "
+        "WHERE knowledge_fts MATCH ? {rank_config} AND d.status='indexed' "
+        "AND d.issuer_id=? AND d.availability_time<=? "
+        "ORDER BY score, d.availability_time DESC, u.ordinal, u.unit_id LIMIT ?"
+    )
+    for query in ('"customer"', '"risk" OR "sales"', '"doesnotexistzzzz"'):
+        for cutoff in ("2023-01-01T00:00:00Z", "2024-06-01T00:00:00Z",
+                       "2026-01-01T00:00:00Z"):
+            for issuer in (ISSUER, ISSUER_B):
+                for k in (1, 5, 50):
+                    args = (query, issuer, cutoff, k)
+                    baseline = db.query(template.format(score="bm25(knowledge_fts, 1.0, 4.0, 2.0)",
+                                                        rank_config=""), args)
+                    alternative = db.query(template.format(score="knowledge_fts.rank",
+                                                          rank_config="AND rank MATCH 'bm25(1.0, 4.0, 2.0)'"), args)
+                    assert [dict(row) for row in alternative] == [dict(row) for row in baseline]
+                    assert all(row["issuer_id"] == issuer and row["availability_time"] <= cutoff
+                               for row in alternative)
+    # Guard against vacuous equality: the real query must return evidence.
+    assert db.query(template.format(score="bm25(knowledge_fts, 1.0, 4.0, 2.0)", rank_config=""),
+                    ('"customer"', ISSUER, "2026-01-01T00:00:00Z", 5))
+
+
+def test_weighted_fts_rank_development_benchmark(db: Database):
+    """Bounded synthetic corpus; measure query time including SQL joins and snippets."""
+    import json
+    import random
+    import sqlite3
+    import statistics
+    import time
+
+    for i in range(60):
+        year = 2024 if i < 30 else 2025
+        issuer = ISSUER if i % 2 else ISSUER_B
+        html = DOC_A.replace("</body>", "".join(
+            f"<p>Segment {i} operating expense {i*j+1}; customer risk and revenue analysis "
+            f"for fiscal {year}. Contract disclosure number {j}.</p>"
+            for j in range(24)) + "</body>")
+        _ingest(db, accession=f"000000000{1 if issuer == ISSUER else 2}-{year%100:02d}-{i+200:06d}",
+                html=html, issuer=issuer, filed=f"{year}-03-01",
+                accepted=f"{year}-03-01T12:00:00Z")
+    template = (
+        "SELECT u.unit_id, u.sha256, d.issuer_id, d.availability_time, {score} AS score, "
+        "snippet(knowledge_fts, 0, '⟦', '⟧', '…', 28) AS matched "
+        "FROM knowledge_fts JOIN knowledge_unit u ON u.unit_id=knowledge_fts.unit_id "
+        "JOIN knowledge_document d ON d.document_id=u.document_id "
+        "WHERE knowledge_fts MATCH ? {config} AND d.status='indexed' "
+        "AND d.issuer_id=? AND d.availability_time<=? "
+        "ORDER BY score, d.availability_time DESC, u.ordinal, u.unit_id LIMIT ?"
+    )
+    sql = {
+        "explicit": template.format(score="bm25(knowledge_fts, 1.0, 4.0, 2.0)", config=""),
+        "rank": template.format(score="knowledge_fts.rank", config="AND rank MATCH 'bm25(1.0, 4.0, 2.0)'"),
+    }
+    cases = [(query, issuer, cutoff, k)
+             for query in ('"customer"', '"risk" OR "sales"', '"segment" AND "expense"', '"unmatchedzzzz"')
+             for issuer in (ISSUER, ISSUER_B)
+             for cutoff in ("2024-06-01T00:00:00Z", "2026-01-01T00:00:00Z")
+             for k in (5, 20)]
+    for args in cases:
+        assert [dict(r) for r in db.query(sql["explicit"], args)] == [dict(r) for r in db.query(sql["rank"], args)]
+    order = [(i, rep) for i in range(len(cases)) for rep in range(3)]
+    random.Random(20261205).shuffle(order)
+    rows = []
+    for ordinal, (i, rep) in enumerate(order):
+        labels = ["explicit", "rank"] if ordinal % 2 else ["rank", "explicit"]
+        elapsed, outputs = {}, {}
+        for label in labels:
+            t = time.perf_counter_ns()
+            outputs[label] = [dict(r) for r in db.query(sql[label], cases[i])]
+            elapsed[label] = time.perf_counter_ns() - t
+        assert outputs["explicit"] == outputs["rank"]
+        assert all(r["issuer_id"] == cases[i][1] and r["availability_time"] <= cases[i][2]
+                   for r in outputs["rank"])
+        rows.append({"case": i, "rep": rep, "matches": len(outputs["rank"]), **elapsed})
+    assert any(r["matches"] for r in rows)
+    plans = {label: [dict(r) for r in db.query("EXPLAIN QUERY PLAN " + query, cases[0])]
+             for label, query in sql.items()}
+    print("ATLAS_RANK_BENCHMARK", json.dumps({
+        "scope": "synthetic in-memory SQL benchmark; not real financial QA or production latency",
+        "sqlite": sqlite3.sqlite_version, "cases": len(cases), "paired_runs": len(rows),
+        "indexed_units": db.scalar("SELECT count(*) FROM knowledge_unit"),
+        "median_ns": {label: statistics.median(r[label] for r in rows) for label in sql},
+        "plans": plans, "rows": rows}, sort_keys=True))
