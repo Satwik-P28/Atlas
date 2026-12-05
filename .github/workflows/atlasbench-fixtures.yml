@@ -1,0 +1,17 @@
+name: AtlasBench fixture validation
+on:
+  pull_request:
+    paths:
+      - 'benchmarks/atlasbench/**'
+      - '.github/workflows/atlasbench-fixtures.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: node benchmarks/atlasbench/generate.mjs --check
+      - run: python -m unittest discover -s benchmarks/atlasbench -p 'test_*.py'
