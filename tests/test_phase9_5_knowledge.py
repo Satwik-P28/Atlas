@@ -366,3 +366,37 @@ def test_answer_normalisation_matches_reference_formatting():
     assert not answer_present("1577", "net sales of 15770 million")
     # Scaling is never inferred: "$1.58 billion" must not match "1580".
     assert not answer_present("$1.58 billion", "revenue of 1580 million")
+
+
+def test_weighted_fts_rank_alias_matches_explicit_bm25_with_temporal_filters(db: Database):
+    """Research control: FTS5 rank alias must match weighted BM25, including ties."""
+    _ingest(db, accession="0000000001-24-000101", html=DOC_A)
+    _ingest(db, accession="0000000001-25-000102", html=DOC_B, filed="2025-03-01",
+            accepted="2025-03-01T12:00:00.000Z")
+    _ingest(db, accession="0000000002-24-000103", html=DOC_A, issuer=ISSUER_B)
+    # Both arms retain global FTS statistics, eligibility filtering before LIMIT,
+    # identical weights, and a deterministic final tie breaker.
+    template = (
+        "SELECT u.unit_id, d.issuer_id, d.availability_time, {score} AS score "
+        "FROM knowledge_fts JOIN knowledge_unit u ON u.unit_id = knowledge_fts.unit_id "
+        "JOIN knowledge_document d ON d.document_id = u.document_id "
+        "WHERE knowledge_fts MATCH ? {rank_config} AND d.status='indexed' "
+        "AND d.issuer_id=? AND d.availability_time<=? "
+        "ORDER BY score, d.availability_time DESC, u.ordinal, u.unit_id LIMIT ?"
+    )
+    for query in ('"customer"', '"risk" OR "sales"', '"doesnotexistzzzz"'):
+        for cutoff in ("2023-01-01T00:00:00Z", "2024-06-01T00:00:00Z",
+                       "2026-01-01T00:00:00Z"):
+            for issuer in (ISSUER, ISSUER_B):
+                for k in (1, 5, 50):
+                    args = (query, issuer, cutoff, k)
+                    baseline = db.query(template.format(score="bm25(knowledge_fts, 1.0, 4.0, 2.0)",
+                                                        rank_config=""), args)
+                    alternative = db.query(template.format(score="knowledge_fts.rank",
+                                                          rank_config="AND rank MATCH 'bm25(1.0, 4.0, 2.0)'"), args)
+                    assert [dict(row) for row in alternative] == [dict(row) for row in baseline]
+                    assert all(row["issuer_id"] == issuer and row["availability_time"] <= cutoff
+                               for row in alternative)
+    # Guard against vacuous equality: the real query must return evidence.
+    assert db.query(template.format(score="bm25(knowledge_fts, 1.0, 4.0, 2.0)", rank_config=""),
+                    ('"customer"', ISSUER, "2026-01-01T00:00:00Z", 5))
