@@ -28,11 +28,12 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install lxml==6.0.2 zstandard==0.25.0
       - run: python -m unittest discover -s benchmarks/atlasbench -p 'test_*pilot.py'
+      - run: python -m unittest discover -s benchmarks/atlasbench -p test_compact_index.py
       - name: Measure lossless source storage and passage reconstruction
         run: PYTHONPATH="$PWD/_cdg_reference" python benchmarks/atlasbench/fulltext_pilot.py --out "$RUNNER_TEMP/cdg-source-report.json" --compression-root "$RUNNER_TEMP/cdg-source-stores"
       - uses: actions/upload-artifact@v4
         with:
-          name: atlasbench-cdg-source-derived-report
+          name: atlasbench-cdg-compact-index-report
           path: ${{ runner.temp }}/cdg-source-report.json
           if-no-files-found: error
           retention-days: 30
