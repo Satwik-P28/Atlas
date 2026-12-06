@@ -121,5 +121,5 @@ for(let i=0;i<raws.length;i++){
   const s=strata[label]??={records:0,bytes:0,eligible:0,min_bytes:raw.length,max_bytes:0};
   s.records++;s.bytes+=raw.length;s.eligible+=fold(raw)?1:0;s.min_bytes=Math.min(s.min_bytes,raw.length);s.max_bytes=Math.max(s.max_bytes,raw.length);
 }
-const report={strata,nonempty_financials:doc.nonempty_financials??null,discovered_issuers:doc.discovered_issuers??null,schema:"atlas.mcp.folding.benchmark.v1",node:process.version,versions:process.versions,source_sha256:hash(original).toString("hex"),kind,...benchmark(raws)};
+const report={strata,nonempty_financials:doc.nonempty_financials??null,evidence_cells:doc.evidence_cells??null,database_identity_verified:doc.database_identity_verified??null,discovered_issuers:doc.discovered_issuers??null,schema:"atlas.mcp.folding.benchmark.v1",node:process.version,versions:process.versions,source_sha256:hash(original).toString("hex"),kind,...benchmark(raws)};
 fs.writeFileSync(output,JSON.stringify(report,null,2)+"\n");console.log(JSON.stringify(report));
