@@ -7,12 +7,12 @@ def run(atlas, output):
         db=Path(tmp)/"demo.db"
         env={k:v for k,v in os.environ.items() if k not in {"ATLAS_DB","PYTHONPATH","PYTHONHOME"}}
         fixtures=Path(__file__).resolve().parents[2]/"fixtures"
-        demo=subprocess.run([atlas,"demo","--db-path",str(db),"--fixtures",str(fixtures)],env=env,timeout=180,capture_output=True)
+        demo=subprocess.run([atlas,"--db",str(db),"demo","--fixtures",str(fixtures),"--keep"],env=env,timeout=180,capture_output=True)
         if demo.returncode:
             raise RuntimeError(f"offline demo failed ({demo.returncode}): {demo.stderr.decode(errors='replace')[-4000:]}\n{demo.stdout.decode(errors='replace')[-2000:]}")
         if not db.is_file():raise RuntimeError("demo database missing")
         with tempfile.TemporaryFile() as err:
-            p=subprocess.Popen([atlas,"mcp","--db-path",str(db)],env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=err)
+            p=subprocess.Popen([atlas,"--db",str(db),"mcp"],env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=err)
             q=queue.Queue(maxsize=16); records=[]
             def read():
                 try:
@@ -43,11 +43,16 @@ def run(atlas, output):
                 assert init["result"]["serverInfo"]["name"]=="atlas"
                 send(dict(jsonrpc="2.0",method="notifications/initialized"))
                 tools={t["name"] for t in request("tools/list",{})["result"]["tools"]}
+                health=request("tools/call",{"name":"inspect_data_health","arguments":{}})
+                assert health["result"]["isError"] is False
+                h=health["result"]["structuredContent"]
+                if Path(h["database"]).resolve()!=db.resolve():raise RuntimeError("MCP is connected to wrong database")
+                if h["counts"].get("issuer",0)<1:raise RuntimeError("demo database lacks issuers")
                 discovery=request("tools/call",{"name":"search_companies","arguments":{"limit":50}})
                 assert discovery["result"]["isError"] is False
                 issuers=sorted({x["issuer_id"] for x in discovery["result"]["structuredContent"]["items"]})
                 if not issuers:raise RuntimeError("no fixture issuers")
-                plan=[("inspect_data_health",{})]
+                plan=[]
                 for company in ("Apple","Atlas","NOSUCHTICKER"):
                     for limit in (1,5,20):
                         plan.append(("search_companies",{"q":company,"limit":limit}))
@@ -74,7 +79,7 @@ def run(atlas, output):
                         if any(row.get("cells") for row in rows):nonempty_financials+=1
                 if not nonempty_financials:raise RuntimeError("no nonempty successful financial statements")
                 assert any(r["is_error"] is True for r in records)
-                report=dict(fixture=False,server=init["result"]["serverInfo"],protocol=init["result"]["protocolVersion"],nonempty_financials=nonempty_financials,discovered_issuers=len(issuers),records=records)
+                report=dict(fixture=False,server=init["result"]["serverInfo"],protocol=init["result"]["protocolVersion"],nonempty_financials=nonempty_financials,discovered_issuers=len(issuers),database_identity_verified=True,records=records)
                 fd=os.open(output,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
                 with os.fdopen(fd,"w") as f:json.dump(report,f)
                 print("captured",len(records),"responses")
