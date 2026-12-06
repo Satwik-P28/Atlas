@@ -22,3 +22,5 @@ jobs:
       - run: python benchmarks/atlasbench/verify_real_dev.py
       - run: python benchmarks/atlasbench/verify_expanded_dev.py
       - run: python benchmarks/atlasbench/evaluate.py self-test
+      - name: Record source-driven baseline results
+        run: python benchmarks/atlasbench/structured_baseline.py | tee -a "$GITHUB_STEP_SUMMARY"
