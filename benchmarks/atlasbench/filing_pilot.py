@@ -17,7 +17,10 @@ ROOT=Path(__file__).resolve().parents[2]
 DIR=Path(__file__).resolve().parent
 X="http://www.xbrl.org/2003/instance"
 IX={"http://www.xbrl.org/2013/inlineXBRL","http://www.xbrl.org/2008/inlineXBRL"}
-GAAP=re.compile(r"https?://fasb\.org/us-gaap/\d{4}(?:-\d{2}-\d{2})?$")
+# Historic standard namespaces; do not accept arbitrary issuer extensions.
+# Reference: https://xbrl.us/xbrl-taxonomy/2009-us-gaap/
+# Reference: https://xbrl.us/xbrl-taxonomy/2011-us-gaap/
+GAAP=re.compile(r"(?:https?://(?:xbrl\.)?fasb\.org/us-gaap/\d{4}(?:-\d{2}-\d{2})?|http://taxonomies\.xbrl\.us/us-gaap/2009-01-31|http://xbrl\.us/us-gaap/2008-03-31)$")
 TICKERS=("CAT","JPM","KO","XOM")
 EXPANSION=("AAPL","MSFT","WMT","GOOGL","AMZN","COST","CVX","DE","GS","IBM","JNJ","META","NVDA","PEP","PFE","UNH")
 def sha(b): return hashlib.sha256(b).hexdigest()
