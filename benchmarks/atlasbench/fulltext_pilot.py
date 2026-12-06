@@ -41,11 +41,12 @@ def query_expr(q):
     tokens=list(dict.fromkeys(re.findall(r"[A-Za-z0-9]+",q.lower())))
     return " OR ".join('"'+t+'"' for t in tokens)
 
-def run(out,agent):
+def run(out,agent,compression_root=None):
     _,docs=plan(tuple(t for t in TICKERS+EXPANSION if t!="IBM"),2)
     db=sqlite3.connect(":memory:")
     db.execute("CREATE VIRTUAL TABLE content USING fts5(pid UNINDEXED, accession UNINDEXED, body, metadata)")
     questions=[]; manifest=[]; counts=Counter(); corpus_hash=hashlib.sha256()
+    source_docs={}; passage_map={}; ranked_queries=[]
     for d in docs:
         counts["planned_documents"]+=1
         try:
@@ -57,6 +58,14 @@ def run(out,agent):
             if not words: raise ValueError("empty visible document")
             local=list(chunks(words))
             prefix=d["accession"]+":"
+            if compression_root is not None:
+                offsets=[0]
+                for word in words: offsets.append(offsets[-1]+len(word.encode("utf-8"))+1)
+                source_docs[d["accession"]]=" ".join(words).encode("utf-8")
+                for start,end,body in local:
+                    a,b=offsets[start],offsets[end]-1
+                    if source_docs[d["accession"]][a:b]!=body.encode("utf-8"): raise ValueError("passage byte offset mismatch")
+                    passage_map[prefix+str(start)]=(d["accession"],a,b)
             db.executemany("INSERT INTO content VALUES (?,?,?,?)",((prefix+str(start),d["accession"],body,d["ticker"]+" CIK "+d["cik"]+" filing date "+d["filed"]) for start,end,body in local))
             for start,end,body in local:
                 corpus_hash.update((prefix+str(start)+" "+body+"\n").encode())
@@ -89,6 +98,7 @@ def run(out,agent):
             if constrained: sql+=" AND accession=?";args.append(q["accession"])
             sql+=" ORDER BY bm25(content),pid LIMIT 20"
             got=[r[0] for r in db.execute(sql,args)]
+            if compression_root is not None and name=="global_metadata": ranked_queries.append((q["id"],got))
             ranks=[i+1 for i,p in enumerate(got) if p in q["qrels"]]
             first=min(ranks,default=100)
             for k in [1,5,10,20]: agg[f"hit_at_{k}"]+=first<=k
@@ -96,10 +106,16 @@ def run(out,agent):
             per_issuer[q["issuer"]][0]+=first<=10;per_issuer[q["issuer"]][1]+=1
         metrics[name]={**{k:v/len(questions) for k,v in agg.items()},"issuer_macro_hit_at_10":sum(a/b for a,b in per_issuer.values())/len(per_issuer),"seconds":time.perf_counter()-t0}
     report={"scope":"format-selected original inline filing text; visible numeric-anchor passage retrieval, not complete answer evidence; public development","counts":dict(counts),"queries":len(questions),"issuers":len({q["issuer"] for q in questions}),"corpus_sha256":corpus_hash.hexdigest(),"qrels_sha256":sha(json.dumps(questions,sort_keys=True).encode()),"metrics":metrics,"documents":manifest,"qrels":[{"id":q["id"],"accession":q["accession"],"tag":q["tag"],"passage_ids":q["qrels"]} for q in questions],"limitations":["DOM text extraction is not visual rendering; CSS visibility handling incomplete.","Passages containing a correct numeric tag may lack table headers, scale or date context.","Issuer names are supplied as ticker metadata in one arm, and oracle-accession arm is a diagnostic, not a deployable baseline.","No raw filing text exported."]}
+    if compression_root is not None:
+        from cdg_source_comparison import compare
+        db.commit()
+        with sqlite3.connect(str(compression_root.parent/"shared-fts.sqlite")) as persisted:
+            db.backup(persisted)
+        report["cdg_source_comparison"]=compare(compression_root,source_docs,passage_map,ranked_queries,(compression_root.parent/"shared-fts.sqlite").stat().st_size)
     out.write_text(json.dumps(report,indent=2)+"\n")
     print(json.dumps({k:v for k,v in report.items() if k not in ("documents","qrels")}),flush=True)
 if __name__=="__main__":
-    p=argparse.ArgumentParser();p.add_argument("--out",type=Path,required=True);a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument("--out",type=Path,required=True);p.add_argument("--compression-root",type=Path);a=p.parse_args()
     agent=os.environ.get("ATLAS_SEC_USER_AGENT","")
     if not re.search(r"[^@\s]+@[^@\s]+\.[^@\s]+",agent): raise ValueError("SEC contact required")
-    run(a.out,agent)
+    run(a.out,agent,a.compression_root)
