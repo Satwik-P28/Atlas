@@ -26,7 +26,7 @@ jobs:
         run: python benchmarks/atlasbench/filing_pilot.py --live --diagnose --max-per-issuer 3 --out "$RUNNER_TEMP/filing-pilot.json"
       - uses: actions/upload-artifact@v4
         with:
-          name: atlasbench-filing-diagnostic-derived-report
+          name: atlasbench-filing-exhibit-recheck-report
           path: ${{ runner.temp }}/filing-pilot.json
           if-no-files-found: error
           retention-days: 30
