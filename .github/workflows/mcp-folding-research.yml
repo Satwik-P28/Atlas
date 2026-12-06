@@ -35,7 +35,10 @@ jobs:
       - run: python -m pip install .
       - run: python experiments/mcp_folding/capture.py --output "${RUNNER_TEMP}/atlas-wire.json"
       - run: node experiments/mcp_folding/benchmark.mjs "${RUNNER_TEMP}/atlas-wire.json" live-results.json
+      - run: node experiments/mcp_folding/selective.mjs "${RUNNER_TEMP}/atlas-wire.json" selective-results.json
       - uses: actions/upload-artifact@v4
         with:
           name: live-demo-folding-results
-          path: live-results.json
+          path: |
+            live-results.json
+            selective-results.json
