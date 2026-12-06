@@ -31,9 +31,13 @@ jobs:
           path: ${{ runner.temp }}/atlasbench-bulk-input
       - name: Verify fixed issuer-uniform sample against original filings
         run: python benchmarks/atlasbench/bulk_filing_audit.py "$RUNNER_TEMP/atlasbench-bulk-input/candidates.jsonl" "$RUNNER_TEMP/bulk-filing-audit.json"
+      - name: Independent disjoint 80-issuer confirmation cohort
+        run: python benchmarks/atlasbench/bulk_filing_audit.py "$RUNNER_TEMP/atlasbench-bulk-input/candidates.jsonl" "$RUNNER_TEMP/bulk-filing-audit-fresh.json" --fresh --issuers 80
       - uses: actions/upload-artifact@v4
         with:
-          name: atlasbench-bulk-filing-audit-legacy-report
-          path: ${{ runner.temp }}/bulk-filing-audit.json
+          name: atlasbench-bulk-filing-audit-taxonomy-and-fresh-report
+          path: |
+            ${{ runner.temp }}/bulk-filing-audit.json
+            ${{ runner.temp }}/bulk-filing-audit-fresh.json
           retention-days: 30
           if-no-files-found: error
