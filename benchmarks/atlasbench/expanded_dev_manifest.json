@@ -1,0 +1,104 @@
+{
+  "schema": "atlasbench.expanded.dev.v1",
+  "source_commit": "3469525f49ad660493fd9c289dc0d02ff9535d95",
+  "status": "public_dev_candidates",
+  "attribution": "Source: U.S. Securities and Exchange Commission, EDGAR. Derived factual values and identifiers only.",
+  "tags": [
+    "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "Revenues",
+    "Assets",
+    "Liabilities",
+    "StockholdersEquity",
+    "NetIncomeLoss",
+    "GrossProfit",
+    "OperatingIncomeLoss",
+    "NetCashProvidedByUsedInOperatingActivities",
+    "PaymentsToAcquirePropertyPlantAndEquipment",
+    "CashAndCashEquivalentsAtCarryingValue"
+  ],
+  "instant_tags": [
+    "Assets",
+    "Liabilities",
+    "StockholdersEquity",
+    "CashAndCashEquivalentsAtCarryingValue"
+  ],
+  "sources": {
+    "0000018230": {
+      "path": "fixtures/phase9/sec/CAT/companyfacts.json",
+      "git_blob": "210d1ae9b1daaeefb87595cac2c07f520f52ffa6"
+    },
+    "0000019617": {
+      "path": "fixtures/phase9/sec/JPM/companyfacts.json",
+      "git_blob": "8c0356fcfec882227a99abb6f32a55bf1490f360"
+    },
+    "0000021344": {
+      "path": "fixtures/phase9/sec/KO/companyfacts.json",
+      "git_blob": "9265dcb743ccc76c541ece809f380422e141edc9"
+    },
+    "0000034088": {
+      "path": "fixtures/phase9/sec/XOM/companyfacts.json",
+      "git_blob": "cae170a2ca0dd83c73395656f4e8a2637454316c"
+    },
+    "0000051143": {
+      "path": "fixtures/phase9/sec/IBM/companyfacts.json",
+      "git_blob": "30189d3cd518aad8bccf398bfdec2c929aa7e560"
+    },
+    "0000077476": {
+      "path": "fixtures/phase9/sec/PEP/companyfacts.json",
+      "git_blob": "042895ed1c163890bc162f24437e91e1234b0ef7"
+    },
+    "0000078003": {
+      "path": "fixtures/phase9/sec/PFE/companyfacts.json",
+      "git_blob": "b9730a664bd83178df84548545ac7f1916765d8b"
+    },
+    "0000093410": {
+      "path": "fixtures/phase9/sec/CVX/companyfacts.json",
+      "git_blob": "e74ee980f9e09cdf6ddec82270154dc01b91213b"
+    },
+    "0000200406": {
+      "path": "fixtures/phase9/sec/JNJ/companyfacts.json",
+      "git_blob": "e9a97514d074a97e0e01a85848d6cfe5422291af"
+    },
+    "0000315189": {
+      "path": "fixtures/phase9/sec/DE/companyfacts.json",
+      "git_blob": "0ecf6b4a97e0cc09fa05e4c5f6609c3ced48d78a"
+    },
+    "0000731766": {
+      "path": "fixtures/phase9/sec/UNH/companyfacts.json",
+      "git_blob": "28d938111c0501d58fd15c3e5be0bff1a09133c8"
+    },
+    "0000886982": {
+      "path": "fixtures/phase9/sec/GS/companyfacts.json",
+      "git_blob": "566c6eba34257f7aca2a5d0146bd96b3f6d01d85"
+    },
+    "0000909832": {
+      "path": "fixtures/phase9/sec/COST/companyfacts.json",
+      "git_blob": "5916e7f4cd2c3b4d57c3916035ddfdb789f49312"
+    },
+    "0001018724": {
+      "path": "fixtures/phase9/sec/AMZN/companyfacts.json",
+      "git_blob": "233405d7c8f415328b08c6360ad9e7935bcd0d88"
+    },
+    "0001045810": {
+      "path": "fixtures/phase9/sec/NVDA/companyfacts.json",
+      "git_blob": "19c3957962572930464ba57e5ce4f5ec1c7423c9"
+    },
+    "0001326801": {
+      "path": "fixtures/phase9/sec/META/companyfacts.json",
+      "git_blob": "d9e00ea201053d0ff3fad125150b9c240aff4d8a"
+    }
+  },
+  "counts": {
+    "reported_value": 2536,
+    "reported_value_change": 56
+  },
+  "task_count": 2592,
+  "shards": [
+    "expanded_dev_000.jsonl",
+    "expanded_dev_001.jsonl",
+    "expanded_dev_002.jsonl",
+    "expanded_dev_003.jsonl",
+    "expanded_dev_004.jsonl",
+    "expanded_dev_005.jsonl"
+  ]
+}
