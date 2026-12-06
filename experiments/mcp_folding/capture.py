@@ -36,33 +36,45 @@ def run(atlas, output):
                     r=json.loads(b)
                     if "id" not in r and "method" in r:continue
                     if r.get("id")!=i or r.get("jsonrpc")!="2.0" or ("error" in r)==("result" in r):raise RuntimeError("invalid response")
-                    records.append(dict(method=method,tool=params.get("name"),response_b64=base64.b64encode(b).decode(),response_sha256=hashlib.sha256(b).hexdigest(),is_error=r.get("result",{}).get("isError")))
+                    records.append(dict(method=method,tool=params.get("name"),response_b64=base64.b64encode(b).decode(),response_sha256=hashlib.sha256(b).hexdigest(),is_error=r.get("result",{}).get("isError"), error_code=r.get("result",{}).get("structuredContent",{}).get("error",{}).get("code")))
                     return r
             try:
                 init=request("initialize",{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"atlas-folding-research","version":"1"}})
                 assert init["result"]["serverInfo"]["name"]=="atlas"
                 send(dict(jsonrpc="2.0",method="notifications/initialized"))
                 tools={t["name"] for t in request("tools/list",{})["result"]["tools"]}
+                discovery=request("tools/call",{"name":"search_companies","arguments":{"limit":50}})
+                assert discovery["result"]["isError"] is False
+                issuers=sorted({x["issuer_id"] for x in discovery["result"]["structuredContent"]["items"]})
+                if not issuers:raise RuntimeError("no fixture issuers")
                 plan=[("inspect_data_health",{})]
-                for company in ("Apple","Microsoft","Atlas","NOSUCHTICKER"):
+                for company in ("Apple","Atlas","NOSUCHTICKER"):
                     for limit in (1,5,20):
                         plan.append(("search_companies",{"q":company,"limit":limit}))
-                for company in ("AAPL","MSFT","NOSUCHTICKER"):
+                for company in issuers[:6]:
                     for statement in ("income","balance","cashflow"):
                         for period in ("FY","Q"):
-                            for cutoff in ("2022-12-31","2023-12-31","2025-12-31"):
-                                plan.append(("get_company_financials",{"identifier":company,"statement":statement,"period":period,"as_of":cutoff,"limit":6}))
+                            args={"identifier":company,"statement":statement,"period":period,"limit":6}
+                            plan.append(("get_company_financials",args))
+                            for cutoff in ("2023-12-31T23:59:59Z","2024-09-01T00:00:00Z"):
+                                plan.append(("get_company_financials",dict(args,as_of=cutoff)))
+                plan.append(("get_company_financials",{"identifier":"NOSUCHTICKER"}))
                 for query in ("revenue","cash","profit","assets","debt"):
                     plan.append(("search_filings",{"query":query,"limit":10}))
                 plan.append(("inspect_model",{}))
+                nonempty_financials=0
                 for name,args in plan:
                     assert name in tools
                     r=request("tools/call",{"name":name,"arguments":args})
                     if "error" in r:raise RuntimeError("unexpected protocol error")
-                    assert isinstance(r["result"].get("isError"),bool)
-                assert any(r["is_error"] is False for r in records)
+                    result=r["result"]
+                    assert isinstance(result.get("isError"),bool)
+                    if name=="get_company_financials" and not result["isError"]:
+                        rows=result.get("structuredContent",{}).get("statement",{}).get("rows",[])
+                        if any(row.get("cells") for row in rows):nonempty_financials+=1
+                if not nonempty_financials:raise RuntimeError("no nonempty successful financial statements")
                 assert any(r["is_error"] is True for r in records)
-                report=dict(fixture=False,server=init["result"]["serverInfo"],protocol=init["result"]["protocolVersion"],records=records)
+                report=dict(fixture=False,server=init["result"]["serverInfo"],protocol=init["result"]["protocolVersion"],nonempty_financials=nonempty_financials,discovered_issuers=len(issuers),records=records)
                 fd=os.open(output,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
                 with os.fdopen(fd,"w") as f:json.dump(report,f)
                 print("captured",len(records),"responses")
