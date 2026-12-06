@@ -46,3 +46,10 @@ class FilingPilot(unittest.TestCase):
 
     def test_secure_cik_scheme(self):
         self.assertEqual(values(DOC.replace(b'http://www.sec.gov/CIK',b'https://www.sec.gov/CIK'),"1")["Assets",None,"2024-12-31"],{1234000})
+
+    def test_standalone_instance(self):
+        raw=DOC[:DOC.index(b'<ix:nonFraction')]+b'<us-gaap:Assets contextRef="a" unitRef="u" decimals="-3">1234000</us-gaap:Assets><us-gaap:Assets contextRef="b" unitRef="u">777</us-gaap:Assets><us-gaap:Liabilities contextRef="a" unitRef="u">-9</us-gaap:Liabilities></html>'
+        v=values(raw,"1",standalone=True,precision=True)
+        self.assertEqual(v["Assets",None,"2024-12-31"],{(1234000,"-3")})
+        self.assertEqual(v["Liabilities",None,"2024-12-31"],{(-9,None)})
+        self.assertFalse(values(raw,"2",standalone=True))
