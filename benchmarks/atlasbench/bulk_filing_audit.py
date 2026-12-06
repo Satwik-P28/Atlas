@@ -24,7 +24,7 @@ def get(url,agent,max_bytes):
     finally:
         time.sleep(0.5)
 
-def sample(path,n):
+def sample(path,n,fresh=False):
     raw=path.read_bytes()
     if sha(raw)!=PIN: raise ValueError("candidate hash mismatch")
     groups=defaultdict(list); seen=set()
@@ -33,7 +33,12 @@ def sample(path,n):
         if r["id"] in seen: raise ValueError("duplicate candidate")
         seen.add(r["id"]); groups[r["issuer_cik"]].append(r)
     rng=random.Random(SEED)
-    return len(seen),len(groups),[rng.choice(sorted(groups[c],key=lambda x:x["id"])) for c in rng.sample(sorted(groups),n)]
+    eligible=sorted(groups)
+    if fresh:
+        excluded=set(rng.sample(eligible,60))
+        eligible=[c for c in eligible if c not in excluded]
+        rng=random.Random(SEED+1)
+    return len(seen),len(groups),[rng.choice(sorted(groups[c],key=lambda x:x["id"])) for c in rng.sample(eligible,n)]
 
 def locate(meta,accession,filed):
     recent=meta.get("filings",{}).get("recent",meta)
@@ -126,13 +131,13 @@ def audit(row,agent):
     return {"id":row["id"],"issuer_cik":cik,"kind":row["kind"],"tag":row["tag"],"status":status,"metadata_sha256":sha(meta_raw),"evidence":out}
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument("input",type=Path);p.add_argument("out",type=Path);p.add_argument("--issuers",type=int,default=60);a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument("input",type=Path);p.add_argument("out",type=Path);p.add_argument("--issuers",type=int,default=60);p.add_argument("--fresh",action="store_true");a=p.parse_args()
     if not 1<=a.issuers<=100: p.error("issuer bound")
     agent=os.environ.get("ATLAS_SEC_USER_AGENT","")
     if not re.search(r"[^@\s]+@[^@\s]+\.[^@\s]+",agent): raise ValueError("SEC contact required")
-    rows,issuers,selected=sample(a.input,a.issuers)
+    rows,issuers,selected=sample(a.input,a.issuers,a.fresh)
     plan=[r["id"] for r in selected]
-    print(json.dumps({"population_rows":rows,"population_issuers":issuers,"sample_ids":plan,"seed":SEED}),flush=True)
+    print(json.dumps({"population_rows":rows,"population_issuers":issuers,"sample_ids":plan,"seed":SEED+int(a.fresh),"excludes_initial_60":a.fresh}),flush=True)
     results=[]
     for row in selected:
         try: result=audit(row,agent)
@@ -141,7 +146,7 @@ def main():
         results.append(result)
         print(json.dumps({"id":result["id"],"status":result["status"]}),flush=True)
     counts=Counter(r["status"] for r in results)
-    report={"scope":"issuer-uniform sample, one uniformly sampled candidate per issuer; not task-weighted, not human verification","seed":SEED,"population_rows":rows,"population_issuers":issuers,"source_sha256":PIN,"sample_ids":plan,"results":results,"counts":dict(counts),"conservative_match_fraction":counts["match"]/len(selected)}
+    report={"scope":"issuer-uniform sample, one uniformly sampled candidate per issuer; not task-weighted, not human verification","seed":SEED+int(a.fresh),"excludes_initial_60":a.fresh,"population_rows":rows,"population_issuers":issuers,"source_sha256":PIN,"sample_ids":plan,"results":results,"counts":dict(counts),"conservative_match_fraction":counts["match"]/len(selected)}
     a.out.write_text(json.dumps(report,indent=2)+"\n")
     print(json.dumps({k:v for k,v in report.items() if k not in ("results","sample_ids")}),flush=True)
 if __name__=="__main__": main()
