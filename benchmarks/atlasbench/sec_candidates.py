@@ -11,6 +11,7 @@ from pathlib import Path
 TAGS = ("RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues", "Assets")
 
 def build(raw):
+    source_hash = hashlib.sha256(raw).hexdigest()
     doc = json.loads(raw)
     cik = str(int(doc["cik"])).zfill(10)
     rows = defaultdict(list)
@@ -47,7 +48,7 @@ def build(raw):
                    "issuer_cik": cik, "tag": tag, "period_start": start, "period_end": end,
                    "cutoff_date": cutoff, "question": f"For SEC issuer CIK {cik}, what USD value was reported for us-gaap:{tag} for period {start or 'instant'} to {end}, in filings dated {cutoff}?",
                    "answer": same_day[0]["val"], "unit": "USD", "accessions": accession,
-                   "source_sha256": hashlib.sha256(raw).hexdigest(),
+                   "source_sha256": source_hash,
                    "source_url": f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json",
                    "status": "candidate_not_filing_verified", "synthetic": False}
 
