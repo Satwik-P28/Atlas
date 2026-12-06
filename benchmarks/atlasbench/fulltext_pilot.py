@@ -46,7 +46,7 @@ def run(out,agent,compression_root=None):
     db=sqlite3.connect(":memory:")
     db.execute("CREATE VIRTUAL TABLE content USING fts5(pid UNINDEXED, accession UNINDEXED, body, metadata)")
     questions=[]; manifest=[]; counts=Counter(); corpus_hash=hashlib.sha256()
-    source_docs={}; passage_map={}; ranked_queries=[]
+    source_docs={}; passage_map={}; ranked_queries=[]; ranking_workload=[]
     for d in docs:
         counts["planned_documents"]+=1
         try:
@@ -98,7 +98,9 @@ def run(out,agent,compression_root=None):
             if constrained: sql+=" AND accession=?";args.append(q["accession"])
             sql+=" ORDER BY bm25(content),pid LIMIT 20"
             got=[r[0] for r in db.execute(sql,args)]
-            if compression_root is not None and name=="global_metadata": ranked_queries.append((q["id"],got))
+            if compression_root is not None:
+                ranking_workload.append((name,expr,q["accession"] if constrained else None,got))
+                if name=="global_metadata": ranked_queries.append((q["id"],got))
             ranks=[i+1 for i,p in enumerate(got) if p in q["qrels"]]
             first=min(ranks,default=100)
             for k in [1,5,10,20]: agg[f"hit_at_{k}"]+=first<=k
@@ -112,6 +114,12 @@ def run(out,agent,compression_root=None):
         with sqlite3.connect(str(compression_root.parent/"shared-fts.sqlite")) as persisted:
             db.backup(persisted)
         report["cdg_source_comparison"]=compare(compression_root,source_docs,passage_map,ranked_queries,(compression_root.parent/"shared-fts.sqlite").stat().st_size)
+        from compact_index import compare as compare_index
+        index_report=compare_index(db,compression_root.parent/"index-comparison",ranking_workload)
+        report["compact_index_comparison"]=index_report
+        for arm in report["cdg_source_comparison"]["arms"].values():
+            arm["optimized_ordinary_total_bytes"]=arm["source_store_bytes"]+arm["shared_mapping_bytes"]+index_report["original_index_bytes"]
+            arm["compact_total_bytes"]=arm["source_store_bytes"]+arm["shared_mapping_bytes"]+index_report["compact_index_bytes"]
     out.write_text(json.dumps(report,indent=2)+"\n")
     print(json.dumps({k:v for k,v in report.items() if k not in ("documents","qrels")}),flush=True)
 if __name__=="__main__":
