@@ -1,0 +1,128 @@
+"""Pilot original filing corroboration; strict, local-only filing bytes.
+Metadata match is not numeric verification. Missing/unsupported facts are unresolved.
+"""
+import argparse
+import hashlib
+import json
+import os
+import re
+import time
+import urllib.request
+from collections import Counter, defaultdict
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
+from lxml import etree
+
+ROOT=Path(__file__).resolve().parents[2]
+DIR=Path(__file__).resolve().parent
+X="http://www.xbrl.org/2003/instance"
+IX={"http://www.xbrl.org/2013/inlineXBRL","http://www.xbrl.org/2008/inlineXBRL"}
+GAAP=re.compile(r"https?://fasb\.org/us-gaap/\d{4}(?:-\d{2}-\d{2})?$")
+TICKERS=("CAT","JPM","KO","XOM")
+def sha(b): return hashlib.sha256(b).hexdigest()
+def qname(node,s):
+    if not s or s.count(":")!=1: return None,None
+    p,n=s.split(":")
+    return node.nsmap.get(p),n
+def values(raw,cik):
+    root=etree.fromstring(raw,parser=etree.XMLParser(resolve_entities=False,no_network=True,load_dtd=False,huge_tree=False))
+    contexts={}
+    for c in root.iter("{"+X+"}context"):
+        entity=c.find("{"+X+"}entity")
+        if entity is None or entity.find("{"+X+"}segment") is not None or c.find("{"+X+"}scenario") is not None: continue
+        ident=entity.find("{"+X+"}identifier")
+        if ident is None or ident.get("scheme")!="http://www.sec.gov/CIK" or not (ident.text or "").isdigit() or int(ident.text)!=int(cik): continue
+        period=c.find("{"+X+"}period")
+        if period is None: continue
+        start=period.findtext("{"+X+"}startDate")
+        end=period.findtext("{"+X+"}endDate")
+        instant=period.findtext("{"+X+"}instant")
+        if not ((start and end and not instant) or (instant and not start and not end)): continue
+        if c.get("id") in contexts: raise ValueError("duplicate context id")
+        contexts[c.get("id")]=(start,end or instant)
+    units=set()
+    for u in root.iter("{"+X+"}unit"):
+        ch=list(u)
+        if len(ch)==1 and ch[0].tag=="{"+X+"}measure" and qname(ch[0],(ch[0].text or "").strip())==("http://www.xbrl.org/2003/iso4217","USD"):
+            units.add(u.get("id"))
+    out=defaultdict(set)
+    for el in root.iter():
+        if not isinstance(el.tag,str): continue
+        tag=etree.QName(el)
+        if tag.namespace not in IX or tag.localname!="nonFraction": continue
+        namespace,concept=qname(el,el.get("name"))
+        if not namespace or not GAAP.fullmatch(namespace) or el.get("contextRef") not in contexts or el.get("unitRef") not in units: continue
+        if el.get("{http://www.w3.org/2001/XMLSchema-instance}nil") in ("true","1") or len(el): continue
+        fmt=qname(el,el.get("format"))
+        # Only audited numeric forms. No dash-to-zero or unknown transform guessing.
+        if fmt[1] not in (None,"numdotdecimal","num-dot-decimal") or (fmt[1] and not (fmt[0] or "").startswith("http://www.xbrl.org/inlineXBRL/transformation/")): continue
+        text=(el.text or "").strip()
+        if not re.fullmatch(r"(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?",text): continue
+        if fmt[1] is None and "," in text: continue
+        scale=el.get("scale","0"); sign=el.get("sign","")
+        if not re.fullmatch(r"-?\d{1,2}",scale) or abs(int(scale))>18 or sign not in ("","-"): continue
+        try: val=Decimal(text.replace(",","")).scaleb(int(scale))*(-1 if sign=="-" else 1)
+        except InvalidOperation: continue
+        if val!=val.to_integral_value(): continue
+        out[(concept,*contexts[el.get("contextRef")])].add(int(val))
+    return out
+
+def plan():
+    rows=[]
+    for name in json.loads((DIR/"expanded_dev_manifest.json").read_text())["shards"]:
+        rows.extend(json.loads(l) for l in (DIR/name).read_text().splitlines())
+    result=[]; stats={}
+    for ticker in TICKERS:
+        p=ROOT/"fixtures/phase9/sec"/ticker/"submissions.json"
+        raw=p.read_bytes(); d=json.loads(raw); cik=str(int(d["cik"])).zfill(10); recent=d["filings"]["recent"]
+        meta={acc:{k:recent[k][i] for k in ("filingDate","form","isInlineXBRL","primaryDocument")} for i,acc in enumerate(recent["accessionNumber"])}
+        candidates=defaultdict(dict); count=Counter()
+        for row in rows:
+            if row["issuer_cik"]!=cik: continue
+            for e in row["evidence"]:
+                count["groups"]+=1
+                hits=[(a,meta[a]) for a in e["accessions"] if a in meta]
+                if not hits: count["missing"]+=1; continue
+                if any(m["filingDate"]!=e["filed"] or m["form"] not in ("10-K","10-K/A") for a,m in hits): count["conflict"]+=1; continue
+                count["matched"]+=1
+                for acc,m in hits:
+                    if not m["isInlineXBRL"] or not re.fullmatch(r"[A-Za-z0-9_.-]+",m["primaryDocument"]) or not re.fullmatch(r"\d{10}-\d{2}-\d{6}",acc): continue
+                    k=(row["tag"],row["period_start"],row["period_end"])
+                    entry={"tag":k[0],"start":k[1],"end":k[2],"expected":e["value"]}
+                    if k in candidates[(acc,m["primaryDocument"])] and candidates[(acc,m["primaryDocument"])][k]!=entry: raise ValueError("conflicting candidate")
+                    candidates[(acc,m["primaryDocument"])][k]=entry
+        stats[ticker]={"submission_sha256":sha(raw),**count}
+        # two distinct accession documents per issuer, deterministic hash ranking, not random population sample
+        for (acc,doc),entries in sorted(candidates.items(),key=lambda x:sha(("filing-pilot-v1:"+x[0][0]).encode()))[:2]:
+            result.append({"ticker":ticker,"cik":cik,"accession":acc,"url":f"https://www.sec.gov/Archives/edgar/data/{int(cik)}/{acc.replace('-','')}/{doc}","entries":list(entries.values())})
+    return stats,result
+
+def main():
+    p=argparse.ArgumentParser();p.add_argument("--live",action="store_true");p.add_argument("--out",type=Path,required=True);a=p.parse_args()
+    stats,docs=plan(); report={"scope":"four issuer metadata pilot; strict original inline numeric matching, not human review","metadata":stats,"documents":[]}
+    agent=os.environ.get("ATLAS_SEC_USER_AGENT","")
+    if a.live and not re.search(r"[^@\s]+@[^@\s]+\.[^@\s]+",agent): raise ValueError("SEC contact required")
+    for doc in docs:
+        if not a.live: continue
+        base={k:doc[k] for k in ("ticker","cik","accession","url")}; outcomes=[]
+        try:
+            request=urllib.request.Request(doc["url"],headers={"User-Agent":agent,"Accept-Encoding":"identity"})
+            with urllib.request.urlopen(request,timeout=90) as response:
+                if not response.geturl().startswith("https://www.sec.gov/Archives/edgar/data/"): raise ValueError("unexpected final URL")
+                raw=response.read(45*1024*1024+1)
+            if len(raw)>45*1024*1024: raise ValueError("filing size bound exceeded")
+            base.update({"bytes":len(raw),"sha256":sha(raw)})
+            found=values(raw,doc["cik"])
+            for e in doc["entries"]:
+                actual=found.get((e["tag"],e["start"],e["end"]),set())
+                outcome="unresolved" if not actual else "ambiguous" if len(actual)>1 else "match" if actual=={e["expected"]} else "mismatch"
+                outcomes.append({**e,"observed":sorted(actual),"status":outcome})
+            base["status"]="parsed"
+        except (OSError,ValueError,etree.XMLSyntaxError) as ex:
+            base["status"]="unavailable_or_unsupported";base["error_type"]=type(ex).__name__
+            outcomes=[{**e,"status":"unresolved"} for e in doc["entries"]]
+        base["outcomes"]=outcomes; report["documents"].append(base);time.sleep(1)
+    report["outcomes"]=dict(Counter(e["status"] for d in report["documents"] for e in d["outcomes"]))
+    a.out.write_text(json.dumps(report,indent=2)+"\n")
+    print(json.dumps({"metadata":stats,"planned_documents":len(docs),"documents_processed":len(report["documents"]),"outcomes":report["outcomes"]}))
+if __name__=="__main__": main()
