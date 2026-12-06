@@ -72,19 +72,19 @@ function benchmark(raws){
   const out={records:raws.length,raw_bytes:raws.reduce((s,b)=>s+b.length,0),eligible:raws.filter(b=>fold(b)).length,codecs:{}};
   for(const [name,[compress,decompress]] of Object.entries(codecs)){
     const arms={};
-    for(const n of [...new Set([1,16,raws.length])]){
+    for(const n of [...new Set([1,Math.min(16,raws.length),raws.length])]){
       const groups=[];for(let i=0;i<raws.length;i+=n)groups.push(raws.slice(i,i+n));
       let sizes=[0,0],checks=0;
-      const timings=[[],[]];
+      const timings=[[],[]],decodeTimings=[[],[]];
       for(let rep=-1;rep<5;rep++){
         for(const a of (rep%2===0?[0,1]:[1,0])){
           let t=performance.now(),frames=groups.map(g=>chooseGroup(g,compress,Boolean(a))),elapsed=performance.now()-t;
           if(rep>=0)timings[a].push(elapsed);
-          if(rep===0){sizes[a]=frames.reduce((s,b)=>s+b.length,0);for(let j=0;j<frames.length;j++){readGroup(frames[j],decompress,groups[j]);checks+=groups[j].length;}}
+          const dt=performance.now();for(let j=0;j<frames.length;j++)readGroup(frames[j],decompress,groups[j]);if(rep>=0)decodeTimings[a].push(performance.now()-dt);if(rep===0){sizes[a]=frames.reduce((s,b)=>s+b.length,0);checks+=raws.length;}
         }
       }
       assert(sizes[1]<=sizes[0]);
-      arms[n]={baseline_bytes:sizes[0],adaptive_bytes:sizes[1],exact_reconstruction_checks:checks,encode_ms:timings};
+      arms[n]={baseline_bytes:sizes[0],adaptive_bytes:sizes[1],exact_reconstruction_checks:checks,encode_ms:timings,decode_and_verify_ms:decodeTimings};
     }
     out.codecs[name]=arms;
   }
