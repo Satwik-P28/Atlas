@@ -31,7 +31,7 @@ def zipped(path, expected, max_files, max_member, max_total):
     if digest_file(path) != expected.lower():
         raise ValueError("archive SHA-256 mismatch")
     with zipfile.ZipFile(path) as z:
-        selected = sorted((i for i in z.infolist() if NAME.fullmatch(i.filename)), key=lambda i:i.filename)
+        selected = sorted((i for i in z.infolist() if NAME.fullmatch(i.filename)), key=lambda i:(hashlib.sha256(b'atlasbench-sample-v1:' + i.filename.encode()).hexdigest(),i.filename))
         if len({i.filename for i in selected}) != len(selected):
             raise ValueError("duplicate ZIP members")
         total = 0
@@ -84,7 +84,7 @@ def main():
                 out.write(json.dumps(row,sort_keys=True)+"\n")
     if not ids:
         raise ValueError("no candidates")
-    summary = {"status":"candidate_not_filing_verified","issuers":len(issuers),"candidate_tasks":len(ids),"source_bytes":sum(f["bytes"] for f in files),"tags":dict(counts),"source_files":files,"output_sha256":digest_file(a.output/"candidates.jsonl")}
+    summary = {"status":"candidate_not_filing_verified","issuers":len(issuers),"candidate_tasks":len(ids),"source_bytes":sum(f["bytes"] for f in files),"tags":dict(counts),"source_files":files,"archive_sha256":a.sha256 if a.zip else None,"selection":"sha256-ranked member names v1" if a.zip else "four archived fixtures","output_sha256":digest_file(a.output/"candidates.jsonl")}
     (a.output/"manifest.json").write_text(json.dumps(summary,indent=2,sort_keys=True)+"\n")
     print(json.dumps({k:v for k,v in summary.items() if k!="source_files"},sort_keys=True))
 
