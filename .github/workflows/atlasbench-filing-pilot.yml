@@ -12,7 +12,7 @@ concurrency:
 jobs:
   corroborate:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     env:
       ATLAS_SEC_USER_AGENT: ${{ secrets.ATLAS_SEC_USER_AGENT || vars.ATLAS_SEC_USER_AGENT }}
     steps:
@@ -20,13 +20,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install lxml
+      - run: python -m pip install lxml==6.0.2
       - run: python -m unittest discover -s benchmarks/atlasbench -p test_filing_pilot.py
       - name: Verify original filing numeric evidence
-        run: python benchmarks/atlasbench/filing_pilot.py --live --out "$RUNNER_TEMP/filing-pilot.json"
+        run: python benchmarks/atlasbench/filing_pilot.py --live --expanded --max-per-issuer 3 --out "$RUNNER_TEMP/filing-pilot.json"
       - uses: actions/upload-artifact@v4
         with:
-          name: atlasbench-filing-pilot-derived-report
+          name: atlasbench-filing-expansion-derived-report
           path: ${{ runner.temp }}/filing-pilot.json
           if-no-files-found: error
           retention-days: 30
