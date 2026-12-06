@@ -53,3 +53,10 @@ class FilingPilot(unittest.TestCase):
         self.assertEqual(v["Assets",None,"2024-12-31"],{(1234000,"-3")})
         self.assertEqual(v["Liabilities",None,"2024-12-31"],{(-9,None)})
         self.assertFalse(values(raw,"2",standalone=True))
+
+    def test_historic_standard_namespaces(self):
+        for uri in (b"http://xbrl.fasb.org/us-gaap/2011-01-31",b"http://taxonomies.xbrl.us/us-gaap/2009-01-31"):
+            raw=DOC.replace(b"http://fasb.org/us-gaap/2024",uri)
+            self.assertEqual(values(raw,"1")["Assets",None,"2024-12-31"],{1234000})
+        raw=DOC.replace(b"http://fasb.org/us-gaap/2024",b"http://issuer.example/us-gaap/2011-01-31")
+        self.assertFalse(values(raw,"1"))
