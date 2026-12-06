@@ -1,0 +1,41 @@
+name: MCP folding research
+on:
+  pull_request:
+    paths:
+      - 'experiments/mcp_folding/**'
+      - '.github/workflows/mcp-folding-research.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  archived:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node experiments/mcp_folding/benchmark.mjs artifacts/phase11_1/mcp_standalone.json archived-results.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: archived-folding-results
+          path: archived-results.json
+  live-demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: python -m pip install .
+      - run: python experiments/mcp_folding/capture.py --output "${RUNNER_TEMP}/atlas-wire.json"
+      - run: node experiments/mcp_folding/benchmark.mjs "${RUNNER_TEMP}/atlas-wire.json" live-results.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-demo-folding-results
+          path: live-results.json
