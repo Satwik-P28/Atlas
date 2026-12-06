@@ -175,7 +175,7 @@ def plan(tickers=TICKERS, max_per_issuer=2):
         stats[ticker]={"submission_sha256":sha(raw),**count}
         # two distinct accession documents per issuer, deterministic hash ranking, not random population sample
         for (acc,doc),entries in sorted(candidates.items(),key=lambda x:sha(("filing-pilot-v1:"+x[0][0]).encode()))[:max_per_issuer]:
-            result.append({"ticker":ticker,"cik":cik,"accession":acc,"url":f"https://www.sec.gov/Archives/edgar/data/{int(cik)}/{acc.replace('-','')}/{doc}","entries":list(entries.values())})
+            result.append({"ticker":ticker,"cik":cik,"accession":acc,"filed":meta[acc]["filingDate"],"url":f"https://www.sec.gov/Archives/edgar/data/{int(cik)}/{acc.replace('-','')}/{doc}","entries":list(entries.values())})
     return stats,result
 
 def main():
