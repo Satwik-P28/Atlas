@@ -118,6 +118,12 @@ def resolve_precision(records):
     if lower>upper or not lower<=Decimal(chosen)<=upper: return None
     return chosen
 
+# Exact Exhibit 13 mappings from the SEC accession indexes. Not selected by answer value.
+IBM_EXHIBITS={
+    "0001558370-22-001584":"ibm-20211231xex13.htm",
+    "0000051143-24-000012":"ibm-20231231_d2.htm",
+    "0000051143-25-000015":"ibm-20241231_d2.htm",
+}
 def plan(tickers=TICKERS, max_per_issuer=2):
     rows=[json.loads(l) for l in (DIR/"real_dev_candidates.jsonl").read_text().splitlines()]
     for name in json.loads((DIR/"expanded_dev_manifest.json").read_text())["shards"]:
@@ -157,10 +163,14 @@ def main():
     for doc in docs:
         if not a.live: continue
         base={k:doc[k] for k in ("ticker","cik","accession","url")}; outcomes=[]
+        if doc["cik"]=="0000051143" and doc["accession"] in IBM_EXHIBITS:
+            base["primary_url"]=doc["url"]
+            base["url"]=doc["url"].rsplit("/",1)[0]+"/"+IBM_EXHIBITS[doc["accession"]]
+            base["document_role"]="SEC accession Exhibit 13 annual financial statements"
         try:
-            request=urllib.request.Request(doc["url"],headers={"User-Agent":agent,"Accept-Encoding":"identity"})
+            request=urllib.request.Request(base["url"],headers={"User-Agent":agent,"Accept-Encoding":"identity"})
             with urllib.request.urlopen(request,timeout=90) as response:
-                if response.geturl()!=doc["url"]: raise ValueError("unexpected final URL")
+                if response.geturl()!=base["url"]: raise ValueError("unexpected final URL")
                 raw=response.read(45*1024*1024+1)
             if len(raw)>45*1024*1024: raise ValueError("filing size bound exceeded")
             base.update({"bytes":len(raw),"sha256":sha(raw)})
