@@ -25,7 +25,7 @@ def qname(node,s):
     if not s or s.count(":")!=1: return None,None
     p,n=s.split(":")
     return node.nsmap.get(p),n
-def values(raw,cik, *, precision=False, diagnostics=None, companion=None):
+def values(raw,cik, *, precision=False, diagnostics=None, companion=None, standalone=False):
     root=etree.fromstring(raw,parser=etree.XMLParser(resolve_entities=False,no_network=True,load_dtd=False,huge_tree=False))
     if root.getroottree().docinfo.doctype: raise ValueError("DTD not permitted")
     if companion is not None:
@@ -72,9 +72,13 @@ def values(raw,cik, *, precision=False, diagnostics=None, companion=None):
     for el in root.iter():
         if not isinstance(el.tag,str): continue
         tag=etree.QName(el)
-        if tag.namespace not in IX or tag.localname!="nonFraction": continue
+        if standalone:
+            if not el.get("contextRef") or not el.get("unitRef"): continue
+            namespace,concept=tag.namespace,tag.localname
+        else:
+            if tag.namespace not in IX or tag.localname!="nonFraction": continue
+            namespace,concept=qname(el,el.get("name"))
         diagnostics["numeric_total"]+=1
-        namespace,concept=qname(el,el.get("name"))
         if not namespace or not GAAP.fullmatch(namespace):
             diagnostics["concept_namespace_rejected"]+=1
             continue
@@ -85,6 +89,15 @@ def values(raw,cik, *, precision=False, diagnostics=None, companion=None):
             diagnostics["numeric_unit_rejected"]+=1
             continue
         if el.get("{http://www.w3.org/2001/XMLSchema-instance}nil") in ("true","1") or len(el): continue
+        if standalone:
+            text=(el.text or "").strip()
+            if not re.fullmatch(r"[+-]?\d+(?:\.\d+)?",text): continue
+            try: val=Decimal(text)
+            except InvalidOperation: continue
+            if val!=val.to_integral_value(): continue
+            diagnostics["numeric_accepted"]+=1
+            out[(concept,*contexts[el.get("contextRef")])].add((int(val),el.get("decimals")) if precision else int(val))
+            continue
         fmt=qname(el,el.get("format"))
         if el.get("format") and not all(fmt): continue
         # Only audited numeric forms. No dash-to-zero or unknown transform guessing.
