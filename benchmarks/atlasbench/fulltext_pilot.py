@@ -57,10 +57,10 @@ def run(out,agent):
             if not words: raise ValueError("empty visible document")
             local=list(chunks(words))
             prefix=d["accession"]+":"
-            db.executemany("INSERT INTO content VALUES (?,?,?,?)",((prefix+str(start),d["accession"],body,d["ticker"]+" CIK "+d["cik"]) for start,end,body in local))
+            db.executemany("INSERT INTO content VALUES (?,?,?,?)",((prefix+str(start),d["accession"],body,d["ticker"]+" CIK "+d["cik"]+" filing date "+d["filed"]) for start,end,body in local))
             for start,end,body in local:
                 corpus_hash.update((prefix+str(start)+" "+body+"\n").encode())
-            manifest.append({"accession":d["accession"],"cik":d["cik"],"sha256":sha(raw),"bytes":len(raw),"words":len(words),"chunks":len(local),"url":d["url"]})
+            manifest.append({"accession":d["accession"],"cik":d["cik"],"sha256":sha(raw),"bytes":len(raw),"filed":d["filed"],"words":len(words),"chunks":len(local),"url":d["url"]})
             counts["documents_indexed"]+=1;counts["chunks"]+=len(local);counts["raw_bytes"]+=len(raw)
             for e in d["entries"]:
                 counts["candidate_observations"]+=1
@@ -71,7 +71,8 @@ def run(out,agent):
                 if not intervals: counts["no_visible_anchor"]+=1;continue
                 relevant={prefix+str(s) for s,t,_ in local if any(s<=a and b<=t for a,b in intervals)}
                 if not relevant: counts["no_covering_chunk"]+=1;continue
-                question=f"{d['ticker']} {ALIASES[e['tag']]} for fiscal period ending {e['end']}"
+                period=f"period {e['start']} to {e['end']}" if e["start"] else f"as of {e['end']}"
+                question=f"{d['ticker']} {ALIASES[e['tag']]} {period}, in annual filing dated {d['filed']}"
                 questions.append({"id":sha(json.dumps([d["accession"],*key]).encode()),"issuer":d["cik"],"accession":d["accession"],"query":question,"qrels":sorted(relevant),"tag":e["tag"]})
         except (OSError,ValueError,KeyError,etree.XMLSyntaxError) as e:
             counts["documents_unavailable"]+=1
