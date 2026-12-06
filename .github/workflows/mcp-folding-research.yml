@@ -44,3 +44,21 @@ jobs:
             live-results.json
             selective-results.json
             trusted-selective-results.json
+
+  external-traces:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Download pinned CC BY 4.0 trace corpus
+        run: |
+          curl --fail --location --retry 2 --max-time 300 --max-filesize 400000000 -o "${RUNNER_TEMP}/external-traces.jsonl" 'https://huggingface.co/datasets/anonsubmitter/DynamicMCPBench/resolve/482924e808cc122a42fcadad54c0d963cbb55fdd/traces.jsonl'
+          echo "fe3a75eb061a77ddcf6da92d334fbb4262e698a14a49ba7084cc6343fb18b081  ${RUNNER_TEMP}/external-traces.jsonl" | sha256sum -c -
+      - run: node --max-old-space-size=4096 experiments/mcp_folding/external.mjs "${RUNNER_TEMP}/external-traces.jsonl" external-results.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: external-trace-folding-results
+          path: external-results.json
