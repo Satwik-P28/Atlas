@@ -26,7 +26,7 @@ jobs:
       ATLAS_OPEN_DATA_ROOT: /tmp/atlasbench-store
       ATLAS_OPEN_DATA_DB: /tmp/atlasbench-store/index.db
       ATLAS_SEC_USER_AGENT: ${{ secrets.ATLAS_SEC_USER_AGENT || vars.ATLAS_SEC_USER_AGENT }}
-      MAX_ISSUERS: ${{ inputs.max_issuers || '500' }}
+      MAX_ISSUERS: ${{ inputs.max_issuers || '1000' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -61,7 +61,7 @@ jobs:
           archive=archives[0]
           manifest=json.loads((archive.parent.parent/"manifest.json").read_text())
           entry=next(f for f in manifest["files"] if f["path"]=="companyfacts.zip")
-          subprocess.run(["python","benchmarks/atlasbench/snapshot_candidates.py","--zip",str(archive),"--sha256",entry["sha256"],"--max-files",os.environ["MAX_ISSUERS"],"--max-total","4000000000","--output",str(pathlib.Path(os.environ["RUNNER_TEMP"])/"atlasbench-candidates")],check=True)
+          subprocess.run(["python","benchmarks/atlasbench/snapshot_candidates.py","--zip",str(archive),"--sha256",entry["sha256"],"--max-files",os.environ["MAX_ISSUERS"],"--max-total","4000000000","--expanded","--exclude-existing-dev","--output",str(pathlib.Path(os.environ["RUNNER_TEMP"])/"atlasbench-candidates")],check=True)
           PY
       - name: Record aggregate manifest
         run: |
@@ -70,6 +70,7 @@ jobs:
           root=pathlib.Path(os.environ["RUNNER_TEMP"])
           m=json.loads((root/"atlasbench-candidates/manifest.json").read_text())
           m["attribution"]="Source: U.S. Securities and Exchange Commission, EDGAR. Derived factual data; candidate labels not filing-verified."
+          (root/"atlasbench-candidates/manifest.json").write_text(json.dumps(m,indent=2)+"\n")
           (root/"atlasbench-summary.json").write_text(json.dumps(m,indent=2)+"\n")
           with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as f:
               f.write("Candidate tasks: "+str(m["candidate_tasks"])+"; issuers: "+str(m["issuers"])+"; archive SHA-256: "+m["archive_sha256"]+"\n")
@@ -80,8 +81,9 @@ jobs:
           path: ${{ runner.temp }}/atlasbench-summary.json
           retention-days: 14
       - uses: actions/upload-artifact@v4
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_public_dev }}
+        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_public_dev) }}
         with:
           name: atlasbench-public-dev-candidates
+          if-no-files-found: error
           path: ${{ runner.temp }}/atlasbench-candidates/
           retention-days: 14
