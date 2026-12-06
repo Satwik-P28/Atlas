@@ -21,3 +21,4 @@ jobs:
           python -c 'import json,os; from pathlib import Path; m=json.loads((Path(os.environ["RUNNER_TEMP"])/"atlasbench-real/manifest.json").read_text()); assert m["issuers"]==4 and m["candidate_tasks"]>0; print(json.dumps(m,indent=2))' >> "$GITHUB_STEP_SUMMARY"
       - run: python benchmarks/atlasbench/verify_real_dev.py
       - run: python benchmarks/atlasbench/verify_expanded_dev.py
+      - run: python benchmarks/atlasbench/evaluate.py self-test
