@@ -17,3 +17,21 @@ class FilingPilot(unittest.TestCase):
         self.assertEqual(v["Liabilities",None,"2024-12-31"],{-9})
         self.assertNotIn(("GrossProfit",None,"2024-12-31"),v)
         self.assertFalse(values(DOC,"2"))
+
+    def test_unknown_prefix_is_not_unformatted_number(self):
+        raw=DOC.replace(b'format="ixt:unknown"',b'format="missing:unknown"')
+        self.assertNotIn(("GrossProfit",None,"2024-12-31"),values(raw,"1"))
+
+    def test_duplicate_unit(self):
+        raw=DOC.replace(b'<x:unit id="u">',b'<x:unit id="u"><x:measure>iso:USD</x:measure></x:unit><x:unit id="u">')
+        with self.assertRaises(ValueError):
+            values(raw,"1")
+
+    def test_duplicate_context_even_if_excluded(self):
+        raw=DOC.replace(b'<x:context id="b">',b'<x:context id="a">')
+        with self.assertRaises(ValueError):
+            values(raw,"1")
+
+    def test_dtd_rejected(self):
+        with self.assertRaises(ValueError):
+            values(b'<!DOCTYPE html []>'+DOC,"1")
