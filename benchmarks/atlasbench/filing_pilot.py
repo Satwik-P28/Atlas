@@ -25,9 +25,14 @@ def qname(node,s):
     if not s or s.count(":")!=1: return None,None
     p,n=s.split(":")
     return node.nsmap.get(p),n
-def values(raw,cik, *, precision=False, diagnostics=None):
+def values(raw,cik, *, precision=False, diagnostics=None, companion=None):
     root=etree.fromstring(raw,parser=etree.XMLParser(resolve_entities=False,no_network=True,load_dtd=False,huge_tree=False))
     if root.getroottree().docinfo.doctype: raise ValueError("DTD not permitted")
+    if companion is not None:
+        other=etree.fromstring(companion,parser=etree.XMLParser(resolve_entities=False,no_network=True,load_dtd=False,huge_tree=False))
+        if other.getroottree().docinfo.doctype: raise ValueError("companion DTD not permitted")
+        # Same-accession document set; globally unique context/unit IDs required below.
+        root.append(other)
     contexts={}
     if diagnostics is None: diagnostics=Counter()
     seen_contexts=set()
@@ -175,7 +180,15 @@ def main():
             if len(raw)>45*1024*1024: raise ValueError("filing size bound exceeded")
             base.update({"bytes":len(raw),"sha256":sha(raw)})
             diagnostics=Counter()
-            found=values(raw,doc["cik"],precision=True,diagnostics=diagnostics)
+            companion=None
+            if base.get("primary_url"):
+                with urllib.request.urlopen(urllib.request.Request(base["primary_url"],headers={"User-Agent":agent,"Accept-Encoding":"identity"}),timeout=90) as response:
+                    if response.geturl()!=base["primary_url"]: raise ValueError("unexpected primary URL")
+                    companion=response.read(45*1024*1024+1)
+                if len(companion)>45*1024*1024: raise ValueError("primary size bound exceeded")
+                base["primary_sha256"]=sha(companion)
+                base["primary_bytes"]=len(companion)
+            found=values(raw,doc["cik"],precision=True,diagnostics=diagnostics,companion=companion)
             base["diagnostics"]=dict(diagnostics)
             for e in doc["entries"]:
                 actual=found.get((e["tag"],e["start"],e["end"]),set())
@@ -191,7 +204,7 @@ def main():
     report["outcomes"]=dict(Counter(e["status"] for d in report["documents"] for e in d["outcomes"]))
     report["documents_parsed"]=sum(d["status"]=="parsed" for d in report["documents"])
     report["issuer_count"]=len({d["cik"] for d in report["documents"] if d["status"]=="parsed"})
-    report["downloaded_bytes"]=sum(d.get("bytes",0) for d in report["documents"])
+    report["downloaded_bytes"]=sum(d.get("bytes",0)+d.get("primary_bytes",0) for d in report["documents"])
     a.out.write_text(json.dumps(report,indent=2)+"\n")
     print(json.dumps({"metadata":stats,"planned_documents":len(docs),"documents_processed":len(report["documents"]),"outcomes":report["outcomes"],"documents_parsed":report["documents_parsed"],"issuers_parsed":report["issuer_count"],"downloaded_bytes":report["downloaded_bytes"]}))
 if __name__=="__main__": main()
