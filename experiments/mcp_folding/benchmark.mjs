@@ -54,14 +54,17 @@ function restoreGroup(buf,raws){
   }
   assert.equal(p,buf.length);
 }
-function chooseGroup(raws,compress,adaptive){
-  const baseline=Buffer.concat(raws.map(b=>pack(rawFrame(b),b)));
-  const candidate=adaptive?Buffer.concat(raws.map(b=>pack(fold(b)||rawFrame(b),b))):baseline;
-  const c=compress(baseline),f=adaptive?compress(candidate):c;
-  // Same 5-byte outer envelope: codec flag and length. Raw fallback in both arms.
-  let mode=0,data=baseline;if(c.length<data.length){mode=1;data=c}
-  if(adaptive&&candidate.length<data.length){mode=0;data=candidate}
-  if(adaptive&&f.length<data.length){mode=1;data=f}
+function chooseGroup(raws,compress,strategy){
+  // 0: conventional, 1: exhaustive, 2: fold-only, 3: threshold fold-only.
+  const base=()=>Buffer.concat(raws.map(b=>pack(rawFrame(b),b)));
+  const folded=()=>Buffer.concat(raws.map(b=>pack((strategy!==3||b.length>=2048?fold(b):null)||rawFrame(b),b)));
+  const variants=strategy===1?[base(),folded()]:[strategy===0?base():folded()];
+  let mode=0,data=variants[0];
+  for(const variant of variants){
+    if(variant.length<data.length){mode=0;data=variant}
+    const compressed=compress(variant);
+    if(compressed.length<data.length){mode=1;data=compressed}
+  }
   const h=Buffer.alloc(5);h[0]=mode;h.writeUInt32BE(data.length,1);return Buffer.concat([h,data]);
 }
 function readGroup(b,decompress,raws){
@@ -74,17 +77,17 @@ function benchmark(raws){
     const arms={};
     for(const n of [...new Set([1,Math.min(16,raws.length),raws.length])]){
       const groups=[];for(let i=0;i<raws.length;i+=n)groups.push(raws.slice(i,i+n));
-      let sizes=[0,0],checks=0;
-      const timings=[[],[]],decodeTimings=[[],[]];
+      let sizes=[0,0,0,0],checks=0;
+      const timings=[[],[],[],[]],decodeTimings=[[],[],[],[]];
       for(let rep=-1;rep<5;rep++){
-        for(const a of (rep%2===0?[0,1]:[1,0])){
-          let t=performance.now(),frames=groups.map(g=>chooseGroup(g,compress,Boolean(a))),elapsed=performance.now()-t;
+        for(const a of Array.from({length:4},(_,i)=>(i+rep+4)%4)){
+          let t=performance.now(),frames=groups.map(g=>chooseGroup(g,compress,a)),elapsed=performance.now()-t;
           if(rep>=0)timings[a].push(elapsed);
           const dt=performance.now();for(let j=0;j<frames.length;j++)readGroup(frames[j],decompress,groups[j]);if(rep>=0)decodeTimings[a].push(performance.now()-dt);if(rep===0){sizes[a]=frames.reduce((s,b)=>s+b.length,0);checks+=raws.length;}
         }
       }
       assert(sizes[1]<=sizes[0]);
-      arms[n]={baseline_bytes:sizes[0],adaptive_bytes:sizes[1],exact_reconstruction_checks:checks,encode_ms:timings,decode_and_verify_ms:decodeTimings};
+      arms[n]={baseline_bytes:sizes[0],adaptive_bytes:sizes[1],fold_only_bytes:sizes[2],threshold_2048_bytes:sizes[3],exact_reconstruction_checks:checks,arm_order:["baseline","exhaustive","fold_only","threshold_2048"],encode_ms:timings,decode_and_verify_ms:decodeTimings};
     }
     out.codecs[name]=arms;
   }
@@ -109,5 +112,14 @@ if(Array.isArray(doc.records)){
   raws=doc.transcript.filter(r=>r.response).map(r=>enc(r.response));
 }
 assert(raws.length>0);
-const report={schema:"atlas.mcp.folding.benchmark.v1",node:process.version,versions:process.versions,source_sha256:hash(original).toString("hex"),kind,...benchmark(raws)};
+const strata={};
+for(let i=0;i<raws.length;i++){
+  const raw=raws[i];let label="archived";
+  if(Array.isArray(doc.records)){
+    const r=doc.records[i];label=(r.tool||r.method)+":"+(r.is_error===true?"error":r.is_error===false?"success":"protocol");
+  }
+  const s=strata[label]??={records:0,bytes:0,eligible:0,min_bytes:raw.length,max_bytes:0};
+  s.records++;s.bytes+=raw.length;s.eligible+=fold(raw)?1:0;s.min_bytes=Math.min(s.min_bytes,raw.length);s.max_bytes=Math.max(s.max_bytes,raw.length);
+}
+const report={strata,nonempty_financials:doc.nonempty_financials??null,discovered_issuers:doc.discovered_issuers??null,schema:"atlas.mcp.folding.benchmark.v1",node:process.version,versions:process.versions,source_sha256:hash(original).toString("hex"),kind,...benchmark(raws)};
 fs.writeFileSync(output,JSON.stringify(report,null,2)+"\n");console.log(JSON.stringify(report));
