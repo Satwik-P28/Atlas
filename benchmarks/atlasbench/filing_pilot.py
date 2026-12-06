@@ -28,7 +28,7 @@ def qname(node,s):
     if not s or s.count(":")!=1: return None,None
     p,n=s.split(":")
     return node.nsmap.get(p),n
-def values(raw,cik, *, precision=False, diagnostics=None, companion=None, standalone=False):
+def values(raw,cik, *, precision=False, diagnostics=None, companion=None, standalone=False, anchors=None):
     root=etree.fromstring(raw,parser=etree.XMLParser(resolve_entities=False,no_network=True,load_dtd=False,huge_tree=False))
     if root.getroottree().docinfo.doctype: raise ValueError("DTD not permitted")
     if companion is not None:
@@ -114,7 +114,10 @@ def values(raw,cik, *, precision=False, diagnostics=None, companion=None, standa
         except InvalidOperation: continue
         if val!=val.to_integral_value(): continue
         diagnostics["numeric_accepted"]+=1
-        out[(concept,*contexts[el.get("contextRef")])].add((int(val),el.get("decimals")) if precision else int(val))
+        key=(concept,*contexts[el.get("contextRef")])
+        out[key].add((int(val),el.get("decimals")) if precision else int(val))
+        if anchors is not None:
+            anchors[key].append((int(val),el.getroottree().getpath(el)))
     return out
 
 def resolve_precision(records):
