@@ -6,9 +6,13 @@ def run(atlas, output):
     with tempfile.TemporaryDirectory(prefix="atlas-mcp-folding-") as tmp:
         db=Path(tmp)/"demo.db"
         env={k:v for k,v in os.environ.items() if k not in {"ATLAS_DB","PYTHONPATH","PYTHONHOME"}}
-        subprocess.run([atlas,"--db",str(db),"demo","--keep"],env=env,check=True,timeout=180,capture_output=True)
+        fixtures=Path(__file__).resolve().parents[2]/"fixtures"
+        demo=subprocess.run([atlas,"demo","--db-path",str(db),"--fixtures",str(fixtures)],env=env,timeout=180,capture_output=True)
+        if demo.returncode:
+            raise RuntimeError(f"offline demo failed ({demo.returncode}): {demo.stderr.decode(errors='replace')[-4000:]}\n{demo.stdout.decode(errors='replace')[-2000:]}")
+        if not db.is_file():raise RuntimeError("demo database missing")
         with tempfile.TemporaryFile() as err:
-            p=subprocess.Popen([atlas,"--db",str(db),"mcp"],env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=err)
+            p=subprocess.Popen([atlas,"mcp","--db-path",str(db)],env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=err)
             q=queue.Queue(maxsize=16); records=[]
             def read():
                 try:
