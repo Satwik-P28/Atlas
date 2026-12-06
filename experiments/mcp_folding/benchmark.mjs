@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Research only: reversible MCP text folding. No change to the MCP server.
 import fs from "node:fs";
+import { pathToFileURL } from "node:url";
 import zlib from "node:zlib";
 import crypto from "node:crypto";
 import assert from "node:assert/strict";
@@ -100,6 +101,8 @@ function selfTest(){
  for(const b of [Buffer.from("not json"),Buffer.from([255,0]),enc({result:{structuredContent:s,content:[{type:"text",text:"unrelated"}]}})])assert.equal(fold(b),null);
  const bad=Buffer.from(pack(rawFrame(r),r));bad[4]^=1;assert.throws(()=>restoreGroup(bad,[r]));
 }
+export {fold,restore,rawFrame,codecs};
+if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
 selfTest();
 const [input,output]=process.argv.slice(2);if(!input||!output)throw Error("usage: node benchmark.mjs input.json output.json");
 const original=fs.readFileSync(input),doc=JSON.parse(original.toString("utf8"));
@@ -123,3 +126,5 @@ for(let i=0;i<raws.length;i++){
 }
 const report={strata,nonempty_financials:doc.nonempty_financials??null,evidence_cells:doc.evidence_cells??null,database_identity_verified:doc.database_identity_verified??null,discovered_issuers:doc.discovered_issuers??null,schema:"atlas.mcp.folding.benchmark.v1",node:process.version,versions:process.versions,source_sha256:hash(original).toString("hex"),kind,...benchmark(raws)};
 fs.writeFileSync(output,JSON.stringify(report,null,2)+"\n");console.log(JSON.stringify(report));
+
+}
