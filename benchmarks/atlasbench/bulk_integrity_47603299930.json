@@ -1,0 +1,31 @@
+{
+  "scope": "artifact integrity and internal consistency, not filing verification",
+  "workflow_run": 47603299930,
+  "artifact_id": 15967878397,
+  "artifact_sha256": "c94a509f06771bc14aae02ca859b64bdd7a45727e2f9051f4e883cb91a8715fb",
+  "candidates_sha256": "7ceffe20b39636d4a32338108702a7dc7eb505ee3deafbdcb4721c57bd95cf74",
+  "archive_sha256": "ebcf4d3e32db8a7a74eca0ba25f7ba322bafe8b73b6abd498d8f72248f3992a1",
+  "tasks": 97433,
+  "issuers": 680,
+  "all_rows_passed": [
+    "task id recomputation",
+    "duplicate rejection",
+    "source hash matches manifest",
+    "filing dates ordered and not before period end",
+    "evidence count",
+    "integer and signed change arithmetic",
+    "accession list uniqueness",
+    "ZIP CRC"
+  ],
+  "issuer_tasks_min": 3,
+  "issuer_tasks_median": 106,
+  "issuer_tasks_max": 585,
+  "audit_plan": {
+    "sampling": "300 tasks per kind by SHA-256 rank on ID; not independent issuer sampling",
+    "sample_tasks": 600,
+    "sample_issuers": 296,
+    "sample_sha256": "1528455faff1e12e77e8b8bb90b49d97105f8bd62bc81e7f457706b2d5a74509",
+    "verified_against_original_filings": 0,
+    "note": "Stratified audit; report per-kind errors and issuer-cluster uncertainty. Do not interpret as representative of non-templated tasks."
+  }
+}
