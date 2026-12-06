@@ -1,6 +1,6 @@
 """Issuer-uniform audit of one candidate per sampled issuer.
 All sampled tasks remain in denominator; no substitution after retrieval failure.
-Only primary inline documents are supported; unsupported formats remain unresolved.
+Original inline and standalone XBRL instances; unsupported formats remain unresolved.
 """
 import argparse, hashlib, json, os, random, re, time, urllib.request
 from collections import defaultdict, Counter
@@ -42,10 +42,30 @@ def locate(meta,accession,filed):
     if len(hits)!=1: raise ValueError("ambiguous accession")
     i=hits[0]
     if recent["filingDate"][i]!=filed or recent["form"][i] not in ("10-K","10-K/A"): raise ValueError("filing metadata conflict")
-    if not recent.get("isInlineXBRL",[0]*len(recent["accessionNumber"]))[i]: return {"unsupported":True}
+    inline=bool(recent.get("isInlineXBRL",[0]*len(recent["accessionNumber"]))[i])
     name=recent["primaryDocument"][i]
     if not re.fullmatch(r"[A-Za-z0-9_.-]+\.(?:htm|html)",name,re.I): raise ValueError("unexpected filename")
-    return {"document":name}
+    return {"document":name,"inline":inline}
+
+def legacy_instance(cik,acc,agent):
+    """Exact EX-101.INS link from accession's official index, not answer-based search."""
+    base=f"https://www.sec.gov/Archives/edgar/data/{int(cik)}/{acc.replace('-','')}/"
+    index=get(base+acc+"-index.htm",agent,5_000_000)
+    root=etree.HTML(index)
+    names=set()
+    for tr in root.xpath("//tr"):
+        cells=tr.xpath("./td")
+        if not any(" ".join(c.itertext()).strip().upper()=="EX-101.INS" for c in cells): continue
+        for a in tr.xpath(".//a[@href]"):
+            href=a.get("href")
+            prefix=f"/Archives/edgar/data/{int(cik)}/{acc.replace('-','')}/"
+            if href.startswith(prefix): name=href[len(prefix):]
+            elif "/" not in href: name=href
+            else: continue
+            if re.fullmatch(r"[A-Za-z0-9_.-]+\.xml",name,re.I): names.add(name)
+    if len(names)!=1: raise ValueError("missing_or_ambiguous_instance_link")
+    url=base+next(iter(names))
+    return url,get(url,agent,45*1024*1024),sha(index)
 
 def audit(row,agent):
     cik=row["issuer_cik"]
@@ -71,19 +91,32 @@ def audit(row,agent):
                         cache[name]=json.loads(history)
                     located=locate(cache[name],acc,e["filed"])
                     if located is not None: break
-            if located is None or located.get("unsupported"):
-                result["reason"]="metadata_missing_or_noninline";out.append(result);continue
+            if located is None:
+                result["reason"]="metadata_missing";out.append(result);continue
             name=IBM_EXHIBITS.get(acc,located["document"]) if cik=="0000051143" else located["document"]
             url=f"https://www.sec.gov/Archives/edgar/data/{int(cik)}/{acc.replace('-','')}/{name}"
-            raw=get(url,agent,45*1024*1024)
+            if not located["inline"]:
+                url,raw,index_sha=legacy_instance(cik,acc,agent)
+                result.update(index_sha256=index_sha,format="standalone")
+                found=values(raw,cik,precision=True,standalone=True)
+            else:
+                raw=get(url,agent,45*1024*1024)
+                result["format"]="inline"
+                found=values(raw,cik,precision=True)
+                if not found.get((row["tag"],row["period_start"],row["period_end"])):
+                    try:
+                        alt_url,alt_raw,index_sha=legacy_instance(cik,acc,agent)
+                        alternative=values(alt_raw,cik,precision=True,standalone=True)
+                        found=alternative;url=alt_url;raw=alt_raw
+                        result.update(index_sha256=index_sha,format="standalone_fallback")
+                    except (OSError,ValueError,etree.XMLSyntaxError): pass
             result.update(url=url,sha256=sha(raw),bytes=len(raw))
-            found=values(raw,cik,precision=True)
             records=found.get((row["tag"],row["period_start"],row["period_end"]),set())
             chosen=resolve_precision(records)
             result.update(observed=chosen,precision_records=sorted(records,key=str))
             result["status"]="unresolved" if not records else "ambiguous" if chosen is None else "match" if chosen==e["value"] else "mismatch"
         except (OSError,ValueError,KeyError,TypeError,etree.XMLSyntaxError) as ex:
-            result["reason"]=type(ex).__name__
+            result["reason"]=type(ex).__name__+":"+str(ex)[:120]
         out.append(result)
     statuses={e["status"] for e in out}
     status="mismatch" if "mismatch" in statuses else "match" if statuses=={"match"} else "unresolved"
