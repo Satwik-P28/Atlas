@@ -68,6 +68,7 @@ def run(atlas, output):
                     plan.append(("search_filings",{"query":query,"limit":10}))
                 plan.append(("inspect_model",{}))
                 nonempty_financials=0
+                evidence_cells=0
                 for name,args in plan:
                     assert name in tools
                     r=request("tools/call",{"name":name,"arguments":args})
@@ -76,10 +77,12 @@ def run(atlas, output):
                     assert isinstance(result.get("isError"),bool)
                     if name=="get_company_financials" and not result["isError"]:
                         rows=result.get("structuredContent",{}).get("statement",{}).get("rows",[])
-                        if any(row.get("cells") for row in rows):nonempty_financials+=1
+                        count=sum(1 for row in rows for cell in row.get("cells",[]) if cell and cell.get("missing") is False and cell.get("value") is not None and cell.get("evidence_id"))
+                        evidence_cells+=count
+                        if count:nonempty_financials+=1
                 if not nonempty_financials:raise RuntimeError("no nonempty successful financial statements")
                 assert any(r["is_error"] is True for r in records)
-                report=dict(fixture=False,server=init["result"]["serverInfo"],protocol=init["result"]["protocolVersion"],nonempty_financials=nonempty_financials,discovered_issuers=len(issuers),database_identity_verified=True,records=records)
+                report=dict(fixture=False,server=init["result"]["serverInfo"],protocol=init["result"]["protocolVersion"],nonempty_financials=nonempty_financials,evidence_cells=evidence_cells,discovered_issuers=len(issuers),database_identity_verified=True,records=records)
                 fd=os.open(output,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
                 with os.fdopen(fd,"w") as f:json.dump(report,f)
                 print("captured",len(records),"responses")
