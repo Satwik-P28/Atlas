@@ -58,7 +58,10 @@ jobs:
           curl --fail --location --retry 2 --max-time 300 --max-filesize 400000000 -o "${RUNNER_TEMP}/external-traces.jsonl" 'https://huggingface.co/datasets/anonsubmitter/DynamicMCPBench/resolve/482924e808cc122a42fcadad54c0d963cbb55fdd/traces.jsonl'
           echo "fe3a75eb061a77ddcf6da92d334fbb4262e698a14a49ba7084cc6343fb18b081  ${RUNNER_TEMP}/external-traces.jsonl" | sha256sum -c -
       - run: node --max-old-space-size=4096 experiments/mcp_folding/external.mjs "${RUNNER_TEMP}/external-traces.jsonl" external-results.json
+      - run: node --max-old-space-size=4096 experiments/mcp_folding/external_formats.mjs "${RUNNER_TEMP}/external-traces.jsonl" external-formats-results.json
       - uses: actions/upload-artifact@v4
         with:
           name: external-trace-folding-results
-          path: external-results.json
+          path: |
+            external-results.json
+            external-formats-results.json
