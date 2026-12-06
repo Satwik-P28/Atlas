@@ -1,5 +1,5 @@
 import unittest
-from filing_pilot import values
+from filing_pilot import values, resolve_precision
 
 DOC=b'''<html xmlns="http://www.w3.org/1999/xhtml" xmlns:x="http://www.xbrl.org/2003/instance" xmlns:ix="http://www.xbrl.org/2013/inlineXBRL" xmlns:us-gaap="http://fasb.org/us-gaap/2024" xmlns:iso="http://www.xbrl.org/2003/iso4217" xmlns:ixt="http://www.xbrl.org/inlineXBRL/transformation/2020-02-12">
 <x:context id="a"><x:entity><x:identifier scheme="http://www.sec.gov/CIK">1</x:identifier></x:entity><x:period><x:instant>2024-12-31</x:instant></x:period></x:context>
@@ -35,3 +35,14 @@ class FilingPilot(unittest.TestCase):
     def test_dtd_rejected(self):
         with self.assertRaises(ValueError):
             values(b'<!DOCTYPE html []>'+DOC,"1")
+
+    def test_precision_consistent(self):
+        self.assertEqual(resolve_precision({(213000000000,"-9"),(213396000000,"-6")}),213396000000)
+
+    def test_precision_conflict(self):
+        self.assertIsNone(resolve_precision({(213000000000,"-9"),(214396000000,"-6")}))
+        self.assertIsNone(resolve_precision({(100,"-1"),(101,"-1")}))
+        self.assertIsNone(resolve_precision({(100,None),(101,"0")}))
+
+    def test_secure_cik_scheme(self):
+        self.assertEqual(values(DOC.replace(b'http://www.sec.gov/CIK',b'https://www.sec.gov/CIK'),"1")["Assets",None,"2024-12-31"],{1234000})
