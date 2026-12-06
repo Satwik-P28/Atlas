@@ -23,8 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      ATLAS_OPEN_DATA_ROOT: ${{ runner.temp }}/atlasbench-store
-      ATLAS_OPEN_DATA_DB: ${{ runner.temp }}/atlasbench-store/index.db
+      ATLAS_OPEN_DATA_ROOT: /tmp/atlasbench-store
+      ATLAS_OPEN_DATA_DB: /tmp/atlasbench-store/index.db
       ATLAS_SEC_USER_AGENT: ${{ secrets.ATLAS_SEC_USER_AGENT || vars.ATLAS_SEC_USER_AGENT }}
       MAX_ISSUERS: ${{ inputs.max_issuers || '500' }}
     steps:
