@@ -25,19 +25,26 @@ def qname(node,s):
     if not s or s.count(":")!=1: return None,None
     p,n=s.split(":")
     return node.nsmap.get(p),n
-def values(raw,cik):
+def values(raw,cik, *, precision=False, diagnostics=None):
     root=etree.fromstring(raw,parser=etree.XMLParser(resolve_entities=False,no_network=True,load_dtd=False,huge_tree=False))
     if root.getroottree().docinfo.doctype: raise ValueError("DTD not permitted")
     contexts={}
+    if diagnostics is None: diagnostics=Counter()
     seen_contexts=set()
     for c in root.iter("{"+X+"}context"):
         cid=c.get("id")
         if not cid or cid in seen_contexts: raise ValueError("missing or duplicate context id")
         seen_contexts.add(cid)
+        diagnostics["contexts_total"]+=1
         entity=c.find("{"+X+"}entity")
-        if entity is None or entity.find("{"+X+"}segment") is not None or c.find("{"+X+"}scenario") is not None: continue
+        if entity is None or entity.find("{"+X+"}segment") is not None or c.find("{"+X+"}scenario") is not None:
+            diagnostics["contexts_dimensional_or_missing"]+=1
+            continue
         ident=entity.find("{"+X+"}identifier")
-        if ident is None or ident.get("scheme")!="http://www.sec.gov/CIK" or not (ident.text or "").isdigit() or int(ident.text)!=int(cik): continue
+        if ident is None or ident.get("scheme") not in ("http://www.sec.gov/CIK","https://www.sec.gov/CIK") or not (ident.text or "").strip().isdigit() or int(ident.text.strip())!=int(cik):
+            diagnostics["contexts_identifier_rejected"]+=1
+            if ident is not None: diagnostics["identifier_scheme:"+str(ident.get("scheme"))[:150]]+=1
+            continue
         period=c.find("{"+X+"}period")
         if period is None: continue
         start=period.findtext("{"+X+"}startDate")
@@ -46,6 +53,7 @@ def values(raw,cik):
         if not ((start and end and not instant) or (instant and not start and not end)): continue
         if c.get("id") in contexts: raise ValueError("duplicate context id")
         contexts[c.get("id")]=(start,end or instant)
+        diagnostics["contexts_accepted"]+=1
     units=set()
     seen_units=set()
     for u in root.iter("{"+X+"}unit"):
@@ -60,8 +68,17 @@ def values(raw,cik):
         if not isinstance(el.tag,str): continue
         tag=etree.QName(el)
         if tag.namespace not in IX or tag.localname!="nonFraction": continue
+        diagnostics["numeric_total"]+=1
         namespace,concept=qname(el,el.get("name"))
-        if not namespace or not GAAP.fullmatch(namespace) or el.get("contextRef") not in contexts or el.get("unitRef") not in units: continue
+        if not namespace or not GAAP.fullmatch(namespace):
+            diagnostics["concept_namespace_rejected"]+=1
+            continue
+        if el.get("contextRef") not in contexts:
+            diagnostics["numeric_context_rejected"]+=1
+            continue
+        if el.get("unitRef") not in units:
+            diagnostics["numeric_unit_rejected"]+=1
+            continue
         if el.get("{http://www.w3.org/2001/XMLSchema-instance}nil") in ("true","1") or len(el): continue
         fmt=qname(el,el.get("format"))
         if el.get("format") and not all(fmt): continue
@@ -75,8 +92,31 @@ def values(raw,cik):
         try: val=Decimal(text.replace(",","")).scaleb(int(scale))*(-1 if sign=="-" else 1)
         except InvalidOperation: continue
         if val!=val.to_integral_value(): continue
-        out[(concept,*contexts[el.get("contextRef")])].add(int(val))
+        diagnostics["numeric_accepted"]+=1
+        out[(concept,*contexts[el.get("contextRef")])].add((int(val),el.get("decimals")) if precision else int(val))
     return out
+
+def resolve_precision(records):
+    """Select a unique most precise value only if all reported rounding intervals overlap it.
+    Never use the expected answer to choose the observed value. Missing precision fails closed.
+    """
+    if not records: return None
+    if len({v for v,d in records})==1: return next(iter(records))[0]
+    parsed=[]
+    for v,d in records:
+        if d=="INF": radius=Decimal(0)
+        elif isinstance(d,str) and re.fullmatch(r"-?\d{1,2}",d) and abs(int(d))<=18:
+            radius=Decimal(10)**(-int(d))/2
+        else: return None
+        parsed.append((v,radius))
+    best_radius=min(r for v,r in parsed)
+    best={v for v,r in parsed if r==best_radius}
+    if len(best)!=1: return None
+    chosen=next(iter(best))
+    lower=max(Decimal(v)-r for v,r in parsed)
+    upper=min(Decimal(v)+r for v,r in parsed)
+    if lower>upper or not lower<=Decimal(chosen)<=upper: return None
+    return chosen
 
 def plan(tickers=TICKERS, max_per_issuer=2):
     rows=[json.loads(l) for l in (DIR/"real_dev_candidates.jsonl").read_text().splitlines()]
@@ -109,9 +149,9 @@ def plan(tickers=TICKERS, max_per_issuer=2):
     return stats,result
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument("--live",action="store_true");p.add_argument("--out",type=Path,required=True);p.add_argument("--expanded",action="store_true");p.add_argument("--max-per-issuer",type=int,default=2);a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument("--live",action="store_true");p.add_argument("--out",type=Path,required=True);p.add_argument("--expanded",action="store_true");p.add_argument("--diagnose",action="store_true");p.add_argument("--max-per-issuer",type=int,default=2);a=p.parse_args()
     if not 1<=a.max_per_issuer<=3: p.error("bounded filing count required")
-    stats,docs=plan(EXPANSION if a.expanded else TICKERS,a.max_per_issuer); report={"scope":"strict original inline numeric matching, not human review; format-selected development cohort","cohort":"disjoint_expansion" if a.expanded else "initial_pilot","metadata":stats,"documents":[]}
+    stats,docs=plan(("IBM","PFE") if a.diagnose else EXPANSION if a.expanded else TICKERS,a.max_per_issuer); report={"scope":"strict original inline numeric matching, not human review; format-selected development cohort","cohort":"diagnostic_revisit" if a.diagnose else "disjoint_expansion" if a.expanded else "initial_pilot","metadata":stats,"documents":[]}
     agent=os.environ.get("ATLAS_SEC_USER_AGENT","")
     if a.live and not re.search(r"[^@\s]+@[^@\s]+\.[^@\s]+",agent): raise ValueError("SEC contact required")
     for doc in docs:
@@ -124,11 +164,15 @@ def main():
                 raw=response.read(45*1024*1024+1)
             if len(raw)>45*1024*1024: raise ValueError("filing size bound exceeded")
             base.update({"bytes":len(raw),"sha256":sha(raw)})
-            found=values(raw,doc["cik"])
+            diagnostics=Counter()
+            found=values(raw,doc["cik"],precision=True,diagnostics=diagnostics)
+            base["diagnostics"]=dict(diagnostics)
             for e in doc["entries"]:
                 actual=found.get((e["tag"],e["start"],e["end"]),set())
-                outcome="unresolved" if not actual else "ambiguous" if len(actual)>1 else "match" if actual=={e["expected"]} else "mismatch"
-                outcomes.append({**e,"observed":sorted(actual),"status":outcome})
+                observed={v for v,d in actual}
+                selected=resolve_precision(actual)
+                outcome="unresolved" if not actual else "ambiguous" if selected is None else "match" if len(observed)==1 and selected==e["expected"] else "precision_resolved_match" if selected==e["expected"] else "mismatch"
+                outcomes.append({**e,"observed":sorted(observed),"precision_records":sorted(actual,key=str),"selected":selected,"status":outcome})
             base["status"]="parsed"
         except (OSError,ValueError,etree.XMLSyntaxError) as ex:
             base["status"]="unavailable_or_unsupported";base["error_type"]=type(ex).__name__
