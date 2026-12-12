@@ -1,8 +1,14 @@
-"""ATL-GT-001 cohort authoring rule, revision 0.4.
+"""ATL-GT-001 cohort authoring rule, revision 0.5.
 
-Repairs from the GT-R2 review:
+GT-R3 repairs: the replacement cap is the rule's, not the caller's, and every
+refusal from a rejected candidate is kept.  Recruitment separates candidate
+allocation, provisional authoring and certified eligibility: six provisional
+items are never six certified slots, and no certified slot can exist while
+certification is disabled (GT-R3-B6).
 
-  * the answer is bound to one frozen 10-K accession accepted at or before the
+Earlier repairs from the GT-R2 review:
+
+  * the answer is bound to one frozen 10-K accession accepted before the
     cutoff, and every operand carries the complete fact identity;
   * a margin may have a negative numerator.  Only the denominator carries the
     sign rule, and the unit rule is enforced independently (GT-R2-B2);
@@ -431,15 +437,17 @@ def fill_pool(
     """Fill one split from ranked members, with a finite, recorded reserve.
 
     An issuer that cannot fill six slots is removed whole.  Its replacement
-    comes from the front of the shared reserve in rank order, and at most
-    `attempts` reserve issuers are tried per removed member, so replacement is
-    bounded.  A reserve issuer that is accepted joins this split and leaves the
-    reserve, so split membership stays disjoint (GT-R2-B7).
+    comes from the front of the shared reserve in rank order.  At most three
+    reserve issuers are tried per removed member, whatever the caller asks for,
+    so replacement is bounded by the rule and not by a parameter (GT-R3-B6).
+    A refused candidate's refusals are kept, not dropped.
     """
+    attempts = max(1, min(int(attempts), MAX_REPLACEMENT_ATTEMPTS))
     accepted: list[dict[str, Any]] = []
     rejected: list[dict[str, Any]] = []
     replacements: list[dict[str, Any]] = []
     exhausted: list[dict[str, Any]] = []
+    kept_refusals: list[dict[str, Any]] = []
     consumed = 0
 
     for member in members:
@@ -456,20 +464,21 @@ def fill_pool(
             }
         )
         placed = False
-        for _ in range(min(attempts, MAX_REPLACEMENTS_PER_ISSUER + attempts - 1)):
+        for _ in range(attempts):
             if not reserve:
                 break
             candidate = reserve.pop(0)
             consumed += 1
             candidate["pool"] = member.get("pool", "reserve")
             candidate["replaces"] = member["cik"]
-            candidate_items, candidate_refusals = itemise(candidate)
+            candidate_items, candidate_refusal_rows = itemise(candidate)
+            kept_refusals.extend(candidate_refusal_rows)
             if len(candidate_items) == SLOT_COUNT:
                 accepted.append(
                     {
                         "issuer": candidate,
                         "items": candidate_items,
-                        "refusals": candidate_refusals,
+                        "refusals": candidate_refusal_rows,
                         "replaces": member["cik"],
                     }
                 )
@@ -493,11 +502,30 @@ def fill_pool(
         "replacements": replacements,
         "exhausted": exhausted,
         "reserve_consumed": consumed,
+        "candidate_refusals": kept_refusals,
+        "reconciliation": {
+            "members": len(members),
+            "accepted": len(accepted),
+            "replaced": sum(1 for entry in accepted if entry["replaces"] is not None),
+            "rejected": len(rejected),
+            "exhausted": len(exhausted),
+            "reserve_consumed": consumed,
+            "final_membership": sorted(
+                entry["issuer"]["cik"] for entry in accepted
+            ),
+            "attempts_allowed": attempts,
+        },
+        "certified_slots": 0,
     }
 
 
 def recruit(root: Path) -> dict[str, Any]:
-    """Author the three splits only, with bounded replacement from the reserve."""
+    """Author the three splits only, with bounded replacement from the reserve.
+
+    Acceptance here is provisional authoring.  An issuer that yields six items
+    holds six provisional slots, not six certified slots, and no certified slot
+    can exist while certification is disabled (GT-R3-B6).
+    """
     plan = plan_issuers(root)
     issuers = plan["issuers"]
     reserve = [issuer for issuer in issuers if issuer["pool"] == "reserve"]
@@ -518,6 +546,7 @@ def recruit(root: Path) -> dict[str, Any]:
                     item["pool"] = name
             items.extend(entry["items"])
             refusals.extend(entry["refusals"])
+        refusals.extend(result["candidate_refusals"])
         report[name] = {
             "members": len(members),
             "accepted": len(result["accepted"]),
@@ -525,6 +554,9 @@ def recruit(root: Path) -> dict[str, Any]:
             "replacements": result["replacements"],
             "exhausted": result["exhausted"],
             "items": sum(len(entry["items"]) for entry in result["accepted"]),
+            "certified_slots": 0,
+            "provisional_slots": sum(len(entry["items"]) for entry in result["accepted"]),
+            "reconciliation": result["reconciliation"],
         }
 
     _attach_vintage(root, items, {issuer["cik"]: issuer for issuer in issuers})
@@ -532,6 +564,15 @@ def recruit(root: Path) -> dict[str, Any]:
     cohort["recruit"] = report
     cohort["counts"]["recruit"] = {
         name: {"members": report[name]["members"], "items": report[name]["items"]} for name in POOL_ORDER
+    }
+    cohort["counts"]["certification"] = {
+        "status": "disabled",
+        "certified_slots": 0,
+        "provisional_slots": len(items),
+        "note": "six provisional items are not six certified slots",
+    }
+    cohort["reconciliation"] = {
+        name: report[name]["reconciliation"] for name in POOL_ORDER
     }
     return cohort
 
