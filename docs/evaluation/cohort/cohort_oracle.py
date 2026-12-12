@@ -9,14 +9,16 @@ certifies.
 
 Repairs from the GT-R4 review:
 
-  * declared input hashes are verified before a payload is parsed.  A changed
-    payload that keeps the same CIK, name and values is a
+  * every declared input is read and hashed before any payload is parsed,
+    including one that no item references, and the bytes parsed are the bytes
+    hashed.  A changed payload that keeps the same CIK, name and values is a
     `source_digest_mismatch`, and a source with no declared hash is
-    `source_digest_unrecorded` (GT-R4-B1);
+    `source_digest_unrecorded` (GT-R4-B1, GT-R4-B1.1);
   * a structurally invalid payload is one `source_unreadable` per issuer, not a
-    traceback: `facts` must be an object of objects with a `units` object of
-    row lists, and every row needs `end`, `accn` and a numeric `val`
-    (GT-R4-B2);
+    traceback and not one problem per item: `facts` must be an object of
+    objects with a `units` object of row lists, every row needs a finite
+    numeric `val`, a real ISO `end`, no malformed `start`, and a non-empty
+    string `accn` (GT-R4-B2, GT-R4-B2.1, GT-R4-B2.2);
   * acceptance instants are parsed, converted to UTC and compared as times.
     A fraction and an offset normalise to the same instant, and an unsupported
     stamp is unusable rather than silently comparable (GT-R4-B5);
@@ -119,11 +121,15 @@ def parse_instant(text: Any) -> datetime | None:
         hour, minute, second = (int(part) for part in clock.split(":"))
         fraction = match.group("fraction") or ""
         micro = int(fraction.ljust(6, "0")) if fraction else 0
+        if hour > 23 or minute > 59 or second > 59:
+            return None
         zone = match.group("zone")
         if zone == "Z":
             offset = 0
         else:
             hours, minutes = zone[1:].split(":")
+            if int(hours) > 23 or int(minutes) > 59:
+                return None
             offset = int(hours) * 60 + int(minutes)
             if zone[0] == "-":
                 offset = -offset
@@ -131,7 +137,7 @@ def parse_instant(text: Any) -> datetime | None:
             datetime(day.year, day.month, day.day, hour, minute, second, micro, tzinfo=timezone.utc)
             - timedelta(minutes=offset)
         )
-    except ValueError:
+    except (OverflowError, ValueError):
         return None
 
 
@@ -148,15 +154,23 @@ def _cutoff() -> datetime:
 
 
 def _stamp(row: dict[str, Any]) -> str:
-    for field in ("acceptance", "filed"):
-        parsed = parse_instant(row.get(field))
-        if parsed is not None:
-            return format_instant(parsed)
-    return ""
+    """The row's acceptance instant, or "" when it is unusable.
+
+    A supplied acceptance stamp is authoritative: a malformed one makes the
+    row unusable and does not fall back to the filing date (GT-R4-B5.1).  The
+    `filed` date is used only when the payload supplies no acceptance stamp.
+    """
+    explicit = row.get("acceptanceDateTime")
+    if explicit not in (None, ""):
+        parsed = parse_instant(explicit)
+        return format_instant(parsed) if parsed is not None else ""
+    filed = row.get("filed")
+    parsed = parse_instant(filed) if filed not in (None, "") else None
+    return format_instant(parsed) if parsed is not None else ""
 
 
-def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+def _digest(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
 
 
 def _require_shape(doc: Any, path: Path) -> None:
@@ -182,17 +196,34 @@ def _require_shape(doc: Any, path: Path) -> None:
                         raise SourceError(f"row of {tag!r} is not an object: {path.name}")
                     if "end" not in row or "accn" not in row or "val" not in row:
                         raise SourceError(f"row of {tag!r} lacks end, accn or val: {path.name}")
+                    for field in ("end", "start"):
+                        value = row.get(field)
+                        if value is None and field == "start":
+                            continue
+                        if not isinstance(value, str) or not _is_iso_date(value):
+                            raise SourceError(f"row of {tag!r} has a malformed {field}: {path.name}")
+                    if not isinstance(row["accn"], str) or not row["accn"].strip():
+                        raise SourceError(f"row of {tag!r} has a malformed accn: {path.name}")
                     try:
-                        Decimal(str(row["val"]))
+                        number = Decimal(str(row["val"]))
                     except (InvalidOperation, ValueError) as error:
                         raise SourceError(f"row of {tag!r} has a non-numeric val: {path.name}") from error
+                    if not number.is_finite():
+                        raise SourceError(f"row of {tag!r} has a non-finite val: {path.name}")
 
 
-def _parse(path: Path) -> tuple[str, str, list[dict[str, Any]]]:
-    """Return (payload CIK, entity name, rows).  A bad source is an error."""
+def _is_iso_date(text: str) -> bool:
     try:
-        doc = json.loads(path.read_text())
-    except (OSError, ValueError) as error:
+        return date.fromisoformat(text).isoformat() == text
+    except ValueError:
+        return False
+
+
+def _parse_bytes(data: bytes, path: Path) -> tuple[str, str, list[dict[str, Any]]]:
+    """Parse the exact bytes that were hashed.  A bad source is an error."""
+    try:
+        doc = json.loads(data.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as error:
         raise SourceError(f"unreadable source {path.name}: {error}") from error
     _require_shape(doc, path)
     cik = str(doc["cik"]).zfill(10)
@@ -216,15 +247,19 @@ def _parse(path: Path) -> tuple[str, str, list[dict[str, Any]]]:
                             "instant": "start" not in row,
                             "value": Decimal(str(row["val"])),
                             "accn": row["accn"],
-                            "stamp": _stamp(
-                                {
-                                    "acceptance": row.get("acceptanceDateTime", ""),
-                                    "filed": row.get("filed", ""),
-                                }
-                            ),
+                            "stamp": _stamp(row),
                         }
                     )
     return cik, name, rows
+
+
+def _parse(path: Path) -> tuple[str, str, list[dict[str, Any]]]:
+    """Read a source once, then parse those same bytes."""
+    try:
+        data = path.read_bytes()
+    except OSError as error:
+        raise SourceError(f"unreadable source {path.name}: {error}") from error
+    return _parse_bytes(data, path)
 
 
 def _days(start: str, end: str) -> int:
@@ -426,11 +461,22 @@ def verify(
     *,
     manifest_path: str | None = None,
 ) -> dict[str, Any]:
+    """Verify a cohort.  Every declared input is hashed before any parse.
+
+    The digest check covers every declared input, including one that no item
+    references.  A source that is not declared at all is
+    `source_digest_unrecorded`.  The bytes hashed are the bytes parsed.  A
+    source that cannot be read or parsed is one `source_unreadable` per issuer
+    (GT-R4-B1.1, GT-R4-B2.1).
+    """
     declared = cohort.get("inputs") if isinstance(cohort.get("inputs"), dict) else {}
     integrity = "declared" if declared else "not_declared"
     sources = {issuer["cik"]: str(issuer["source"]) for issuer in cohort["issuers"]}
-    cache: dict[str, tuple[str, str, list[dict[str, Any]]]] = {}
-    digest_checked: set[str] = set()
+    payloads: dict[str, bytes] = {}
+    parsed: dict[str, tuple[str, str, list[dict[str, Any]]]] = {}
+    errors: dict[str, str] = {}
+    unreported_sources: set[str] = set()
+    reported_unreadable: set[str] = set()
     problems: list[dict[str, str]] = []
     consistency: dict[str, int] = {}
     consistent = 0
@@ -440,32 +486,46 @@ def verify(
     def fail(item: dict[str, Any], kind: str, detail: str) -> None:
         problems.append({"id": item.get("id", "?"), "kind": kind, "detail": detail})
 
+    # Every declared input is read and hashed once, whether or not an item uses
+    # it.  The bytes kept here are also the bytes that are parsed, so the digest
+    # and the parsed payload cannot diverge (GT-R4-B1.1).
+    for relative in sorted(declared):
+        expected = declared[relative]
+        try:
+            data = (root / relative).read_bytes()
+        except OSError:
+            fail({"id": "input"}, "source_digest_mismatch", f"{relative} is declared but missing")
+            continue
+        payloads[relative] = data
+        if _digest(data) != expected:
+            fail({"id": "input"}, "source_digest_mismatch", f"{relative} changed since the cohort was frozen")
+
     for item in cohort["items"]:
         cik = item["cik"]
         accn = item["accession"]
         relative = sources.get(cik, "")
 
-        if declared and cik not in digest_checked:
-            digest_checked.add(cik)
-            expected = declared.get(relative) if relative else None
-            try:
-                actual = _sha256(root / relative) if relative else None
-            except OSError:
-                actual = None
-            if expected is None:
-                fail(item, "source_digest_unrecorded", relative or "no source path")
-            elif actual != expected:
-                fail(item, "source_digest_mismatch", f"{relative} changed since the cohort was frozen")
+        if declared and relative not in declared and relative not in unreported_sources:
+            unreported_sources.add(relative)
+            fail(item, "source_digest_unrecorded", relative or "no source path")
 
-        if cik not in cache:
+        if cik not in parsed and cik not in errors:
             try:
-                cache[cik] = _parse(root / relative)
+                data = payloads.get(relative)
+                if data is None:
+                    data = (root / relative).read_bytes()
+                parsed[cik] = _parse_bytes(data, root / relative)
             except (SourceError, OSError) as error:
-                details = str(error) or "source missing"
-                fail(item, "source_unreadable", details)
+                errors[cik] = str(error) or "source missing"
+
+        if cik in errors:
+            # One source error per issuer, however many of its items follow.
+            if cik not in reported_unreadable:
+                reported_unreadable.add(cik)
+                fail(item, "source_unreadable", errors[cik])
                 consistency["source_unreadable"] = consistency.get("source_unreadable", 0) + 1
-                continue
-        payload_cik, payload_name, rows = cache[cik]
+            continue
+        payload_cik, payload_name, rows = parsed[cik]
         if payload_cik != cik:
             fail(item, "source_issuer_mismatch", f"{payload_cik} != {cik}")
 
