@@ -8,7 +8,7 @@ committed fixture, result or seal is changed.
 The four revision-0.2 controls this file replaces (GT-R2-B5):
 
   * `test_unverified_scope_is_never_certified` asserted certification from a
-    supplied `scope: \"consolidated\"` string and a supplied printed value.  It is
+    supplied `scope: "consolidated"` string and a supplied printed value.  It is
     replaced by sealed-extract certification tests;
   * `test_equal_numbers_from_the_wrong_row_are_caught` only changed a concept
     label.  It is replaced by a complete-identity ambiguity test;
