@@ -1,18 +1,25 @@
-"""ATL-GT-001 cohort authoring rule, revision 0.2.
+"""ATL-GT-001 cohort authoring rule, revision 0.4.
 
-Repairs the GT-B review:
-  * the answer is bound to one frozen 10-K accession (GT-B10);
-  * every operand carries the full fact identity (GT-B4);
-  * arithmetic uses operands from that same accession, proven by the
-    accession being the one selected for each operand (GT-B5);
-  * percentages carry unit "percent", zero and negative denominators refuse,
-    and rounding is half away from zero (GT-B6).
+Repairs from the GT-R2 review:
+
+  * the answer is bound to one frozen 10-K accession accepted at or before the
+    cutoff, and every operand carries the complete fact identity;
+  * a margin may have a negative numerator.  Only the denominator carries the
+    sign rule, and the unit rule is enforced independently (GT-R2-B2);
+  * every operand states its role: numerator or denominator for a ratio,
+    current or prior for a change (GT-R2-B4);
+  * recruitment uses three disjoint pools from one ranking, a complete
+    exclusion map and a finite reserve, so replacement is bounded and recorded
+    (GT-R2-B7).
 
 No item is gold.  `companyfacts` carries no dimension member, so scope is
-`unverified` and every item is `provisional` until the filing instance is read.
+`unverified` and every item is `provisional` until the filing instance is
+read.  No item carries a printed cell in this snapshot; `evidence` stays null
+and the oracle certifies nothing.
 
 Usage:
     python cohort_author.py --out /tmp/pilot.json [--exclude-used]
+    python cohort_author.py --recruit --out /tmp/recruited.json
 """
 
 from __future__ import annotations
@@ -21,15 +28,15 @@ import argparse
 import json
 from fractions import Fraction
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from cohort_rules import (
     CUTOFF,
-    REASONS,
     SCHEMA,
     SEED,
     SINGLE_TAGS,
     SLOT_CLASS,
+    SLOT_CONCEPTS,
     SLOTS,
     Refusal,
     canonical,
@@ -45,7 +52,14 @@ from cohort_rules import (
     vintage,
     year_ends,
 )
-from cohort_sources import discover_issuers, used_issuers
+from cohort_sources import (
+    MAX_REPLACEMENT_ATTEMPTS,
+    MAX_REPLACEMENTS_PER_ISSUER,
+    POOL_ORDER,
+    plan_issuers,
+)
+
+SLOT_COUNT = len(SLOTS)
 
 
 def _identity(cik: str, row: dict[str, Any]) -> dict[str, Any]:
@@ -70,6 +84,7 @@ def _item(
         "id": "",
         "cik": issuer["cik"],
         "issuer": issuer["name"],
+        "pool": issuer.get("pool", "reserve"),
         "slot": slot,
         "class": SLOT_CLASS[slot],
         "concept": concept,
@@ -84,40 +99,42 @@ def _item(
         "scope": "unverified",
         "dimensions": "not_in_companyfacts",
         "gold_status": "provisional",
+        "evidence": None,
         "printed": "unavailable",
         "question": question,
     }
     if operands:
         item["operands"] = operands
-    if len(rows) > 1:
-        item["same_period_values"] = sorted({str(row["val"]) for row in rows})
     return item
 
 
-def _operand(cik: str, row: dict[str, Any]) -> dict[str, Any]:
+def _operand(cik: str, row: dict[str, Any], role: str) -> dict[str, Any]:
     return {
+        "role": role,
         "identity": _identity(cik, row),
         "value": str(row["val"]),
     }
 
 
-def author(root: Path, *, exclude_used: bool) -> dict[str, Any]:
-    issuers, duplicates, inputs = discover_issuers(root)
-    used = used_issuers(root)
-    for issuer in issuers:
-        issuer["rank"] = sha256_bytes(f"{SEED}|{issuer['cik']}".encode())
-        issuer["used_before"] = issuer["cik"] in used
-        month = issuer["fiscal_year_end"][:2]
-        issuer["fiscal_month"] = int(month) if month.isdigit() and 1 <= int(month) <= 12 else 0
-    issuers.sort(key=lambda row: row["rank"])
+def itemise_issuer(root: Path, issuer: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Fill the six frozen slots for one issuer.
 
+    Sets the period fields on the issuer.  Returns items and refusals; both
+    are empty when the payload is unreadable.
+    """
     items: list[dict[str, Any]] = []
     refusals: list[dict[str, Any]] = []
+    issuer["period_end"] = None
+    issuer["accession"] = None
+    issuer["period_stratum"] = "none"
+    issuer["slots_itemised"] = 0
+    issuer["slots_refused"] = 0
 
-    def refuse(issuer: dict[str, Any], slot: str, refusal: Refusal) -> None:
+    def refuse(slot: str, refusal: Refusal) -> None:
         refusals.append(
             {
                 "cik": issuer["cik"],
+                "pool": issuer.get("pool", "reserve"),
                 "slot": slot,
                 "class": SLOT_CLASS[slot],
                 "reason": refusal.code,
@@ -125,197 +142,211 @@ def author(root: Path, *, exclude_used: bool) -> dict[str, Any]:
             }
         )
 
-    for issuer in issuers:
-        issuer["period_end"] = None
-        issuer["accession"] = None
-        issuer["period_stratum"] = "none"
-        issuer["slots_itemised"] = 0
-        issuer["slots_refused"] = 0
-        if exclude_used and issuer["used_before"]:
-            for slot in SLOTS:
-                refuse(issuer, slot, Refusal("used_issuer", issuer["cik"]))
-                issuer["slots_refused"] += 1
-            continue
+    def refuse_all(refusal: Refusal) -> None:
+        for slot in SLOTS:
+            refuse(slot, refusal)
+        issuer["slots_refused"] = SLOT_COUNT
 
+    try:
         facts = load_facts(root, issuer["source"])
-        filed = filings(facts)
-        if not facts or not filed:
-            for slot in SLOTS:
-                refuse(issuer, slot, Refusal("no_facts", issuer["source"]))
-                issuer["slots_refused"] += 1
+    except (OSError, ValueError, KeyError):
+        refuse_all(Refusal("no_facts", issuer["source"]))
+        return items, refusals
+    filed = filings(facts)
+    if not facts or not filed:
+        refuse_all(Refusal("no_facts", issuer["source"]))
+        return items, refusals
+
+    failures: list[str] = []
+    chosen: tuple[str, str] | None = None
+    for end in year_ends(facts, SINGLE_TAGS["total_assets"]):
+        accn = common_accession(facts, SINGLE_TAGS["total_assets"], end, filed)
+        if accn is None:
+            failures.append(f"{end}:no_common_accession")
             continue
-
-        failures: list[str] = []
-        chosen: tuple[str, str] | None = None
-        for end in year_ends(facts, SINGLE_TAGS["total_assets"]):
-            accn = common_accession(facts, SINGLE_TAGS["total_assets"], end, filed)
-            if accn is None:
-                failures.append(f"{end}:no_common_accession")
-                continue
-            try:
-                resolve_revenue(facts, end, accession=accn)
-                check_fact(facts, SINGLE_TAGS["net_income"], end, accession=accn)
-                check_fact(facts, SINGLE_TAGS["total_assets"], end, accession=accn)
-            except Refusal as refusal:
-                failures.append(f"{end}:{refusal.code}")
-                continue
-            chosen = (end, accn)
-            break
-
-        if chosen is None:
-            detail = "; ".join(failures[:6]) if failures else "no annual total assets fact"
-            refusal = Refusal("no_common_year", detail)
-            for slot in SLOTS:
-                refuse(issuer, slot, refusal)
-                issuer["slots_refused"] += 1
+        try:
+            resolve_revenue(facts, end, accession=accn)
+            check_fact(facts, SINGLE_TAGS["net_income"], end, accession=accn)
+            check_fact(facts, SINGLE_TAGS["total_assets"], end, accession=accn)
+        except Refusal as refusal:
+            failures.append(f"{end}:{refusal.code}")
             continue
+        chosen = (end, accn)
+        break
 
-        year_end, accession = chosen
-        issuer["period_end"] = year_end
-        issuer["accession"] = accession
-        year = int(year_end[:4])
-        issuer["period_stratum"] = "<=2020" if year <= 2020 else ("2021-2023" if year <= 2023 else ">=2024")
-        produced: dict[str, dict[str, Any]] = {}
+    if chosen is None:
+        detail = "; ".join(failures[:6]) if failures else "no annual total assets fact"
+        refuse_all(Refusal("no_common_year", detail))
+        return items, refusals
 
-        def produce(item: dict[str, Any]) -> None:
-            produced[item["slot"]] = item
-            items.append(item)
+    year_end, accession = chosen
+    issuer["period_end"] = year_end
+    issuer["accession"] = accession
+    year = int(year_end[:4])
+    issuer["period_stratum"] = "<=2020" if year <= 2020 else ("2021-2023" if year <= 2023 else ">=2024")
+    produced: dict[str, dict[str, Any]] = {}
 
+    def produce(item: dict[str, Any]) -> None:
+        produced[item["slot"]] = item
+        items.append(item)
+
+    try:
+        tag, value, row = resolve_revenue(facts, year_end, accession=accession)
+        produce(
+            _item(
+                issuer, "S1", "revenue", year_end,
+                f"What did {issuer['name']} report as revenue for the fiscal year ended {year_end}?",
+                "USD", str(value), tag, accession, [row],
+            )
+        )
+    except Refusal as refusal:
+        refuse("S1", refusal)
+
+    try:
+        value, row = check_fact(facts, SINGLE_TAGS["net_income"], year_end, accession=accession)
+        produce(
+            _item(
+                issuer, "S2", "net_income", year_end,
+                f"What did {issuer['name']} report as net income for the fiscal year ended {year_end}?",
+                "USD", str(value), SINGLE_TAGS["net_income"], accession, [row],
+            )
+        )
+    except Refusal as refusal:
+        refuse("S2", refusal)
+
+    try:
+        value, row = check_fact(facts, SINGLE_TAGS["total_assets"], year_end, accession=accession)
+        produce(
+            _item(
+                issuer, "S3", "total_assets", year_end,
+                f"What were {issuer['name']}'s total assets at {year_end}?",
+                "USD", str(value), SINGLE_TAGS["total_assets"], accession, [row],
+            )
+        )
+    except Refusal as refusal:
+        refuse("S3", refusal)
+
+    chosen_gp = None
+    for concept, tag_name, label in (
+        ("gross_profit", SINGLE_TAGS["gross_profit"], "gross profit"),
+        ("operating_income", SINGLE_TAGS["operating_income"], "operating income"),
+    ):
         try:
-            tag, value, row = resolve_revenue(facts, year_end, accession=accession)
-            produce(
-                _item(
-                    issuer, "S1", "revenue", year_end,
-                    f"What did {issuer['name']} report as revenue for the fiscal year ended {year_end}?",
-                    "USD", str(value), tag, accession, [row],
-                )
+            value, row = check_fact(facts, tag_name, year_end, accession=accession)
+        except Refusal:
+            continue
+        chosen_gp = (concept, tag_name, label, value, row)
+        break
+
+    if chosen_gp:
+        concept, tag_name, label, value, row = chosen_gp
+        produce(
+            _item(
+                issuer, "S4", concept, year_end,
+                f"What did {issuer['name']} report as {label} for the fiscal year ended {year_end}?",
+                "USD", str(value), tag_name, accession, [row],
             )
-        except Refusal as refusal:
-            refuse(issuer, "S1", refusal)
-
-        try:
-            value, row = check_fact(facts, SINGLE_TAGS["net_income"], year_end, accession=accession)
-            produce(
-                _item(
-                    issuer, "S2", "net_income", year_end,
-                    f"What did {issuer['name']} report as net income for the fiscal year ended {year_end}?",
-                    "USD", str(value), SINGLE_TAGS["net_income"], accession, [row],
-                )
-            )
-        except Refusal as refusal:
-            refuse(issuer, "S2", refusal)
-
-        try:
-            value, row = check_fact(facts, SINGLE_TAGS["total_assets"], year_end, accession=accession)
-            produce(
-                _item(
-                    issuer, "S3", "total_assets", year_end,
-                    f"What were {issuer['name']}'s total assets at {year_end}?",
-                    "USD", str(value), SINGLE_TAGS["total_assets"], accession, [row],
-                )
-            )
-        except Refusal as refusal:
-            refuse(issuer, "S3", refusal)
-
-        chosen_gp = None
-        for concept, tag_name, label in (
-            ("gross_profit", SINGLE_TAGS["gross_profit"], "gross profit"),
-            ("operating_income", SINGLE_TAGS["operating_income"], "operating income"),
-        ):
-            try:
-                value, row = check_fact(facts, tag_name, year_end, accession=accession)
-            except Refusal:
-                continue
-            chosen_gp = (concept, tag_name, label, value, row)
-            break
-
-        if chosen_gp:
-            concept, tag_name, label, value, row = chosen_gp
-            produce(
-                _item(
-                    issuer, "S4", concept, year_end,
-                    f"What did {issuer['name']} report as {label} for the fiscal year ended {year_end}?",
-                    "USD", str(value), tag_name, accession, [row],
-                )
-            )
-            revenue_item = produced.get("S1")
-            if revenue_item is None:
-                refuse(issuer, "S5", Refusal("no_fact", "revenue operand unavailable"))
-            else:
-                try:
-                    revenue_value, revenue_row = check_fact(facts, revenue_item["tag"], year_end, accession=accession)
-                except Refusal as refusal:
-                    refuse(issuer, "S5", refusal)
-                else:
-                    if revenue_value == 0:
-                        refuse(issuer, "S5", Refusal("zero_denominator", revenue_item["tag"]))
-                    elif revenue_value < 0:
-                        refuse(issuer, "S5", Refusal("negative_denominator", revenue_item["tag"]))
-                    elif value < 0:
-                        refuse(issuer, "S5", Refusal("negative_denominator", tag_name))
-                    else:
-                        margin = Fraction(value * 100, revenue_value)
-                        produce(
-                            _item(
-                                issuer, "S5", f"{concept}_margin", year_end,
-                                f"What was {issuer['name']}'s {label} margin, as {label} divided by revenue, for the fiscal year ended {year_end}?",
-                                "percent", percent_2dp(margin), tag_name, accession, [row],
-                                [_operand(issuer["cik"], row), _operand(issuer["cik"], revenue_row)],
-                            )
-                        )
-        else:
-            refusal = Refusal("no_gross_profit_or_operating_income", year_end)
-            refuse(issuer, "S4", refusal)
-            refuse(issuer, "S5", refusal)
-
+        )
         revenue_item = produced.get("S1")
         if revenue_item is None:
-            refuse(issuer, "S6", Refusal("no_fact", "revenue operand unavailable"))
+            refuse("S5", Refusal("no_fact", "revenue operand unavailable"))
         else:
-            tag = revenue_item["tag"]
             try:
-                current_value, current_row = check_fact(facts, tag, year_end, accession=accession)
-                same_filing = [
-                    row for row in facts
-                    if row["tag"] == tag and row["accn"] == accession and row["unit"] == "USD"
-                    and row["end"] < year_end and not row["instant"]
-                ]
-                if not same_filing:
-                    refuse(issuer, "S6", Refusal("prior_period_unavailable", f"{tag} in {accession}"))
-                else:
-                    prior_row = max(same_filing, key=lambda row: row["end"])
-                    prior_value, prior_row = check_fact(facts, tag, prior_row["end"], accession=accession)
-                    gap = duration_days(prior_row["end"], year_end)
-                    if not 330 <= gap <= 400:
-                        refuse(issuer, "S6", Refusal("prior_period_gap", f"{prior_row['end']}..{year_end} {gap}d"))
-                    elif prior_value == 0:
-                        refuse(issuer, "S6", Refusal("zero_denominator", prior_row["end"]))
-                    elif prior_value < 0:
-                        refuse(issuer, "S6", Refusal("negative_denominator", prior_row["end"]))
-                    else:
-                        change = Fraction((current_value - prior_value) * 100, prior_value)
-                        produce(
-                            _item(
-                                issuer, "S6", "revenue_change", year_end,
-                                f"By what percentage did {issuer['name']}'s revenue change from the fiscal year ended {prior_row['end']} to the fiscal year ended {year_end}?",
-                                "percent", percent_2dp(change), tag, accession, [current_row],
-                                [_operand(issuer["cik"], current_row), _operand(issuer["cik"], prior_row)],
-                            )
-                        )
+                revenue_value, revenue_row = check_fact(facts, revenue_item["tag"], year_end, accession=accession)
             except Refusal as refusal:
-                refuse(issuer, "S6", refusal)
+                refuse("S5", refusal)
+            else:
+                if revenue_value == 0:
+                    refuse("S5", Refusal("zero_denominator", revenue_item["tag"]))
+                elif revenue_value < 0:
+                    refuse("S5", Refusal("negative_denominator", revenue_item["tag"]))
+                else:
+                    # A negative numerator is valid: a gross or operating loss
+                    # gives a negative margin.  Only the denominator is gated.
+                    margin = Fraction(value * 100, revenue_value)
+                    produce(
+                        _item(
+                            issuer, "S5", f"{concept}_margin", year_end,
+                            f"What was {issuer['name']}'s {label} margin, as {label} divided by revenue, for the fiscal year ended {year_end}?",
+                            "percent", percent_2dp(margin), tag_name, accession, [row],
+                            [
+                                _operand(issuer["cik"], row, "numerator"),
+                                _operand(issuer["cik"], revenue_row, "denominator"),
+                            ],
+                        )
+                    )
+    else:
+        refusal = Refusal("no_gross_profit_or_operating_income", year_end)
+        refuse("S4", refusal)
+        refuse("S5", refusal)
 
-        issuer["slots_itemised"] = len(produced)
-        issuer["slots_refused"] = 6 - len(produced)
+    revenue_item = produced.get("S1")
+    if revenue_item is None:
+        refuse("S6", Refusal("no_fact", "revenue operand unavailable"))
+    else:
+        tag = revenue_item["tag"]
+        try:
+            current_value, current_row = check_fact(facts, tag, year_end, accession=accession)
+            same_filing = [
+                row for row in facts
+                if row["tag"] == tag and row["accn"] == accession and row["unit"] == "USD"
+                and row["end"] < year_end and not row["instant"]
+            ]
+            if not same_filing:
+                refuse("S6", Refusal("prior_period_unavailable", f"{tag} in {accession}"))
+            else:
+                prior_row = max(same_filing, key=lambda row: row["end"])
+                prior_value, prior_row = check_fact(facts, tag, prior_row["end"], accession=accession)
+                gap = duration_days(prior_row["end"], year_end)
+                if not 330 <= gap <= 400:
+                    refuse("S6", Refusal("prior_period_gap", f"{prior_row['end']}..{year_end} {gap}d"))
+                elif prior_value == 0:
+                    refuse("S6", Refusal("zero_denominator", prior_row["end"]))
+                elif prior_value < 0:
+                    refuse("S6", Refusal("negative_denominator", prior_row["end"]))
+                else:
+                    change = Fraction((current_value - prior_value) * 100, prior_value)
+                    produce(
+                        _item(
+                            issuer, "S6", "revenue_change", year_end,
+                            f"By what percentage did {issuer['name']}'s revenue change from the fiscal year ended {prior_row['end']} to the fiscal year ended {year_end}?",
+                            "percent", percent_2dp(change), tag, accession, [current_row],
+                            [
+                                _operand(issuer["cik"], current_row, "current"),
+                                _operand(issuer["cik"], prior_row, "prior"),
+                            ],
+                        )
+                    )
+        except Refusal as refusal:
+            refuse("S6", refusal)
 
+    issuer["slots_itemised"] = len(produced)
+    issuer["slots_refused"] = SLOT_COUNT - len(produced)
+    return items, refusals
+
+
+def _attach_vintage(root: Path, items: list[dict[str, Any]], by_cik: dict[str, dict[str, Any]]) -> None:
+    cache: dict[str, list[dict[str, Any]]] = {}
     for item in items:
-        operand_tag = item["tag"]
+        cik = item["cik"]
+        if cik not in cache:
+            cache[cik] = load_facts(root, by_cik[cik]["source"])
         item["vintage"] = vintage(
-            load_facts(root, next(issuer["source"] for issuer in issuers if issuer["cik"] == item["cik"])),
-            operand_tag,
+            cache[cik],
+            item["tag"],
             item["period_end"],
+            taxonomy=item["identity"]["taxonomy"],
+            start=item["period_start"],
+            instant=item["instant"],
         )
 
+
+def _finalise(
+    items: list[dict[str, Any]],
+    refusals: list[dict[str, Any]],
+    issuers: list[dict[str, Any]],
+    plan: dict[str, Any],
+) -> dict[str, Any]:
     items.sort(key=lambda row: (row["cik"], row["slot"]))
     for index, item in enumerate(items, start=1):
         item["id"] = f"GT-P-{index:04d}"
@@ -330,20 +361,22 @@ def author(root: Path, *, exclude_used: bool) -> dict[str, Any]:
         "schema": SCHEMA,
         "seed": SEED,
         "cutoff": CUTOFF,
-        "exclude_used": exclude_used,
-        "inputs": inputs,
-        "duplicates": duplicates,
+        "inputs": plan["inputs"],
+        "duplicates": plan["duplicates"],
         "issuers": issuers,
         "items": items,
         "refusals": refusals,
+        "pools": plan["pools"],
+        "reserve": plan["reserve"],
+        "exclusions": plan["exclusions"],
         "counts": {
             "issuers_discovered": len(issuers),
             "issuers_with_items": sum(1 for issuer in issuers if issuer["slots_itemised"] > 0),
-            "issuers_excluded_used": sum(1 for issuer in issuers if issuer["used_before"] and exclude_used),
+            "issuers_excluded_used": sum(1 for issuer in issuers if issuer["used_before"] and issuer["pool"] == "excluded"),
             "issuers_used_before": sum(1 for issuer in issuers if issuer["used_before"]),
             "items": len(items),
             "refusals": len(refusals),
-            "slots_attempted": len(issuers) * len(SLOTS),
+            "slots_attempted": len(issuers) * SLOT_COUNT,
             "gold_status": {"provisional": len(items), "certified": 0},
             "class_counts": class_counts,
             "reason_counts": dict(sorted(reason_counts.items())),
@@ -352,8 +385,155 @@ def author(root: Path, *, exclude_used: bool) -> dict[str, Any]:
                 for name in ("<=2020", "2021-2023", ">=2024", "none")
             },
             "fiscal_months": sorted({issuer["fiscal_month"] for issuer in issuers}),
+            "pools": plan["counts"],
         },
     }
+
+
+def author(root: Path, *, exclude_used: bool) -> dict[str, Any]:
+    """Itemise every discovered issuer.  The pilot and audit path."""
+    plan = plan_issuers(root)
+    issuers = plan["issuers"]
+    items: list[dict[str, Any]] = []
+    refusals: list[dict[str, Any]] = []
+
+    used = {row["cik"] for row in issuers if row["used_before"]}
+    for issuer in issuers:
+        if exclude_used and issuer["cik"] in used:
+            for slot in SLOTS:
+                refusals.append(
+                    {
+                        "cik": issuer["cik"],
+                        "pool": issuer["pool"],
+                        "slot": slot,
+                        "class": SLOT_CLASS[slot],
+                        "reason": "used_issuer",
+                        "detail": issuer["cik"],
+                    }
+                )
+            issuer["slots_refused"] = SLOT_COUNT
+            continue
+        issuer_items, issuer_refusals = itemise_issuer(root, issuer)
+        items.extend(issuer_items)
+        refusals.extend(issuer_refusals)
+
+    _attach_vintage(root, items, {issuer["cik"]: issuer for issuer in issuers})
+    return _finalise(items, refusals, issuers, plan)
+
+
+def fill_pool(
+    members: list[dict[str, Any]],
+    itemise: Callable[[dict[str, Any]], tuple[list[dict[str, Any]], list[dict[str, Any]]]],
+    reserve: list[dict[str, Any]],
+    *,
+    attempts: int = MAX_REPLACEMENT_ATTEMPTS,
+) -> dict[str, Any]:
+    """Fill one split from ranked members, with a finite, recorded reserve.
+
+    An issuer that cannot fill six slots is removed whole.  Its replacement
+    comes from the front of the shared reserve in rank order, and at most
+    `attempts` reserve issuers are tried per removed member, so replacement is
+    bounded.  A reserve issuer that is accepted joins this split and leaves the
+    reserve, so split membership stays disjoint (GT-R2-B7).
+    """
+    accepted: list[dict[str, Any]] = []
+    rejected: list[dict[str, Any]] = []
+    replacements: list[dict[str, Any]] = []
+    exhausted: list[dict[str, Any]] = []
+    consumed = 0
+
+    for member in members:
+        items, refusals = itemise(member)
+        if len(items) == SLOT_COUNT:
+            accepted.append({"issuer": member, "items": items, "refusals": refusals, "replaces": None})
+            continue
+        rejected.append(
+            {
+                "cik": member["cik"],
+                "pool": member.get("pool"),
+                "slots_filled": len(items),
+                "reason": "incomplete_slots",
+            }
+        )
+        placed = False
+        for _ in range(min(attempts, MAX_REPLACEMENTS_PER_ISSUER + attempts - 1)):
+            if not reserve:
+                break
+            candidate = reserve.pop(0)
+            consumed += 1
+            candidate["pool"] = member.get("pool", "reserve")
+            candidate["replaces"] = member["cik"]
+            candidate_items, candidate_refusals = itemise(candidate)
+            if len(candidate_items) == SLOT_COUNT:
+                accepted.append(
+                    {
+                        "issuer": candidate,
+                        "items": candidate_items,
+                        "refusals": candidate_refusals,
+                        "replaces": member["cik"],
+                    }
+                )
+                replacements.append({"cik": candidate["cik"], "replaces": member["cik"], "pool": candidate["pool"]})
+                placed = True
+                break
+            rejected.append(
+                {
+                    "cik": candidate["cik"],
+                    "pool": candidate.get("pool"),
+                    "slots_filled": len(candidate_items),
+                    "reason": "incomplete_slots",
+                }
+            )
+        if not placed:
+            exhausted.append({"cik": member["cik"], "pool": member.get("pool")})
+
+    return {
+        "accepted": accepted,
+        "rejected": rejected,
+        "replacements": replacements,
+        "exhausted": exhausted,
+        "reserve_consumed": consumed,
+    }
+
+
+def recruit(root: Path) -> dict[str, Any]:
+    """Author the three splits only, with bounded replacement from the reserve."""
+    plan = plan_issuers(root)
+    issuers = plan["issuers"]
+    reserve = [issuer for issuer in issuers if issuer["pool"] == "reserve"]
+    items: list[dict[str, Any]] = []
+    refusals: list[dict[str, Any]] = []
+    report: dict[str, Any] = {}
+
+    def itemise(issuer: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        return itemise_issuer(root, issuer)
+
+    for name in POOL_ORDER:
+        members = [issuer for issuer in issuers if issuer["pool"] == name]
+        result = fill_pool(members, itemise, reserve)
+        for entry in result["accepted"]:
+            if entry["replaces"] is not None:
+                entry["issuer"]["pool"] = name
+                for item in entry["items"]:
+                    item["pool"] = name
+            items.extend(entry["items"])
+            refusals.extend(entry["refusals"])
+        report[name] = {
+            "members": len(members),
+            "accepted": len(result["accepted"]),
+            "rejected": result["rejected"],
+            "replacements": result["replacements"],
+            "exhausted": result["exhausted"],
+            "items": sum(len(entry["items"]) for entry in result["accepted"]),
+        }
+
+    _attach_vintage(root, items, {issuer["cik"]: issuer for issuer in issuers})
+    cohort = _finalise(items, refusals, issuers, plan)
+    cohort["recruit"] = report
+    cohort["counts"]["recruit"] = {
+        name: {"members": report[name]["members"], "items": report[name]["items"]} for name in POOL_ORDER
+    }
+    return cohort
 
 
 def main() -> int:
@@ -361,8 +541,10 @@ def main() -> int:
     parser.add_argument("--root", default=str(Path(__file__).resolve().parents[3]))
     parser.add_argument("--out", default="/tmp/atl-gt-001-pilot.json")
     parser.add_argument("--exclude-used", action="store_true")
+    parser.add_argument("--recruit", action="store_true")
     args = parser.parse_args()
-    cohort = author(Path(args.root), exclude_used=args.exclude_used)
+    root = Path(args.root)
+    cohort = recruit(root) if args.recruit else author(root, exclude_used=args.exclude_used)
     data = canonical(cohort)
     Path(args.out).write_bytes(data)
     print(f"items={len(cohort['items'])} refusals={len(cohort['refusals'])}")
