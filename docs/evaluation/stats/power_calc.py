@@ -7,13 +7,16 @@ data and no fixture.  Run it to reproduce the reported numbers:
 
     python3 docs/evaluation/stats/power_calc.py
 
-Model (revision 0.4)
+Model (revision 0.5)
 
-* Primary test: cluster-robust (linearisation) score/Wald test on the paired
-  difference in proportions.  For item i, d_i = +1 when system A is correct
-  and B is wrong, -1 when B is correct and A is wrong, and 0 when the two
-  agree.  delta_hat = mean(d_i).  The variance is the issuer-cluster sandwich
-  variance.  No exactness is claimed.
+* Primary inference: the empirical issuer-cluster sandwich variance, computed
+  from the issuer-level totals in `cluster_sandwich`.  The design-effect
+  interval in `planning_interval` is a planning quantity only and is never the
+  reported result (GT-R3-B5).
+* Planned test: cluster-robust score/Wald test on the paired difference in
+  proportions.  For item i, d_i = +1 when system A is correct and B is wrong,
+  -1 when B is correct and A is wrong, and 0 when the two agree.
+  delta_hat = mean(d_i).  No exactness is claimed.
 * ICC: rho is the intra-issuer correlation of d_i inside one issuer.  It is a
   nuisance planning parameter, estimated from the validation split, not a
   fixed truth.
@@ -22,6 +25,10 @@ Model (revision 0.4)
   the total discordance and delta = p10 - p01 the difference.
 * Cluster-aware standard error: SE = sqrt(DE * (s - delta^2) / n).
 * Power: Phi(delta / SE - z_{1-alpha/2}), two-sided alpha 0.05, power 0.80.
+  This is an approximate normal-theory power for the positive alternative: the
+  opposite-tail rejection probability is omitted.  The omission is negligible
+  near the reference planning point, so the printed figures stand, but the
+  function is not exact two-sided test power (GT-R3-B5).
 
 Two conventions are kept apart on purpose.
 
@@ -103,15 +110,53 @@ def cluster_se(delta: float, discordance: float, items: int, rho: float = REFERE
 
 
 def power(delta: float, discordance: float, items: int, rho: float = REFERENCE_RHO, alpha: float = ALPHA) -> float:
-    """Power of the cluster-robust two-sided test at difference delta."""
+    """Approximate normal-theory power at difference delta."""
     se = cluster_se(delta, discordance, items, rho)
     return _norm_cdf(delta / se - z_two_sided(alpha))
 
 
-def cluster_interval(delta_hat: float, discordance: float, items: int, rho: float = REFERENCE_RHO, alpha: float = ALPHA) -> tuple[float, float]:
-    """Cluster-robust 95% interval for delta.  The reported primary quantity."""
+def planning_interval(delta_hat: float, discordance: float, items: int, rho: float = REFERENCE_RHO, alpha: float = ALPHA) -> tuple[float, float]:
+    """Planning interval from the design effect.  Not the primary estimate.
+
+    This uses the assumed ICC and total discordance, not issuer-level data, so
+    two datasets with the same discordance and effect get the same interval
+    (GT-R3-B5).  It is a planning quantity only.
+    """
     half = z_two_sided(alpha) * cluster_se(delta_hat, discordance, items, rho)
     return delta_hat - half, delta_hat + half
+
+
+def cluster_sandwich(by_issuer: dict[str, list[float]], alpha: float = ALPHA) -> dict[str, float | str | int | None]:
+    """Empirical issuer-cluster sandwich variance of delta_hat.
+
+    For issuer g, U_g = sum over its items of (d_i - delta_hat), and
+    Var_hat = G / (G - 1) * sum_g U_g^2 / n^2, the usual finite-cluster
+    correction.  The reference distribution is normal on G - 1 degrees of
+    freedom; with few validation clusters the interval is labelled approximate.
+
+    Rules: an empty sample raises; fewer than two clusters returns no
+    variance with reason `too_few_clusters`; zero variance returns a zero-width
+    interval with reason `zero_variance`.  Missing pairs must be dropped before
+    this call, and the count of dropped pairs is the caller's record.
+    """
+    clusters = [values for values in by_issuer.values() if values]
+    n = sum(len(values) for values in clusters)
+    if n == 0:
+        raise ValueError("no paired observations")
+    delta_hat = sum(sum(values) for values in clusters) / n
+    g = len(clusters)
+    if g < 2:
+        return {"delta": delta_hat, "n": n, "clusters": g, "var": None, "se": None,
+                "low": None, "high": None, "reason": "too_few_clusters"}
+    total = sum((sum(value - delta_hat for value in values)) ** 2 for values in clusters)
+    var = (g / (g - 1)) * total / (n * n)
+    if var == 0:
+        return {"delta": delta_hat, "n": n, "clusters": g, "var": 0.0, "se": 0.0,
+                "low": delta_hat, "high": delta_hat, "reason": "zero_variance"}
+    se = math.sqrt(var)
+    half = z_two_sided(alpha) * se
+    return {"delta": delta_hat, "n": n, "clusters": g, "var": var, "se": se,
+            "low": delta_hat - half, "high": delta_hat + half, "reason": "ok"}
 
 
 @dataclass(frozen=True)
@@ -177,7 +222,7 @@ def mde(
 def report() -> str:
     lines: list[str] = []
     z_a, z_b = z_two_sided(), z_power()
-    lines.append("ATL-GT-001 cluster-aware power calculation, revision 0.4")
+    lines.append("ATL-GT-001 cluster-aware power calculation, revision 0.5")
     lines.append(f"two-sided alpha {ALPHA}, power {POWER}, {ITEMS_PER_ISSUER} items per issuer")
     lines.append(f"z_alpha {z_a:.6f}, z_power {z_b:.6f}, sum squared {(z_a + z_b) ** 2:.6f}")
     lines.append("")
@@ -212,6 +257,7 @@ def report() -> str:
     lines.append("Retired figures")
     lines.append("  233.1 effective pairs and 407.9 items: revision 0.2/0.3 inversion, not reproducible")
     lines.append(f"  this calculation: {req.effective_pairs:.1f} effective pairs, {req.items_exact:.1f} items, {req.items} items rounded")
+    lines.append("  420 items covers the reference planning scenario and the rounding, not the sensitivity range")
     lines.append("")
 
     lines.append("Sensitivity: MDE at 168 and 288 items, and items for 10 points")
@@ -226,9 +272,28 @@ def report() -> str:
             )
     lines.append("")
 
-    lines.append("Example cluster-robust interval: delta_hat 0.10, s 0.30, n 168, rho 0.15")
-    low, high = cluster_interval(0.10, 0.30, 168)
-    lines.append(f"  SE {cluster_se(0.10, 0.30, 168):.4f}, 95% interval [{low:.4f}, {high:.4f}]")
+    lines.append("Sensitivity range check: how many conditions need more than 420 items")
+    over = [
+        (discordance, rho, required_items(discordance=discordance, rho=rho).items)
+        for discordance in (0.20, 0.30, 0.40)
+        for rho in (0.00, 0.15, 0.30)
+        if required_items(discordance=discordance, rho=rho).items > RECRUIT_ISSUERS * ITEMS_PER_ISSUER
+    ]
+    lines.append(f"  conditions over 420 items: {len(over)} of 9, largest {max(row[2] for row in over) if over else 0}")
+    lines.append("")
+
+    lines.append("Planning interval (design effect, not empirical): delta_hat 0.10, s 0.30, n 168, rho 0.15")
+    low, high = planning_interval(0.10, 0.30, 168)
+    lines.append(f"  SE {cluster_se(0.10, 0.30, 168):.4f}, 95% planning interval [{low:.4f}, {high:.4f}]")
+    lines.append("")
+
+    lines.append("Empirical cluster sandwich, worked example: 8 issuers of 6 items")
+    example = {f"g{index}": [1.0 if (index + k) % 3 == 0 else -1.0 if (index + k) % 5 == 0 else 0.0 for k in range(6)] for index in range(8)}
+    result = cluster_sandwich(example)
+    lines.append(
+        f"  delta {result['delta']:.4f}, clusters {result['clusters']}, n {result['n']}, "
+        f"SE {result['se']:.4f}, 95% interval [{result['low']:.4f}, {result['high']:.4f}], reason {result['reason']}"
+    )
     return "\n".join(lines)
 
 
