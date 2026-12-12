@@ -1,23 +1,27 @@
-"""Issuer discovery and recruitment pools from committed snapshots only.
+"""Issuer discovery and recruitment pools.
 
-Revision 0.4 repairs GT-R2-B7:
+Revision 0.5, from GT-R3-B6:
 
-  * every discovered CIK is accounted for.  It is either placed in exactly one
-    of the three disjoint pools (development, validation, confirmation), held
-    in the shared reserve, or excluded with at least one recorded reason;
-  * the exclusion set is complete: the prior-cohort CIKs, the `phase9/sec`
-    CIKs, the FinanceBench filers and the financial SIC range are all applied,
-    and a missing SIC is recorded rather than assumed;
-  * the reserve is finite and in rank order, so replacement is bounded.  A
-    reserve issuer is never a member of a split.
+  * `discover_issuers` reads committed snapshots.  That is the pilot path and it
+    cannot fill the pools, because the snapshot is exhausted under the binding
+    exclusions;
+  * `load_universe` and `prospective_plan` read the `company_tickers.json`
+    issuer universe and allocate candidates.  Every documented exclusion is
+    applied, including the conditional PR #81 set and the annual USD fact
+    check.  An issuer whose fact check cannot run offline is marked
+    `fact_eligibility_unverified` and is not silently eligible;
+  * `period_eligible` states the twelve-month minimum period age;
+  * a plan contains candidate allocation only.  Provisional items are not
+    certified slots, and no plan records a certified slot (GT-R3-B6).
 
-Pools are disjoint by construction: the ranked eligible list is cut into
-blocks and each CIK appears once.
+Every discovered CIK is still accounted for exactly once: in one disjoint pool,
+held in the finite reserve, or excluded with at least one recorded reason.
 """
 
 from __future__ import annotations
 
 import json
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -146,6 +150,170 @@ def exclusion_reasons(issuer: dict[str, Any], used: set[str], phase9: set[str], 
     elif FINANCIAL_SIC_MIN <= sic <= FINANCIAL_SIC_MAX:
         reasons.append("financial_sic")
     return reasons
+
+
+PROSPECTIVE_EXCLUSION_CODES = (
+    "used_prior_cohort",
+    "phase9_snapshot",
+    "financebench_issuer",
+    "pr81_issuer",
+    "financial_sic",
+    "no_annual_usd_xbrl",
+    "sic_unavailable",
+    "fact_eligibility_unverified",
+    "pool_blocks_full",
+)
+
+
+def load_universe(root: Path, path: str | None = None) -> list[dict[str, Any]]:
+    """The SEC issuer universe from `company_tickers.json`, or a metadata file.
+
+    This is the prospective recruitment population.  The snapshot discovery in
+    `discover_issuers` is the pilot path; it cannot fill the pools.
+    """
+    target = Path(path) if path else root / "company_tickers.json"
+    if not target.is_absolute():
+        target = root / target
+    if not target.exists():
+        return []
+    doc = json.loads(target.read_text())
+    if isinstance(doc, dict):
+        entries = [
+            {"cik": str(row.get("cik_str") or row.get("cik") or "").zfill(10),
+             "ticker": row.get("ticker", ""), "name": row.get("title") or row.get("name") or ""}
+            for row in doc.values()
+        ]
+    else:
+        entries = [
+            {"cik": str(row.get("cik") or "").zfill(10),
+             "ticker": row.get("ticker", ""), "name": row.get("name") or row.get("title") or ""}
+            for row in doc
+        ]
+    return sorted({entry["cik"]: entry for entry in entries if entry["cik"]}.values(), key=lambda row: row["cik"])
+
+
+def period_eligible(period_end: str | None, freeze: str, *, has_prior_year: bool) -> bool:
+    """The period rule: closed at least twelve months before the freeze.
+
+    A twelve-month minimum separates the period from the freeze, so a period
+    that closes inside the last year before the freeze is not eligible.
+    """
+    if not period_end or not has_prior_year:
+        return False
+    end = date.fromisoformat(period_end)
+    frozen = date.fromisoformat(freeze)
+    return (frozen.year - end.year, frozen.month - end.month, frozen.day - end.day) >= (1, 0, 0)
+
+
+def prospective_exclusions(
+    issuer: dict[str, Any],
+    *,
+    used: set[str],
+    phase9: set[str],
+    financebench: set[str],
+    pr81: set[str],
+    annual_usd_facts: bool | None,
+) -> list[str]:
+    """Every documented eligibility rule, with an explicit unknown state.
+
+    `annual_usd_facts` is `None` when the fact check cannot run offline.  Such
+    an issuer is not silently eligible: it is marked unverified.
+    """
+    reasons: list[str] = []
+    if issuer["cik"] in used:
+        reasons.append("used_prior_cohort")
+    if issuer["cik"] in phase9:
+        reasons.append("phase9_snapshot")
+    if issuer["cik"] in financebench:
+        reasons.append("financebench_issuer")
+    if issuer["cik"] in pr81:
+        reasons.append("pr81_issuer")
+    sic = issuer.get("sic")
+    if sic is None:
+        reasons.append("sic_unavailable")
+    elif FINANCIAL_SIC_MIN <= sic <= FINANCIAL_SIC_MAX:
+        reasons.append("financial_sic")
+    if annual_usd_facts is None:
+        reasons.append("fact_eligibility_unverified")
+    elif not annual_usd_facts:
+        reasons.append("no_annual_usd_xbrl")
+    return reasons
+
+
+def prospective_plan(
+    root: Path,
+    *,
+    path: str | None = None,
+    used: set[str] | None = None,
+    phase9: set[str] | None = None,
+    financebench: set[str] | None = None,
+    pr81: set[str] | None = None,
+    sic: dict[str, int | None] | None = None,
+    annual_usd_facts: dict[str, bool] | None = None,
+) -> dict[str, Any]:
+    """Allocate candidates for future recruitment, not for the pilot.
+
+    Every candidate is placed in one pool, in the reserve, or excluded with at
+    least one code.  The result is a candidate allocation.  It contains no
+    certified slot, because certification is disabled and no fact check has run
+    for a real filing (GT-R3-B6).
+    """
+    issuers = load_universe(root, path)
+    used = used or set()
+    phase9 = phase9 or set()
+    financebench = financebench or set()
+    pr81 = pr81 or set()
+    sic = sic or {}
+    annual_usd_facts = annual_usd_facts or {}
+
+    for issuer in issuers:
+        issuer["sic"] = sic.get(issuer["cik"])
+        issuer["rank"] = sha256_bytes(f"{SEED}|{issuer['cik']}".encode())
+        issuer["exclusions"] = prospective_exclusions(
+            issuer,
+            used=used,
+            phase9=phase9,
+            financebench=financebench,
+            pr81=pr81,
+            annual_usd_facts=annual_usd_facts.get(issuer["cik"]),
+        )
+        issuer["pool"] = "excluded" if issuer["exclusions"] else "reserve"
+    issuers.sort(key=lambda row: row["rank"])
+
+    eligible = [issuer for issuer in issuers if issuer["pool"] == "reserve"]
+    cursor = 0
+    pools: dict[str, list[str]] = {name: [] for name in POOL_ORDER}
+    for name in POOL_ORDER:
+        for issuer in eligible[cursor: cursor + POOL_SIZES[name]]:
+            issuer["pool"] = name
+            pools[name].append(issuer["cik"])
+        cursor += POOL_SIZES[name]
+    reserve = [issuer["cik"] for issuer in eligible[cursor:]]
+    exclusions = {
+        issuer["cik"]: list(issuer["exclusions"])
+        for issuer in issuers if issuer["pool"] == "excluded"
+    }
+    accounted = sum(len(ciks) for ciks in pools.values()) + len(reserve) + len(exclusions)
+    return {
+        "issuers": issuers,
+        "pools": pools,
+        "reserve": reserve,
+        "exclusions": exclusions,
+        "universe_size": len(issuers),
+        "counts": {
+            "universe": len(issuers),
+            "eligible": len(eligible),
+            "excluded": len(exclusions),
+            "accounted": accounted,
+            "accounted_complete": accounted == len(issuers),
+            "unverified_fact_eligibility": sum(
+                1 for issuer in issuers if "fact_eligibility_unverified" in issuer["exclusions"]
+            ),
+            "certified_slots": 0,
+            "provisional_slots": 0,
+            "shortfall": {name: max(0, POOL_SIZES[name] - len(pools[name])) for name in POOL_ORDER},
+        },
+    }
 
 
 def plan_issuers(root: Path) -> dict[str, Any]:
