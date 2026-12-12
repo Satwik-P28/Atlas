@@ -1,6 +1,8 @@
-# ATL-GT-001 validation cohort, revision 0.2
+# ATL-GT-001 validation cohort, revision 0.3
 
 Status: specification. Nothing acquired, fetched or reviewed. Revision 0.2 repairs GT-B8 and GT-B9: one statistical model, one binding eligibility and split rule.
+
+Revision 0.3 is a documentation correction. The two detectable-effect figures in section 3 did not follow from the stated model and were too optimistic; they are now 15.5 points and 11.9 points. Nothing else changed: eligibility, rank, split membership, period, replacement, denominators and the statistical model are as in revision 0.2, and no evidence, seal, manifest or committed result file was touched.
 
 ## 1. Contents
 
@@ -31,11 +33,11 @@ The comparison is **paired exact McNemar**: both systems answer the same items. 
 - Two-sided alpha 0.05, power 0.80.
 - Six items per issuer, intra-issuer correlation 0.15, design effect 1 + 5 x 0.15 = 1.75.
 - Discordance p10 + p01 = 0.30, with p10 = 2 x p01, so p10 = 0.20 and p01 = 0.10.
-- 168 items over 28 issuers give an effective sample of 96 and detect about **11.7 points**.
-- 288 items over 48 issuers give an effective sample of 165 and detect about **9 points**.
+- 168 items over 28 issuers give an effective sample of 96 and detect about **15.5 points**.
+- 288 items over 48 issuers give an effective sample of 165 and detect about **11.9 points**.
 - 10 points needs **402 items**, which is 67 issuers at six each. Recruitment is rounded to 70 issuers, 420 items.
 
-168 items are not reliably powered for a 10-point effect. A test that fails to detect one does not show that it is absent. The validation split is a feasibility gate and a large-effect check, not a 10-point claim. If validation shows more discordance than assumed, the confirmation size is recomputed from validation data only, before the run, and the recomputation is recorded.
+168 items are not reliably powered for a 10-point effect. A test that fails to detect one does not show that it is absent. The validation split is a feasibility gate and a large-effect check, not a 10-point claim. The validation split is weaker than revision 0.2 claimed: it detects about a 15-point effect, not a 12-point effect. If validation shows more discordance than assumed, the confirmation size is recomputed from validation data only, before the run, and the recomputation is recorded.
 
 ## 4. What the cohort cannot detect
 

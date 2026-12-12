@@ -1,6 +1,8 @@
-# ATL-GT-001 -- part 4: prospective protocol with splits, revision 0.2
+# ATL-GT-001 -- part 4: prospective protocol with splits, revision 0.3
 
 Part of [the plan](ATL-GT-001-EVALUATION-DATA-PLAN.md). Revision 0.2 repairs GT-B8 and GT-B9. The binding eligibility, split, period, replacement and denominator rule is [the validation cohort specification](ATL-GT-001-VALIDATION-COHORT.md) section 2. This document adds no competing rule.
+
+Revision 0.3 is a documentation correction. The two detectable-effect rows in the table of section 4.1 did not follow from the stated model and were too optimistic; they are now 15.5 points and 11.9 points. Nothing else changed: eligibility, rank, split membership, period, replacement, denominators and the statistical model are as in revision 0.2, and no evidence, seal, manifest or committed result file was touched.
 
 ## 4.1 One statistical model
 
@@ -9,12 +11,12 @@ Every split uses the same model: paired exact McNemar, because both systems answ
 | Split | Issuers | Items | Use | Detectable difference at 80% power |
 | --- | --- | --- | --- | --- |
 | Development | 50 | 300 | build and debug; descriptive only | none claimed |
-| Validation | 28 | 168 | one gate check; estimate discordance and ICC | about 11.7 points |
-| Confirmation | 48 | 288 | one scored run, reported whatever it shows | about 9 points |
+| Validation | 28 | 168 | one gate check; estimate discordance and ICC | about 15.5 points |
+| Confirmation | 48 | 288 | one scored run, reported whatever it shows | about 11.9 points |
 
 Assumptions: two-sided alpha 0.05, power 0.80, six items per issuer, ICC 0.15, design effect 1.75, discordance p10 + p01 = 0.30 with p10 = 2 x p01, so p10 = 0.20 and p01 = 0.10.
 
-Ten points needs 402 items, that is 67 issuers at six each; recruitment is rounded to 70 issuers, 420 items. 168 items are not reliably powered for 10 points. A failure to detect 10 points does not show the effect is absent, and no result from 168 items may be reported as a 10-point estimate.
+Ten points needs 402 items, that is 67 issuers at six each; recruitment is rounded to 70 issuers, 420 items. 168 items are not reliably powered for 10 points. A failure to detect 10 points does not show the effect is absent, and no result from 168 items may be reported as a 10-point estimate. The validation split is weaker than revision 0.2 claimed: it detects about a 15-point effect, not a 12-point effect.
 
 ## 4.2 Selection that does not depend on Atlas
 
