@@ -25,15 +25,18 @@ human verification, or coverage beyond the classes in part 3.
 **Then, in order:** author the 168-item validation cohort with the frozen rule (zero cost);
 run the 40-item human review packet; only then freeze and run the confirmation cohort
 once, at the size fixed by section 2 of the validation specification: at least 288 items,
-recomputed from validation, at most 768 items and 128 issuers.
+recomputed from validation, at most 768 items from at most 128 attempted issuers. The committed
+planner is a legacy demonstration that cannot govern acquisition; replacing it is a mandatory
+pre-acquisition acceptance condition.
 
 ## 8. What would make this plan wrong
 
 - If printed cells and same-accession facts often disagree in a fresh sample, the yield
   collapses. Report a low yield; do not lower the rule.
 - If clustering is stronger than ICC 0.15, 288 items are underpowered. Validation estimates
-  ICC and discordance, and the size is recomputed before the run inside the approved ceiling
-  of 768 items. A requirement above the ceiling stops the plan; it does not expand it.
+  ICC and discordance, and the size is recomputed before the run inside the proposed ceiling
+  of 768 items and 128 attempted issuers, which the owner has not authorised. A requirement
+  above the ceiling stops the plan; it does not expand it.
 - If a licence reading in part 6 is wrong, drop the source; do not reinterpret it.
 - If human review is skipped, the word "verified" must not appear.
 
