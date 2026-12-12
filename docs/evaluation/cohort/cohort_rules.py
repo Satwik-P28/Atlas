@@ -1,8 +1,18 @@
-"""Frozen checks for the ATL-GT-001 cohort rule.
+"""Frozen checks for the ATL-GT-001 cohort rule, revision 0.2.
 
-A fact passes only when at least two 10-K accessions report the same value for
-the same tag and period end, in USD. Two distinct values is a restatement
-conflict and a refusal. One accession alone is not enough.
+Changes from 0.1, from the GT-B review:
+  * a fact is identified by issuer, taxonomy, concept, accession, start, end,
+    instant/duration, unit and scope, not by tag and end alone (GT-B4);
+  * an annual duration must run 330-400 days, because a fourth quarter and a
+    fiscal year can share an end date (GT-B4);
+  * a frozen accession answers the question; agreement across filing vintages
+    is a diagnostic, not a gate (GT-B10);
+  * percentages round half away from zero and carry unit "percent" (GT-B6);
+  * zero and negative denominators are refusals, not exceptions (GT-B6).
+
+Scope is not recoverable from `companyfacts`: the payload has no dimension
+member.  Every item therefore records `scope: "unverified"` and cannot be
+certified as gold until the filing instance is read.
 """
 
 from __future__ import annotations
@@ -14,13 +24,17 @@ from pathlib import Path
 from typing import Any
 
 SEED = "atl-gt-001-2026-12"
-SCHEMA = "atlas.atl-gt-001.cohort.v1"
+SCHEMA = "atlas.atl-gt-001.cohort.v2"
+CUTOFF = "2026-12-12"
+DURATION_MIN, DURATION_MAX = 330, 400
 
 REVENUE_TAGS = (
     "Revenues",
     "RevenueFromContractWithCustomerExcludingAssessedTax",
     "SalesRevenueNet",
 )
+DURATION_TAGS = REVENUE_TAGS + ("NetIncomeLoss", "GrossProfit", "OperatingIncomeLoss")
+INSTANT_TAGS = ("Assets",)
 SINGLE_TAGS = {
     "net_income": "NetIncomeLoss",
     "total_assets": "Assets",
@@ -40,14 +54,20 @@ REASONS = (
     "used_issuer",
     "no_facts",
     "no_common_year",
+    "no_common_accession",
     "no_fact",
-    "single_authority",
-    "multi_authority_disagreement",
+    "conflicting_values",
+    "non_annual_duration",
+    "instant_duration_mismatch",
     "tag_ambiguity",
     "no_gross_profit_or_operating_income",
     "prior_period_unavailable",
+    "prior_period_gap",
     "zero_denominator",
-    "gold_inconsistent",
+    "negative_denominator",
+    "non_integral_value",
+    "non_usd",
+    "used_issuer_after_cutoff",
 )
 
 
@@ -67,20 +87,43 @@ def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def sha256_file(path: Path) -> str:
+    return sha256_bytes(path.read_bytes())
+
+
 def percent_2dp(value: Fraction) -> str:
+    """Two decimals, half away from zero.  -1.235 -> -1.24, not -1.23."""
     scaled = value * 100
-    whole, remainder = divmod(scaled.numerator, scaled.denominator)
-    if 2 * remainder >= scaled.denominator:
+    negative = scaled < 0
+    magnitude = -scaled if negative else scaled
+    whole, remainder = divmod(magnitude.numerator, magnitude.denominator)
+    if 2 * remainder >= magnitude.denominator:
         whole += 1
-    sign = "-" if whole < 0 else ""
-    whole = abs(whole)
+    sign = "-" if negative and whole else ""
     return f"{sign}{whole // 100}.{whole % 100:02d}"
 
 
-def annual_facts(doc: dict[str, Any]) -> list[dict[str, Any]]:
+def duration_days(start: str, end: str) -> int:
+    from datetime import date
+
+    return (date.fromisoformat(end) - date.fromisoformat(start)).days
+
+
+def integral_value(value: Any) -> int:
+    if isinstance(value, bool):
+        raise Refusal("non_integral_value", repr(value))
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    raise Refusal("non_integral_value", repr(value))
+
+
+def normalise(doc: dict[str, Any]) -> list[dict[str, Any]]:
+    """One row per reported fact, with the context the review asked for."""
     rows: list[dict[str, Any]] = []
     for namespace, tags in doc.get("facts", {}).items():
-        if namespace != "us-gaap":
+        if namespace not in ("us-gaap", "ifrs-full"):
             continue
         for tag, body in tags.items():
             for unit, values in body.get("units", {}).items():
@@ -89,72 +132,136 @@ def annual_facts(doc: dict[str, Any]) -> list[dict[str, Any]]:
                         continue
                     rows.append(
                         {
+                            "taxonomy": namespace,
                             "tag": tag,
                             "unit": unit,
+                            "start": row.get("start"),
                             "end": row["end"],
-                            "val": int(row["val"]),
+                            "instant": "start" not in row,
+                            "val": row["val"],
                             "accn": row["accn"],
+                            "filed": row.get("filed", ""),
                         }
                     )
     return rows
 
 
-def check_fact(facts: list[dict[str, Any]], tag: str, end: str) -> tuple[int, list[str]]:
-    rows = [row for row in facts if row["tag"] == tag and row["end"] == end and row["unit"] == "USD"]
+def identity(row: dict[str, Any], cik: str) -> dict[str, Any]:
+    return {
+        "issuer": cik,
+        "taxonomy": row["taxonomy"],
+        "concept": row["tag"],
+        "accession": row["accn"],
+        "start": row["start"],
+        "end": row["end"],
+        "instant": row["instant"],
+        "unit": row["unit"],
+        "scope": "unverified",
+        "dimensions": "not_in_companyfacts",
+    }
+
+
+def _context_ok(row: dict[str, Any], tag: str) -> None:
+    if row["unit"] != "USD":
+        raise Refusal("non_usd", f"{row['unit']} {tag} {row['end']}")
+    if tag in INSTANT_TAGS and not row["instant"]:
+        raise Refusal("instant_duration_mismatch", f"{tag} {row['end']} has a start")
+    if tag in DURATION_TAGS:
+        if row["instant"]:
+            raise Refusal("instant_duration_mismatch", f"{tag} {row['end']} has no start")
+        days = duration_days(row["start"], row["end"])
+        if not DURATION_MIN <= days <= DURATION_MAX:
+            raise Refusal("non_annual_duration", f"{tag} {row['start']}..{row['end']} {days}d")
+
+
+def check_fact(
+    facts: list[dict[str, Any]],
+    tag: str,
+    end: str,
+    *,
+    accession: str | None = None,
+) -> tuple[int, dict[str, Any]]:
+    """One value for one concept, one period and one filing."""
+    rows = [
+        row
+        for row in facts
+        if row["tag"] == tag and row["end"] == end
+        and (accession is None or row["accn"] == accession)
+    ]
     if not rows:
-        raise Refusal("no_fact", f"{tag} {end}")
-    values = {row["val"] for row in rows}
+        raise Refusal("no_fact", f"{tag} {end} accession={accession}")
+    for row in rows:
+        _context_ok(row, tag)
+    values = {integral_value(row["val"]) for row in rows}
     if len(values) > 1:
-        raise Refusal("multi_authority_disagreement", f"{tag} {end} {sorted(values)}")
-    accns = sorted({row["accn"] for row in rows})
-    if len(accns) < 2:
-        raise Refusal("single_authority", f"{tag} {end} {accns}")
-    return values.pop(), accns
+        raise Refusal("conflicting_values", f"{tag} {end} {sorted(values)}")
+    return values.pop(), rows[0]
 
 
-def resolve_revenue(facts: list[dict[str, Any]], end: str) -> tuple[str, int, list[str]]:
-    present: list[tuple[str, int, list[str]]] = []
+def resolve_revenue(
+    facts: list[dict[str, Any]], end: str, *, accession: str
+) -> tuple[str, int, dict[str, Any]]:
+    present: list[tuple[str, int, dict[str, Any]]] = []
     for tag in REVENUE_TAGS:
         try:
-            value, accns = check_fact(facts, tag, end)
+            value, row = check_fact(facts, tag, end, accession=accession)
         except Refusal as refusal:
-            if refusal.code == "multi_authority_disagreement":
+            if refusal.code in ("conflicting_values", "non_annual_duration", "non_usd"):
                 raise
             continue
-        present.append((tag, value, accns))
+        present.append((tag, value, row))
     if not present:
-        raise Refusal("no_fact", f"revenue {end}")
+        raise Refusal("no_fact", f"revenue {end} accession={accession}")
     if len({value for _, value, _ in present}) > 1:
         raise Refusal("tag_ambiguity", f"revenue {end} {[(t, v) for t, v, _ in present]}")
     return present[0]
 
 
 def year_ends(facts: list[dict[str, Any]], tag: str) -> list[str]:
-    return sorted({row["end"] for row in facts if row["tag"] == tag and row["unit"] == "USD"}, reverse=True)
+    return sorted(
+        {row["end"] for row in facts if row["tag"] == tag and row["unit"] == "USD"},
+        reverse=True,
+    )
 
 
-def choose_year(facts: list[dict[str, Any]]) -> str:
-    """Latest year where revenue, net income and assets all pass.
+def filings(facts: list[dict[str, Any]]) -> dict[str, str]:
+    """Accession -> filed date, for 10-K filings at or before the cutoff."""
+    out: dict[str, str] = {}
+    for row in facts:
+        if row["filed"] and row["filed"] <= CUTOFF:
+            out[row["accn"]] = max(row["filed"], out.get(row["accn"], ""))
+    return out
 
-    A year that fails for any reason is skipped, never repaired; the refusal
-    for the latest candidate is reported when no year passes.
-    """
-    first: tuple[str, Refusal] | None = None
-    for end in year_ends(facts, SINGLE_TAGS["total_assets"]):
-        try:
-            resolve_revenue(facts, end)
-            check_fact(facts, SINGLE_TAGS["net_income"], end)
-            check_fact(facts, SINGLE_TAGS["total_assets"], end)
-        except Refusal as refusal:
-            if first is None:
-                first = (end, refusal)
-            continue
-        return end
-    if first is None:
-        raise Refusal("no_common_year", "no annual total assets fact")
-    end, refusal = first
-    raise Refusal("no_common_year", f"latest candidate {end} {refusal.code}: {refusal.detail}")
+
+def common_accession(
+    facts: list[dict[str, Any]], tag: str, end: str, filed: dict[str, str]
+) -> str | None:
+    accns = sorted(
+        {
+            row["accn"]
+            for row in facts
+            if row["tag"] == tag and row["end"] == end and row["unit"] == "USD"
+            and row["accn"] in filed
+        },
+        key=lambda accn: (filed[accn], accn),
+        reverse=True,
+    )
+    return accns[0] if accns else None
+
+
+def vintage(facts: list[dict[str, Any]], tag: str, end: str) -> dict[str, Any]:
+    """Values across filing vintages.  A diagnostic, never a gate (GT-B10)."""
+    by_accn: dict[str, set[int]] = {}
+    for row in facts:
+        if row["tag"] == tag and row["end"] == end and row["unit"] == "USD":
+            by_accn.setdefault(row["accn"], set()).add(integral_value(row["val"]))
+    values = sorted({value for group in by_accn.values() for value in group})
+    return {
+        "accessions": sorted(by_accn),
+        "values": values,
+        "agree": len(values) <= 1,
+    }
 
 
 def load_facts(root: Path, relative: str) -> list[dict[str, Any]]:
-    return annual_facts(json.loads((root / relative).read_text()))
+    return normalise(json.loads((root / relative).read_text()))
