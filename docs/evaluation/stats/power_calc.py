@@ -28,10 +28,11 @@ Model (revision 0.6)
   the total discordance and delta = p10 - p01 the difference.
 * Cluster-aware standard error: SE = sqrt(DE * (s - delta^2) / n).
 * Power: Phi(delta / SE - z_{1-alpha/2}), two-sided alpha 0.05, power 0.80.
-  This is an approximate normal-theory power for the positive alternative: the
-  opposite-tail rejection probability is omitted.  The omission is negligible
-  near the reference planning point, so the printed figures stand, but the
-  function is not exact two-sided test power (GT-R3-B5).
+  `power` is the upper-tail term alone.  `power_two_sided` adds the opposite
+  tail, Phi(-delta / SE - z), so the expression is complete (GT-M5).  At 420
+  items under the planning alternative the second term is 6.6e-5, so the two
+  expressions agree to four decimals there.  This is an approximate
+  normal-theory calculation; no exactness is claimed.
 
 Two conventions are kept apart on purpose.
 
@@ -118,6 +119,13 @@ def power(delta: float, discordance: float, items: int, rho: float = REFERENCE_R
     return _norm_cdf(delta / se - z_two_sided(alpha))
 
 
+def power_two_sided(delta: float, discordance: float, items: int, rho: float = REFERENCE_RHO, alpha: float = ALPHA) -> float:
+    """Complete two-sided power: both rejection tails (GT-M5)."""
+    se = cluster_se(delta, discordance, items, rho)
+    z = z_two_sided(alpha)
+    return _norm_cdf(delta / se - z) + _norm_cdf(-delta / se - z)
+
+
 def planning_interval(delta_hat: float, discordance: float, items: int, rho: float = REFERENCE_RHO, alpha: float = ALPHA) -> tuple[float, float]:
     """Planning interval from the design effect.  Not the primary estimate.
 
@@ -179,7 +187,7 @@ def cluster_sandwich(
         return {"delta": delta_hat, "n": n, "clusters": g, "var": None, "se": None,
                 "low": None, "high": None, "reason": "too_few_clusters",
                 "significance": "not_established"}
-    total = sum((sum(value - delta_hat for value in values)) ** 2 for values in clusters)
+    total = sum((sum(value - delta_hat for value in values)) ** 2 for value in clusters)
     var = (g / (g - 1)) * total / (n * n)
     if var == 0:
         return {"delta": delta_hat, "n": n, "clusters": g, "var": 0.0, "se": 0.0,
@@ -272,8 +280,17 @@ def report() -> str:
     lines.append(f"  items exact {req.items_exact:.1f}")
     lines.append(f"  issuers exact {req.issuers_exact:.1f}")
     lines.append(f"  items after rounding up to whole issuers {req.items} ({req.issuers} issuers)")
-    lines.append(f"  recruit {RECRUIT_ISSUERS} issuers, {RECRUIT_ISSUERS * ITEMS_PER_ISSUER} items")
+    lines.append(
+        f"  420-item illustration ({RECRUIT_ISSUERS} issuers): a power illustration only, not a recruitment target (GT-M1)"
+    )
     lines.append(f"  power at {req.items} items and delta 0.10: {power(0.10, 0.30, req.items):.4f}")
+    lines.append(
+        "  complete two-sided power at 168, 288, 420 items and delta 0.10: "
+        + ", ".join(f"{power_two_sided(0.10, 0.30, items):.4f}" for items in (168, 288, 420))
+    )
+    lines.append(
+        f"  opposite tail at 420 items: {_norm_cdf(-0.10 / cluster_se(0.10, 0.30, 420) - z_a):.2e}"
+    )
     lines.append("")
 
     lines.append("MDE convention: s fixed at 0.30, delta varies, asymmetry share varies")
