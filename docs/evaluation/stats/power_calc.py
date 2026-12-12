@@ -141,15 +141,15 @@ def cluster_sandwich(
     The interval is a normal-reference Wald interval with that corrected
     variance: the critical value is z, not t on G - 1 degrees of freedom.
 
-    Frozen denominators (GT-R4-B3): every frozen item stays in the primary
-    analysis.  An abstention, a crash or an empty answer is an outcome that the
-    caller supplies as -1 or 0; it is never omitted.  A failed system receives
-    an incorrect outcome, but the paired difference for that item is -1, 0 or
-    +1 depending on whether the other system also failed.  A missing evaluation
-    record is an evidence-integrity failure: with `planned_items`, a shortfall
-    returns `incomplete_records` and no variance, even when no observation is
-    left at all, so a caller cannot silently drop it.  Complete-case analysis
-    is a separately labelled sensitivity result only.
+    Frozen denominators (GT-R4-B3): an abstention, crash or empty answer is
+    scored as incorrect for the affected system.  The paired difference is +1
+    when only system A is correct, -1 when only system B is correct, and 0 when
+    both systems have the same correctness outcome.  Every frozen item remains
+    in the primary analysis.  A missing evaluation record is an
+    evidence-integrity failure: with `planned_items`, a shortfall returns
+    `incomplete_records` and no variance, even when no observation is left at
+    all, so a caller cannot silently drop it.  Complete-case analysis is a
+    separately labelled sensitivity result only.
 
     Count matching is a numerical safeguard, not a record-identity check: two
     observations could hide a missing item when the caller supplies grouped
