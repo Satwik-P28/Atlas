@@ -1,31 +1,30 @@
-"""Frozen checks for the ATL-GT-001 cohort rule, revision 0.5.
+"""Frozen checks for the ATL-GT-001 cohort rule, revision 0.6.
 
-Changes from revision 0.4, from the GT-R3 review:
+Changes from revision 0.5, from the GT-R4 review:
 
-  * one explicit UTC cutoff convention.  `CUTOFF_UTC` is the first instant of
-    the cutoff date, and a filing is usable only when its acceptance instant is
-    strictly before it.  The whole cutoff day is therefore excluded, as the
-    documents require (GT-R3-B7);
-  * the full acceptance timestamp is preserved and compared, not truncated to
-    a date.  Two filings accepted on the same day are ordered by their stamp,
-    so the accession tie-break can no longer decide which one wins
-    (GT-R3-B7);
-  * a payload with only a filing date is treated as accepted at the start of
-    that date.  The fallback is stated, so nothing is silent;
-  * a concept is paired with its tags in `CONCEPT_TAGS`, so a gross-profit
-    question cannot be answered by an operating-income row (GT-R3-B3);
-  * the schema identifier is `v4`, because the acceptance rule changed.
+  * acceptance instants are parsed and normalised, not compared as raw strings.
+    `2026-12-12T00:00:00Z` and `2026-12-12T00:00:00.000Z` are the same instant
+    and both are the cutoff, so both are excluded; an offset is converted to
+    UTC.  An unsupported stamp is unusable and is recorded as unknown, never
+    silently compared (GT-R4-B5);
+  * one accession-level rule: the instant of an accession is the latest usable
+    stamp across all of its rows, and an accession with no usable stamp is
+    unusable.  The oracle states and reproduces the same rule (GT-R4-B5);
+  * only original annual 10-K filings are eligible.  An amendment is outside
+    the scored population; this is a restricted policy, not a resolution of
+    amendment authority (GT-R4-B5).
 
-Scope is not recoverable from `companyfacts`: the payload has no dimension
-member.  Every item therefore records `scope: "unverified"` and cannot be
-certified.
+Carried from revision 0.5: one strict UTC cutoff, full timestamps, a stated
+date-only fallback, the concept-to-tag pair, and the v4 schema.  Scope is not
+recoverable from `companyfacts`, so every item records `scope: "unverified"`.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
-from datetime import date
+import re
+from datetime import date, datetime, timezone
 from fractions import Fraction
 from pathlib import Path
 from typing import Any
@@ -102,11 +101,18 @@ REASONS = (
     "no_gross_profit_or_operating_income",
     "prior_period_unavailable",
     "prior_period_gap",
+    "period_not_eligible",
     "zero_denominator",
     "negative_denominator",
     "non_integral_value",
     "non_usd",
     "accession_after_cutoff",
+)
+
+STAMP = re.compile(
+    r"^(?P<day>\d{4}-\d{2}-\d{2})"
+    r"(?:T(?P<clock>\d{2}:\d{2}:\d{2})(?:\.(?P<fraction>\d{1,6}))?"
+    r"(?P<zone>Z|[+-]\d{2}:\d{2}))?$"
 )
 
 
@@ -156,22 +162,69 @@ def integral_value(value: Any) -> int:
     raise Refusal("non_integral_value", repr(value))
 
 
+def parse_instant(text: Any) -> datetime | None:
+    """Parse a supported acceptance instant, or return None.
+
+    Supported: `YYYY-MM-DD`, `YYYY-MM-DDTHH:MM:SSZ`,
+    `YYYY-MM-DDTHH:MM:SS.sssZ`, and the same clock with a `+HH:MM` or `-HH:MM`
+    offset.  A bare clock with no zone is not supported.  The result is UTC.
+    """
+    raw = str(text or "").strip()
+    match = STAMP.match(raw)
+    if not match:
+        return None
+    try:
+        day = date.fromisoformat(match.group("day"))
+        clock = match.group("clock")
+        if clock is None:
+            return datetime(day.year, day.month, day.day, tzinfo=timezone.utc)
+        hour, minute, second = (int(part) for part in clock.split(":"))
+        fraction = match.group("fraction") or ""
+        micro = int(fraction.ljust(6, "0")) if fraction else 0
+        zone = match.group("zone")
+        if zone == "Z":
+            offset_minutes = 0
+        else:
+            hours, minutes = zone[1:].split(":")
+            offset_minutes = int(hours) * 60 + int(minutes)
+            if zone[0] == "-":
+                offset_minutes = -offset_minutes
+        from datetime import timedelta
+
+        return (
+            datetime(day.year, day.month, day.day, hour, minute, second, micro, tzinfo=timezone.utc)
+            - timedelta(minutes=offset_minutes)
+        )
+    except ValueError:
+        return None
+
+
+def format_instant(value: datetime) -> str:
+    base = value.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
+    micro = value.astimezone(timezone.utc).microsecond
+    return base + ("Z" if micro == 0 else f".{micro:06d}Z")
+
+
+def cutoff_instant() -> datetime:
+    parsed = parse_instant(CUTOFF_UTC)
+    assert parsed is not None
+    return parsed
+
+
 def acceptance_stamp(row: dict[str, Any]) -> str:
-    """The full UTC acceptance instant.
+    """The normalised UTC acceptance instant, or "" when unsupported.
 
     `acceptanceDateTime` wins when the payload carries it.  A payload with only
     a `filed` date is treated as accepted at the start of that date, and that
-    fallback is stated here rather than hidden (GT-R3-B7).
+    fallback is stated here rather than hidden (GT-R3-B7).  An unsupported
+    value is unusable and returns "", which every caller records as unknown
+    (GT-R4-B5).
     """
-    stamp = str(row.get("acceptance") or "").strip()
-    if stamp:
-        if len(stamp) == 10:
-            return f"{stamp}T00:00:00Z"
-        return stamp
-    filed = str(row.get("filed") or "").strip()
-    if len(filed) == 10:
-        return f"{filed}T00:00:00Z"
-    return filed
+    for field in ("acceptance", "filed"):
+        parsed = parse_instant(row.get(field))
+        if parsed is not None:
+            return format_instant(parsed)
+    return ""
 
 
 def acceptance_date(row: dict[str, Any]) -> str:
@@ -179,15 +232,17 @@ def acceptance_date(row: dict[str, Any]) -> str:
 
 
 def accepted_by_cutoff(row: dict[str, Any]) -> bool:
-    """Strictly before the cutoff instant.  The cutoff day is excluded."""
-    stamp = acceptance_stamp(row)
-    return bool(stamp) and stamp < CUTOFF_UTC
+    """Strictly before the cutoff instant, compared as a time, not a string."""
+    parsed = parse_instant(acceptance_stamp(row))
+    return parsed is not None and parsed < cutoff_instant()
 
 
 def normalise(doc: dict[str, Any]) -> list[dict[str, Any]]:
     """One row per reported fact, with the context the review asked for.
 
-    Only `form: 10-K` is read, so a `10-K/A` amendment is invisible by rule.
+    Only `form: 10-K` is read.  A `10-K/A` amendment is outside the scored
+    population by this restricted policy; the rule does not resolve amendment
+    authority (GT-R4-B5).
     """
     rows: list[dict[str, Any]] = []
     for namespace, tags in doc.get("facts", {}).items():
@@ -316,32 +371,48 @@ def year_ends(facts: list[dict[str, Any]], tag: str) -> list[str]:
     )
 
 
-def filings(facts: list[dict[str, Any]]) -> dict[str, str]:
-    """Accession -> latest acceptance stamp, strictly before the cutoff."""
-    out: dict[str, str] = {}
+def accession_instant(facts: list[dict[str, Any]], accession: str) -> datetime | None:
+    """One accession-level rule: the latest usable row stamp of that accession.
+
+    Both the authoring path and the oracle use this rule.  A row with an
+    unsupported stamp does not contribute.  An accession with no usable stamp
+    is unusable (GT-R4-B5).
+    """
+    best: datetime | None = None
     for row in facts:
-        if not accepted_by_cutoff(row):
+        if row["accn"] != accession:
             continue
-        stamp = acceptance_stamp(row)
-        out[row["accn"]] = max(stamp, out.get(row["accn"], ""))
+        parsed = parse_instant(acceptance_stamp(row))
+        if parsed is None:
+            continue
+        if best is None or parsed > best:
+            best = parsed
+    return best
+
+
+def filings(facts: list[dict[str, Any]]) -> dict[str, str]:
+    """Accession -> its normalised instant, only when strictly before cutoff."""
+    out: dict[str, str] = {}
+    for accession in {row["accn"] for row in facts}:
+        instant = accession_instant(facts, accession)
+        if instant is not None and instant < cutoff_instant():
+            out[accession] = format_instant(instant)
     return out
 
 
 def common_accession(
     facts: list[dict[str, Any]], tag: str, end: str, filed: dict[str, str]
 ) -> str | None:
-    """The accession the frozen rule chooses: latest full stamp, then accession."""
-    accns = sorted(
-        {
-            row["accn"]
-            for row in facts
-            if row["tag"] == tag and row["end"] == end and row["unit"] == "USD"
-            and row["accn"] in filed
-        },
-        key=lambda accn: (filed[accn], accn),
-        reverse=True,
-    )
-    return accns[0] if accns else None
+    """The accession the frozen rule chooses: latest instant, then accession."""
+    accns = {
+        row["accn"]
+        for row in facts
+        if row["tag"] == tag and row["end"] == end and row["unit"] == "USD"
+        and row["accn"] in filed
+    }
+    if not accns:
+        return None
+    return max(accns, key=lambda accn: (parse_instant(filed[accn]) or cutoff_instant(), accn))
 
 
 def vintage(
