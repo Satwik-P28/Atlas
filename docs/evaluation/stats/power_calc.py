@@ -7,7 +7,7 @@ data and no fixture.  Run it to reproduce the reported numbers:
 
     python3 docs/evaluation/stats/power_calc.py
 
-Model (revision 0.6)
+Model (revision 0.8)
 
 * Primary inference: the empirical issuer-cluster sandwich variance, computed
   from the issuer-level totals in `cluster_sandwich`.  The interval is a
@@ -30,9 +30,12 @@ Model (revision 0.6)
 * Power: Phi(delta / SE - z_{1-alpha/2}), two-sided alpha 0.05, power 0.80.
   `power` is the upper-tail term alone.  `power_two_sided` adds the opposite
   tail, Phi(-delta / SE - z), so the expression is complete (GT-M5).  At 420
-  items under the planning alternative the second term is 6.6e-5, so the two
-  expressions agree to four decimals there.  This is an approximate
+  items under the planning alternative the second term is 6.6e-7, so the two
+  expressions agree to four decimals there (GT-M7-B8).  This is an approximate
   normal-theory calculation; no exactness is claimed.
+* Confirmation size: C = max(288, required_items(delta=0.10, ...).items), the
+  floor inside the calculation and not a claim about it (GT-M7-B1).  The
+  768-item proposed ceiling is reported, never applied silently.
 
 Two conventions are kept apart on purpose.
 
@@ -61,7 +64,10 @@ ITEMS_PER_ISSUER = 6
 REFERENCE_DISCORDANCE = 0.30
 REFERENCE_DELTA = 0.10
 REFERENCE_RHO = 0.15
-RECRUIT_ISSUERS = 70
+ILLUSTRATION_ISSUERS = 70
+ILLUSTRATION_ITEMS = ILLUSTRATION_ISSUERS * ITEMS_PER_ISSUER
+CONFIRMATION_FLOOR = 288
+CONFIRMATION_CEILING = 768
 
 
 def z_two_sided(alpha: float = ALPHA) -> float:
@@ -243,6 +249,35 @@ def required_items(
     )
 
 
+def confirmation_items(
+    discordance: float = REFERENCE_DISCORDANCE,
+    rho: float = REFERENCE_RHO,
+    delta: float = REFERENCE_DELTA,
+    floor: int = CONFIRMATION_FLOOR,
+    ceiling: int = CONFIRMATION_CEILING,
+) -> dict[str, float | int | str | bool]:
+    """The binding confirmation size C = max(floor, required_items(...).items).
+
+    The floor is part of the calculation, not a separate check after it: three
+    permitted planning cells need fewer than 288 items (150, 264 and 228), so C
+    is 288 there (GT-M7-B1).  `binding` records which term produced C.  A C
+    above `ceiling` does not round down and does not expand: `exceeds_ceiling`
+    is set, and the gate stops (protocol section 4.1.3).
+    """
+    requirement = required_items(delta=delta, discordance=discordance, rho=rho)
+    items = max(floor, requirement.items)
+    return {
+        "required_items": requirement.items,
+        "required_issuers": requirement.issuers,
+        "floor": floor,
+        "ceiling": ceiling,
+        "items": items,
+        "issuers": items // ITEMS_PER_ISSUER,
+        "binding": "floor" if requirement.items < floor else "calculation",
+        "exceeds_ceiling": items > ceiling,
+    }
+
+
 def mde(
     items: int,
     discordance: float = REFERENCE_DISCORDANCE,
@@ -264,7 +299,7 @@ def mde(
 def report() -> str:
     lines: list[str] = []
     z_a, z_b = z_two_sided(), z_power()
-    lines.append("ATL-GT-001 cluster-aware power calculation, revision 0.6")
+    lines.append("ATL-GT-001 cluster-aware power calculation, revision 0.8")
     lines.append(f"two-sided alpha {ALPHA}, power {POWER}, {ITEMS_PER_ISSUER} items per issuer")
     lines.append(f"z_alpha {z_a:.6f}, z_power {z_b:.6f}, sum squared {(z_a + z_b) ** 2:.6f}")
     lines.append("")
@@ -281,7 +316,7 @@ def report() -> str:
     lines.append(f"  issuers exact {req.issuers_exact:.1f}")
     lines.append(f"  items after rounding up to whole issuers {req.items} ({req.issuers} issuers)")
     lines.append(
-        f"  420-item illustration ({RECRUIT_ISSUERS} issuers): a power illustration only, not a recruitment target (GT-M1)"
+        f"  420-item illustration ({ILLUSTRATION_ISSUERS} issuers): a power illustration only, not a recruitment target (GT-M1)"
     )
     lines.append(f"  power at {req.items} items and delta 0.10: {power(0.10, 0.30, req.items):.4f}")
     lines.append(
@@ -328,9 +363,20 @@ def report() -> str:
         (discordance, rho, required_items(discordance=discordance, rho=rho).items)
         for discordance in (0.20, 0.30, 0.40)
         for rho in (0.00, 0.15, 0.30)
-        if required_items(discordance=discordance, rho=rho).items > RECRUIT_ISSUERS * ITEMS_PER_ISSUER
+        if required_items(discordance=discordance, rho=rho).items > ILLUSTRATION_ITEMS
     ]
     lines.append(f"  conditions over 420 items: {len(over)} of 9, largest {max(row[2] for row in over) if over else 0}")
+    lines.append("")
+
+    lines.append("Confirmation size C = max(288, required_items) by planning cell (GT-M7-B1)")
+    lines.append("  s     rho   requirement    C  issuers  binding")
+    for discordance in (0.20, 0.30, 0.40):
+        for rho in (0.00, 0.15, 0.30):
+            row = confirmation_items(discordance=discordance, rho=rho)
+            lines.append(
+                f"  {discordance:.2f}  {rho:.2f}  {row['required_items']:11d}  {row['items']:4d}  "
+                f"{row['issuers']:7d}  {row['binding']}"
+            )
     lines.append("")
 
     lines.append("Planning interval (design effect, not empirical): delta_hat 0.10, s 0.30, n 168, rho 0.15")
