@@ -1,4 +1,4 @@
-# ATL-GT-001 -- part 4: prospective protocol with splits, revision 0.5
+# ATL-GT-001 -- part 4: prospective protocol with splits, revision 0.6
 
 Part of [the plan](ATL-GT-001-EVALUATION-DATA-PLAN.md). Revision 0.2 repairs GT-B8 and GT-B9. The binding eligibility, split, period, replacement and denominator rule is [the validation cohort specification](ATL-GT-001-VALIDATION-COHORT.md) section 2. This document adds no competing rule.
 
@@ -6,13 +6,17 @@ Revision 0.4 repairs the statistical finding GT-R2-B6. The primary comparison is
 
 Revision 0.5 answers the GT-R3 review. **Certification is disabled**: the extract path now reports consistency only, because no trusted manifest commitment, no binding to original source bytes, no concept binding of a printed cell and no two-operand evidence exist yet. The planning interval is renamed and separated from the primary inference; the empirical issuer-cluster sandwich estimator is specified with a worked example and edge rules. The 420-item claim is corrected: it covers the reference scenario and the rounding, not the sensitivity range, whose largest condition needs 768 items. The power function is labelled an approximate normal-theory calculation. The question templates state the period end only, and the 330-400 day rule fixes the start. The acceptance cutoff is one strict UTC instant; the whole cutoff day is excluded, the full timestamp is compared, and a date-only payload falls back to the start of its date. The concept-to-tag pair is explicit, and the oracle recomputes the chosen accession. Revision 0.5 is offline work only: no filing was fetched, no gold was certified, no Atlas evaluation ran, and no historical pilot report, seal or fixture was changed.
 
+Revision 0.6 is one narrow pass on the GT-R4 findings. The interval is now described exactly as implemented: a normal-reference Wald interval with a finite-cluster variance correction, not a t interval on G - 1 degrees of freedom. Frozen denominators are stated: an abstention, a crash or an empty answer is an outcome, a missing record is an evidence-integrity failure, and complete-case analysis is a labelled sensitivity result only. Zero variance is recorded as `not_established`, not as zero uncertainty. Source integrity, operand scope, redundant period fields, structural source errors, time-ordered acceptance, one accession-level rule and the twelve-month period age are enforced in code and tested. The cohort is an offline provisional framework: it constructs items, and it certifies none.
+
 ## 4.1 One statistical model
 
 Every split uses the same primary comparison: a **cluster-robust test on the paired difference**. Both systems answer the same items, and the items cluster in issuers.
 
 For item i let d = +1 when Atlas is correct and the other system is wrong, -1 when the other system is correct and Atlas is wrong, and 0 when the two agree. Then delta is the mean of d, the paired difference in exact-answer rate.
 
-The primary inference is the **empirical issuer-cluster sandwich**. For issuer g, U_g is the sum over its items of (d - delta). Then Var(delta) = G / (G - 1) * sum over g of U_g^2 / n^2, with G issuers, n items and the finite-cluster correction G / (G - 1). The reference distribution is normal on G - 1 degrees of freedom, so the interval is labelled approximate when G is small. An empty sample is an error; fewer than two issuers reports no variance; zero variance reports a zero-width interval. Missing pairs are dropped before the estimator runs, and the count of dropped pairs is recorded. The 168-item validation split has 28 issuers, which is few, so the validation interval is descriptive of precision only.
+The primary inference is the **empirical issuer-cluster sandwich**. For issuer g, U_g is the sum over its items of (d - delta). Then Var(delta) = G / (G - 1) * sum over g of U_g^2 / n^2, with G issuers, n items and the finite-cluster correction G / (G - 1). The interval is a **normal-reference Wald interval** with that corrected variance: the critical value is z, and G - 1 is used only in the variance correction, not as degrees of freedom. The 168-item validation split has 28 issuers, which is few, so the validation interval is descriptive of precision only.
+
+The denominator is frozen. Every drawn item stays in the primary analysis. A system abstention, crash or empty answer is an outcome, entered as -1 when the other system is correct and 0 otherwise; it is never omitted. A missing evaluation record is an evidence-integrity failure that stops the primary analysis, not a dropped pair. Complete-case analysis is a separately labelled sensitivity result only. An empty sample is an error and fewer than two issuers reports no variance. Zero observed variance reports a zero-width interval with `significance: not_established`; it is not evidence of zero population uncertainty and it does not support an ordinary Wald significance claim.
 
 The planning interval is a different quantity. It uses the assumed ICC and the total discordance, not issuer-level data, so two datasets with the same discordance and the same effect get the same planning interval. It is used to size a split, never reported as the result. No exactness is claimed, and no item-level independence is assumed.
 
@@ -78,7 +82,7 @@ Ordinary item-level exact McNemar, which ignores the clusters, is a descriptive 
 
 | Case | Rule |
 | --- | --- |
-| Amendment / restatement | The answer is bound to one frozen accession chosen by the cutoff policy: the latest 10-K accepted strictly before the cutoff. A 10-K/A accepted after the cutoff is invisible. Agreement across filing vintages is a diagnostic, recorded with every value, never a gate. Two vintages that disagree are preserved and flagged; that is not by itself proof of an accounting error or a restatement. |
+| Amendment / restatement | Only original annual 10-K filings are eligible; an amendment is outside the scored population. This is a restricted research policy and does not resolve amendment authority. The answer is bound to one frozen accession chosen by the cutoff policy: the latest 10-K accepted strictly before the cutoff. The instant of an accession is its latest usable row stamp, and both the authoring path and the oracle use that one rule. Agreement across filing vintages is a diagnostic, recorded with every value, never a gate. Two vintages that disagree are preserved and flagged; that is not by itself proof of an accounting error or a restatement. |
 | Segment scope | Level facts need an undimensioned consolidated fact. `companyfacts` carries no dimension member, so scope is `unverified` and no item is certified until the filing instance is read. Segment-share items name the axis and divide by the consolidated parent from the same accession. |
 | Currency | `USD` only. Non-USD refuses with code `non_usd`, is counted and reported. No FX conversion. |
 | Units and scale | Scale from the banner; an unrecognised banner refuses (`scale_unresolved`). Percent answers are exact ratios times 100, half away from zero, two decimals, tolerance zero. |
@@ -95,7 +99,7 @@ Commit order: `protocol` -> `gold` (items, values, facts, exclusions) -> `freeze
 
 The primary reported quantity is the paired difference delta with its empirical issuer-cluster 95% interval, computed from issuer-level totals as in section 4.1. The item-level exact McNemar p-value is reported as a descriptive secondary statistic only.
 
-No item is certified gold in revision 0.5. Certification is disabled until a trusted manifest commitment, a binding to original source bytes, a concept and period check for each printed cell, and a two-operand evidence check exist. The extract path reports consistency, and the run script must not label a consistent extract as certified.
+No item is certified gold in revision 0.6. Certification is disabled until a trusted manifest commitment, a binding to original source bytes, a concept and period check for each printed cell, and a two-operand evidence check exist. The extract path reports consistency, and the run script must not label a consistent extract as certified. The oracle also verifies declared source hashes, so a changed payload is a source-integrity problem, not a silent pass.
 
 If it completes, the strongest sentence is:
 
