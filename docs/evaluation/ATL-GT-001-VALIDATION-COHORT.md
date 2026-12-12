@@ -1,10 +1,10 @@
-# ATL-GT-001 validation cohort, revision 0.4
+# ATL-GT-001 validation cohort, revision 0.5
 
 Status: specification. Nothing acquired, fetched or reviewed. Revision 0.2 repairs GT-B8 and GT-B9: one statistical model, one binding eligibility and split rule.
 
 Revision 0.4 repairs the statistical finding GT-R2-B6. Section 3 now specifies a cluster-robust primary comparison with an issuer-cluster 95% interval, keeps ordinary item-level exact McNemar as a descriptive secondary analysis, states the meaning of the ICC, gives a sensitivity table over discordance and ICC, separates the planning alternative from the alternative used for the detectable effect, and points to committed code in `docs/evaluation/stats/power_calc.py` that reproduces every printed number. The 233.1-pair and 407.9-item inversion is replaced by 227.6 effective pairs, 398.3 items, and 402 items after rounding up to whole issuers. The sentence that forbade reporting an observed 10-point estimate is replaced. Revision 0.4 is offline code and documentation work only. Eligibility, rank, split membership, period, replacement and denominators are unchanged from revision 0.2. No historical pilot result, seal, manifest or fixture was touched, no filing was fetched, no gold was certified and no Atlas evaluation was run.
 
-Revision 0.3 was a documentation correction, now superseded. Its two detectable-effect figures did not follow from the stated model. It changed nothing else.
+Revision 0.5 answers the GT-R3 review. **Certification is disabled**: the extract path reports consistency only, because no trusted manifest commitment, no binding to original source bytes, no concept binding of a printed cell and no two-operand evidence exist yet. The primary inference is the empirical issuer-cluster sandwich, specified with a worked example and edge rules; the planning interval is renamed and kept separate. The 420-item claim is corrected: it covers the reference scenario and the rounding, not the sensitivity range, whose largest condition needs 768 items. Power is labelled an approximate normal-theory calculation. The question templates state the period end only. The acceptance cutoff is one strict UTC instant: the whole cutoff day is excluded, the full timestamp is compared, and a date-only payload falls back to the start of its date. The concept-to-tag pair is explicit, and the oracle recomputes the chosen accession. Revision 0.5 is offline work only: no filing was fetched, no gold was certified, no Atlas evaluation ran, and no historical pilot report, seal or fixture was changed.
 
 ## 1. Contents
 
@@ -32,7 +32,11 @@ This section is the single source of truth. The protocol points here and adds no
 
 The primary comparison is a **cluster-robust test on the paired difference**. Both systems answer the same items, and the items cluster in issuers.
 
-For item i, d = +1 when Atlas is correct and the other system is wrong, -1 when the other system is correct and Atlas is wrong, and 0 when the two agree. Then delta is the mean of d. Its standard error is the issuer-cluster (linearisation) sandwich variance, computed from each issuer's total of (d - delta); the 95% interval is delta +/- 1.96 standard errors. The test is the corresponding score/Wald z test. No exactness is claimed, and no item-level independence is assumed. Ordinary item-level exact McNemar, which ignores the clusters, is a descriptive secondary analysis only.
+For item i, d = +1 when Atlas is correct and the other system is wrong, -1 when the other system is correct and Atlas is wrong, and 0 when the two agree. Then delta is the mean of d.
+
+The primary inference is the **empirical issuer-cluster sandwich**. For issuer g, U_g is the sum over its items of (d - delta). Then Var(delta) = G / (G - 1) * sum over g of U_g^2 / n^2, with G issuers, n items and the finite-cluster correction G / (G - 1). The reference distribution is normal on G - 1 degrees of freedom. An empty sample is an error; fewer than two issuers reports no variance; zero variance reports a zero-width interval. Missing pairs are dropped before the estimator runs, and the count is recorded. Twenty-eight issuers is few, so the validation interval describes precision only.
+
+The planning interval uses the assumed ICC and total discordance, not issuer-level data, so it cannot separate two datasets with the same discordance and effect. It sizes a split and is never reported as the result. No exactness is claimed, and no item-level independence is assumed. Ordinary item-level exact McNemar, which ignores the clusters, is a descriptive secondary analysis only.
 
 rho is the intra-issuer correlation of d inside one issuer. It is a nuisance planning parameter, estimated from the validation split, not a fixed truth. With six items per issuer, DE = 1 + 5 rho.
 
@@ -51,7 +55,7 @@ The two detectable-effect figures are conditional planning approximations under 
 
 **Detectable-effect alternative.** s stays at 0.30 and delta varies, so p10 = (s + delta) / 2, p01 = (s - delta) / 2 and the asymmetry share varies. Then delta = sqrt((z_a + z_b)^2 DE s / (n + (z_a + z_b)^2 DE)). At 168 items this is 15.1 points; at 288 items 11.7 points.
 
-A fixed total discordance and a fixed asymmetry share cannot both hold while delta varies. Revision 0.3 fixed both, which is why its printed figures did not follow from its own model. Revision 0.2 and 0.3 printed 233.1 effective pairs and, by multiplying by 1.75, 407.9 items. No committed code reproduces that inversion. This calculation gives 227.6 effective pairs and 398.3 items, and 402 is that number rounded up to 67 whole issuers. The 420-item recruitment target covers the rounding and the range of the sensitivity table. Revision 0.3's 15.5 and 11.9 points, and revision 0.2's 12 and 9, are retired. Every printed figure is a planning approximation, never a detection threshold.
+A fixed total discordance and a fixed asymmetry share cannot both hold while delta varies. Revision 0.3 fixed both, which is why its printed figures did not follow from its own model. Revision 0.2 and 0.3 printed 233.1 effective pairs and, by multiplying by 1.75, 407.9 items. No committed code reproduces those estimates; they are recorded as superseded planning estimates, not as mathematically impossible ones under every convention. This calculation gives 227.6 effective pairs and 398.3 items, and 402 is that number rounded up to 67 whole issuers. The 420-item recruitment target covers the reference scenario and that rounding, not the sensitivity range. Revision 0.3's 15.5 and 11.9 points, and revision 0.2's 12 and 9, are retired. Every printed figure is a planning approximation, never a detection threshold. Power is Phi(delta / SE - z), an approximate normal-theory power for the positive alternative; the opposite tail is omitted, which is negligible here but not exact two-sided power.
 
 ### 3.2 Sensitivity
 
@@ -68,6 +72,8 @@ The script prints this table. Effects are in percentage points. The last three c
 | 0.40 | 0.00 | 1.00 | 13.4 | 10.3 | 306.1 | 312 | 52 |
 | 0.40 | 0.15 | 1.75 | 17.4 | 13.5 | 306.1 | 540 | 90 |
 | 0.40 | 0.30 | 2.50 | 20.5 | 16.0 | 306.1 | 768 | 128 |
+
+The table is a range, not a guarantee. Three conditions need more than the 420 recruited items: 0.30 with rho 0.30 needs 570, 0.40 with rho 0.15 needs 540, and 0.40 with rho 0.30 needs 768. Only the reference row sits at 402, inside 420.
 
 Rule: if the validation split shows more discordance or more ICC than assumed, the confirmation size is recomputed from validation data only, before the run, and the recomputation is recorded.
 
@@ -94,4 +100,4 @@ None has happened. Each acquires data or spends human time.
 
 ## 6. What is built
 
-`cohort_author.py` implements the seed, slots, strata, refusal codes and tie-breaks. Revision 0.4 produces 88 provisional items over 16 issuers with hash `58dd9f2ac7113425fcaec14bc44961079a160261413061207aa7be30e56af56a`; that result is recorded in `ATL-GT-001-PILOT-REPORT-0.4.md`. The revision-0.2 hash `5c195ae76d51f7d8f9b07f2267c0ece9291ddf1e33e26cf5dc73615d348230ed` stays in its own report, which is a historical result and is unchanged. `cohort_oracle.py` re-derives every item without importing the authoring code and certifies none, because no sealed filing extract and no dimensional context exist. The committed snapshot also yields no eligible issuer under the binding exclusion rule, so the three pools are empty and the shortfall is reported.
+`cohort_author.py` implements the seed, slots, strata, refusal codes and tie-breaks. Revision 0.5 produces 88 provisional items over 16 issuers with hash `61aa5a8e550a6ae339839a87b5696b179fb4883331cf39e29f317269a05c1219`; the revision-0.4 hash `58dd9f2ac7113425fcaec14bc44961079a160261413061207aa7be30e56af56a` and the revision-0.2 hash `5c195ae76d51f7d8f9b07f2267c0ece9291ddf1e33e26cf5dc73615d348230ed` stay in their own reports, which are historical results and are unchanged. `cohort_oracle.py` re-derives every item, rejects an incompatible unit instead of filtering it, binds the question name and the issuer CIK to the source payload, pairs each concept with its tag, recomputes the chosen accession, and certifies nothing, because certification is disabled. The committed snapshot also yields no eligible issuer under the binding exclusion rule, so the three pools are empty and the shortfall is reported. `prospective_plan` is the recruitment path: it reads the `company_tickers.json` universe, applies every documented exclusion including the conditional PR #81 set, marks unknown fact eligibility as unverified, and enforces the twelve-month period rule.
