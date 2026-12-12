@@ -116,6 +116,8 @@ def percentage_change(current: Fraction, prior: Fraction) -> Fraction:
     """Exact percentage change, in percent, not a ratio."""
     if prior == 0:
         raise Refusal("zero_denominator", "prior value is zero")
+    if prior < 0:
+        raise Refusal("negative_denominator", f"prior value is {prior}")
     return (current - prior) * 100 / prior
 
 
@@ -123,17 +125,24 @@ def ratio_percent(part: Fraction, whole: Fraction) -> Fraction:
     """Exact ratio in percent, for margins and segment shares."""
     if whole == 0:
         raise Refusal("zero_denominator", "denominator is zero")
+    if whole < 0:
+        raise Refusal("negative_denominator", f"denominator is {whole}")
     return part * 100 / whole
 
 
 def round_half_up_2dp(value: Fraction) -> str:
-    """Render a Fraction to two decimals with half-up rounding, exactly."""
+    """Render a Fraction to two decimals, half away from zero, exactly.
+
+    The convention is explicit: -1.235 renders as -1.24 and -0.004 as "0.00".
+    Python's built-in round is half-to-even and must not be used here.
+    """
     scaled = value * 100
-    whole, remainder = divmod(scaled.numerator, scaled.denominator)
-    if 2 * remainder >= scaled.denominator:
+    negative = scaled < 0
+    magnitude = -scaled if negative else scaled
+    whole, remainder = divmod(magnitude.numerator, magnitude.denominator)
+    if 2 * remainder >= magnitude.denominator:
         whole += 1
-    sign = "-" if whole < 0 else ""
-    whole = abs(whole)
+    sign = "-" if negative and whole else ""
     return f"{sign}{whole // 100}.{whole % 100:02d}"
 
 
