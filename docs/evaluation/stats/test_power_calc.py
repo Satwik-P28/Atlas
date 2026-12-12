@@ -1,7 +1,8 @@
-"""Tests for the ATL-GT-001 power calculation, revision 0.4.
+"""Tests for the ATL-GT-001 power calculation, revision 0.5.
 
 The expected values are the numbers printed in the two statistical documents,
-so a change in the model or a typo in a document breaks a test.
+so a change in the model or a typo in a document breaks a test.  The planning
+interval and the empirical cluster sandwich are separate functions on purpose.
 """
 
 from __future__ import annotations
@@ -87,9 +88,9 @@ def test_sensitivity_rows_match_the_document_table() -> None:
         assert row.issuers == issuers
 
 
-def test_cluster_interval_widens_with_the_design_effect() -> None:
-    narrow = pc.cluster_interval(0.10, 0.30, 168, rho=0.00)
-    wide = pc.cluster_interval(0.10, 0.30, 168, rho=0.15)
+def test_planning_interval_widens_with_the_design_effect() -> None:
+    narrow = pc.planning_interval(0.10, 0.30, 168, rho=0.00)
+    wide = pc.planning_interval(0.10, 0.30, 168, rho=0.15)
     assert wide[1] - wide[0] > narrow[1] - narrow[0]
     low, high = wide
     assert low == pytest.approx(-0.0077, abs=0.0002)
@@ -106,6 +107,7 @@ def test_report_prints_the_documented_numbers() -> None:
         "227.6",
         "0.8036",
         "Sensitivity",
-        "Cluster-robust".lower(),
+        "Empirical cluster sandwich".lower(),
+        "conditions over 420 items: 3 of 9".lower(),
     ):
         assert fragment.lower() in text.lower()
