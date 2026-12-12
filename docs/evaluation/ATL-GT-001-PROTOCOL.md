@@ -1,72 +1,51 @@
-# ATL-GT-001 -- part 4: prospective protocol with splits
+# ATL-GT-001 -- part 4: prospective protocol with splits, revision 0.2
 
-Part of [the plan](ATL-GT-001-EVALUATION-DATA-PLAN.md). All items are mechanically derived,
-so size is limited by engineering, not money.
+Part of [the plan](ATL-GT-001-EVALUATION-DATA-PLAN.md). Revision 0.2 repairs GT-B8 and GT-B9. The binding eligibility, split, period, replacement and denominator rule is [the validation cohort specification](ATL-GT-001-VALIDATION-COHORT.md) section 2. This document adds no competing rule.
 
-## 4.1 Splits, fixed before authoring
+## 4.1 One statistical model
 
-| Split | Items | Issuers | Use | Inference |
+Every split uses the same model: paired exact McNemar, because both systems answer the same items, with clustering by issuer.
+
+| Split | Issuers | Items | Use | Detectable difference at 80% power |
 | --- | --- | --- | --- | --- |
-| Development | 300 | 50 | build and debug; error analysis | none, descriptive |
-| Validation | 168 | 28 | one gate check; estimate discordance and ICC | detects 25 points at about 80% power |
-| Confirmation | 288 | 48 | one scored run, reported whatever it shows | detects 15 points at 82% power |
+| Development | 50 | 300 | build and debug; descriptive only | none claimed |
+| Validation | 28 | 168 | one gate check; estimate discordance and ICC | about 11.7 points |
+| Confirmation | 48 | 288 | one scored run, reported whatever it shows | about 9 points |
 
-Assumptions: two-sided exact McNemar, alpha 0.05, power 0.80, discordant rates
-p10 = 2 x p01, 6 items per issuer, intra-issuer correlation 0.15, so design effect
-1 + 5 x 0.15 = 1.75. Items needed before the design effect: 5 points 469, 10 points 234,
-15 points 155, 20 points 116, 25 points 92. After it: 820, 408, 271, 202, 161.
+Assumptions: two-sided alpha 0.05, power 0.80, six items per issuer, ICC 0.15, design effect 1.75, discordance p10 + p01 = 0.30 with p10 = 2 x p01, so p10 = 0.20 and p01 = 0.10.
 
-**State the limit.** A 10-point effect needs 408 items after clustering (70 issuers). This
-plan does not buy that. If validation shows more discordance than assumed, the confirmation
-size is recomputed **before** the run from validation data only, and the recomputation is
-recorded. If it shows less, the study is underpowered and must say so.
+Ten points needs 402 items, that is 67 issuers at six each; recruitment is rounded to 70 issuers, 420 items. 168 items are not reliably powered for 10 points. A failure to detect 10 points does not show the effect is absent, and no result from 168 items may be reported as a 10-point estimate.
 
 ## 4.2 Selection that does not depend on Atlas
 
-1. Draw issuers by a committed rule: `order = sha256(seed || cik)`, seed
-   `atl-gt-001-2026-12`, first N that pass the filters. No model, resolver or difficulty
-   judgement.
-2. **Exclude every used issuer**: the 11 development and 12 holdout issuers in
-   `fixtures/answer_semantics/`, the 20 in `fixtures/phase9/sec/`, the FinanceBench issuers in
-   `artifacts/phase9_6_corpus_manifest.json`, and any PR #81 issuer if it merges. A committed
-   script does the set comparison and its result is committed.
-3. **Assign periods before the draw**: development 2019-2021, validation 2023, confirmation
-   2024-2025. 2022 is skipped because cohort v1 used it.
-4. Six fixed slots per issuer in a fixed concept order: revenue; net income; total assets;
-   gross profit else operating income; one ratio; one period change. An unfillable slot is
-   recorded with a code and is **not** replaced by a hand-picked question.
-5. Questions are templated from the printed label and period end. They never name a row
-   label, column, tag, accession or table number.
-6. Item selection reads only filings, facts and the slot rule, never an Atlas output, score,
-   ranking or error list.
+1. Eligibility and exclusion follow section 2 of the validation specification: the 11 development and 12 holdout CIKs, the 20 `phase9/sec` CIKs, the FinanceBench issuers in `artifacts/phase9_6_corpus_manifest.json`, PR #81 issuers if merged, financial SIC codes, and issuers without annual USD XBRL.
+2. Rank by `sha256(seed || cik)`, seed `atl-gt-001-2026-12`. The first 50 eligible issuers are development, the next 28 validation, the next 48 confirmation. The three sets are disjoint and their hashes are committed before gold.
+3. One period rule for all splits: the latest year with printed and XBRL agreement, closed 12 months before the freeze, with a prior year in the same accession.
+4. Six fixed slots per issuer. An issuer that cannot fill all six is skipped whole and the next in rank order takes its place. No hand-picked replacement item.
+5. Questions are templated from the concept and period end. They never name a row label, column, tag, accession or table number.
+6. Selection reads only filings, facts and the slot rule, never an Atlas output, score, ranking or error list.
 
 ## 4.3 Awkward cases
 
 | Case | Rule |
 | --- | --- |
-| Amendment / restatement | Level items are accession-scoped and use the original 10-K. A pre-drawn vintage stratum (>= 12 confirmation items) names two accessions; the latest acceptance strictly before the cutoff governs. A 10-K/A accepted after the cutoff is invisible. Form and acceptance time are recorded. |
-| Segment scope | Level facts use undimensioned consolidated facts only. Segment-share items name the axis and divide by the consolidated parent from the same accession. Changed segment membership excludes the item, counted. |
-| Currency | `USD` only. Non-USD is excluded with code `non_usd`, counted, reported. No FX conversion. |
-| Units and scale | Scale from the banner; an unrecognised banner refuses (`unit_unresolved`). Percent answers are exact ratios x 100 to two decimals; tolerance zero. |
-| Fiscal boundaries | Every question states the period end date. A 52/53-week year is allowed when the XBRL `end` matches exactly. The issuer fiscal label is never the key. |
-| Unanswerable | Structural absence only, proven by exhaustive search, at most one probe per issuer, pre-drawn. Definitional ambiguity is a separate class (`ambiguous`), not a refusal. |
-| Inconsistent gold | printed != XBRL, or two distinct dimensional facts: excluded from every denominator, counted, never repaired. |
+| Amendment / restatement | The answer is bound to one frozen accession chosen by the cutoff policy: the latest 10-K accepted strictly before the cutoff. A 10-K/A accepted after the cutoff is invisible. Agreement across filing vintages is a diagnostic, recorded with every value, never a gate. Two vintages that disagree are preserved and flagged; that is not by itself proof of an accounting error or a restatement. |
+| Segment scope | Level facts need an undimensioned consolidated fact. `companyfacts` carries no dimension member, so scope is `unverified` and no item is certified until the filing instance is read. Segment-share items name the axis and divide by the consolidated parent from the same accession. |
+| Currency | `USD` only. Non-USD refuses with code `non_usd`, is counted and reported. No FX conversion. |
+| Units and scale | Scale from the banner; an unrecognised banner refuses (`scale_unresolved`). Percent answers are exact ratios times 100, half away from zero, two decimals, tolerance zero. |
+| Fiscal boundaries | Every question states the period start and end. A duration must run 330-400 days, so a fourth quarter cannot pass as a year. A 52/53-week year is allowed when the XBRL dates match. |
+| Unanswerable | Structural absence under the fixed lookup procedure only: no printed cell and no same-accession fact. It is not proof that no human could answer from another source. Definitional ambiguity is a separate class. |
+| Inconsistent gold | Printed != XBRL, or two distinct same-accession values: excluded from every denominator, counted, never repaired. |
 | Missing data | Error items stay in the denominator with no credit. Complete-case results are a labelled sensitivity analysis only. |
 
 ## 4.4 Freeze and one run
 
-Commit order: `protocol` -> `gold` (items, values, facts, exclusions) -> `freeze` (SHA-256 of
-every input, code file and issuer set) -> `run`. The run script refuses unless every hash
-matches, the tree is clean and no first-run artifact exists. One scored run; labels then
-freeze forever. Later defects get a sensitivity table, not a new headline.
+Commit order: `protocol` -> `gold` (items, values, facts, exclusions) -> `freeze` (SHA-256 of every input, code file and issuer set) -> `run`. The run script refuses unless every hash matches, the tree is clean and no first-run artifact exists. One scored run; labels then freeze forever. Later defects get a sensitivity table, not a new headline.
 
 ## 4.5 What confirmation may claim
 
 If it completes, the strongest sentence is:
 
-> On 288 mechanical, issuer- and period-disjoint items whose gold was derived by two
-> independent computations from the filing and its same-accession XBRL, system X achieved a
-> combined exact-answer rate of N/288 with an issuer-cluster 95% interval of [a, b].
+> On 288 mechanical, issuer- and period-disjoint items whose gold was derived from a printed cell and its same-accession XBRL fact, system X achieved a combined exact-answer rate of N/288 with an issuer-cluster 95% interval of [a, b].
 
-Not permitted: "independent human verification", general financial accuracy, narrative
-questions, or any issuer and period outside the cohort.
+Not permitted: "independent human verification", general financial accuracy, narrative questions, or any issuer and period outside the cohort.
