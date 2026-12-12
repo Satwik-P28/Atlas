@@ -1,4 +1,4 @@
-"""Failure-mode tests for the revision 0.5 cohort rule and oracle.
+"""Failure-mode tests for the revision 0.6 cohort rule and oracle.
 
 Each test is a case the rule must refuse, a case the oracle must catch, or a
 control that replaces a misleading earlier control.  They use small invented
@@ -9,6 +9,9 @@ GT-R3-B4 adds the controls this file could not express: an actual deleted
 source, a malformed source, a payload with the wrong CIK, a mixed-unit record,
 a fabricated manifest with a matching extract, and a derived answer with one
 printed operand.  Those live in `test_revision_0_5.py`.
+
+GT-R4 adds source-digest, operand-scope, top-level period, structural mutation,
+timestamp and denominator controls.  Those live in `test_revision_0_6.py`.
 
 The four revision-0.2 controls this file replaced (GT-R2-B5):
 
@@ -178,11 +181,11 @@ def test_a_negative_numerator_is_a_valid_margin(tmp_path) -> None:
 def test_zero_and_negative_denominators_refuse_with_a_negative_numerator(tmp_path) -> None:
     for denominator, reason in ((0, "zero_denominator"), (-1000, "negative_denominator")):
         rows = [
+            fact("Revenues", "2023-01-01", "2023-12-31", 1000),
             fact("Revenues", "2024-01-01", "2024-12-31", denominator),
             fact("NetIncomeLoss", "2024-01-01", "2024-12-31", 600),
             fact("GrossProfit", "2024-01-01", "2024-12-31", -50),
             fact("Assets", None, "2024-12-31", 5000),
-            fact("Assets", None, "2025-12-31", 5500),
         ]
         folder = tmp_path / f"case{abs(denominator)}"
         folder.mkdir()
@@ -347,8 +350,9 @@ def test_a_missing_source_document_is_a_problem_and_uncertified(tmp_path) -> Non
 
 def test_bounded_replacement_is_recorded_and_finite() -> None:
     def itemise(issuer):
+        slots = ["S1", "S2", "S3", "S4", "S5", "S6"]
         size = 6 if issuer["cik"] in ("A", "C") else 3
-        return [{"slot": f"S{i}"} for i in range(size)], []
+        return [{"slot": slots[index]} for index in range(size)], []
 
     members = [{"cik": "A", "pool": "validation"}, {"cik": "B", "pool": "validation"}]
     reserve = [{"cik": cik, "pool": "reserve"} for cik in ("C", "D", "E", "F")]
@@ -438,17 +442,18 @@ def test_vintage_ignores_an_incompatible_context(tmp_path) -> None:
 
 def test_conflicting_vintages_in_one_context_are_preserved(tmp_path) -> None:
     rows = base_rows() + [
-        fact("Assets", None, "2025-12-31", 5600, accn="A-26", filed="2026-06-01"),
-        fact("Revenues", "2025-01-01", "2025-12-31", 1150, accn="A-26", filed="2026-06-01"),
-        fact("NetIncomeLoss", "2025-01-01", "2025-12-31", 610, accn="A-26", filed="2026-06-01"),
-        fact("GrossProfit", "2025-01-01", "2025-12-31", 460, accn="A-26", filed="2026-06-01"),
+        fact("Assets", None, "2024-12-31", 5600, accn="A-26", filed="2026-06-01"),
+        fact("Revenues", "2023-01-01", "2023-12-31", 1000, accn="A-26", filed="2026-06-01"),
+        fact("Revenues", "2024-01-01", "2024-12-31", 1150, accn="A-26", filed="2026-06-01"),
+        fact("NetIncomeLoss", "2024-01-01", "2024-12-31", 610, accn="A-26", filed="2026-06-01"),
+        fact("GrossProfit", "2024-01-01", "2024-12-31", 460, accn="A-26", filed="2026-06-01"),
     ]
     root, cohort = cohort_for(tmp_path, rows)
     assets = next(row for row in cohort["items"] if row["slot"] == "S3")
     assert assets["accession"] == "A-26"
     assert assets["value"] == "5600"
     assert assets["vintage"]["agree"] is False
-    assert assets["vintage"]["values"] == [5500, 5600]
+    assert assets["vintage"]["values"] == [5000, 5600]
 
 
 # --- retained controls ------------------------------------------------------
