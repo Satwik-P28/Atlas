@@ -1,16 +1,20 @@
-# ATL-GT-001 -- part 4: prospective protocol with splits, revision 0.4
+# ATL-GT-001 -- part 4: prospective protocol with splits, revision 0.5
 
 Part of [the plan](ATL-GT-001-EVALUATION-DATA-PLAN.md). Revision 0.2 repairs GT-B8 and GT-B9. The binding eligibility, split, period, replacement and denominator rule is [the validation cohort specification](ATL-GT-001-VALIDATION-COHORT.md) section 2. This document adds no competing rule.
 
 Revision 0.4 repairs the statistical finding GT-R2-B6. The primary comparison is now cluster-robust, with an issuer-cluster 95% interval; ordinary item-level exact McNemar is a descriptive secondary analysis only. The power calculation has committed code in `docs/evaluation/stats/power_calc.py`; the meaning of the ICC and a sensitivity table over discordance and ICC are stated; the planning alternative is separated from the alternative used for the detectable effect; the 233.1-pair and 407.9-item inversion is replaced by 227.6 effective pairs, 398.3 items, and 402 items after rounding up to whole issuers; and the sentence that forbade reporting an observed 10-point estimate is replaced. Revision 0.4 is offline code and documentation work only. Eligibility, rank, split membership, period, replacement and denominators are unchanged from revision 0.2. No historical pilot result, seal, manifest or fixture was touched, no filing was fetched, no gold was certified and no Atlas evaluation was run.
 
-Revision 0.3 was a documentation correction, now superseded. Its two detectable-effect rows did not follow from the stated model. It changed nothing else.
+Revision 0.5 answers the GT-R3 review. **Certification is disabled**: the extract path now reports consistency only, because no trusted manifest commitment, no binding to original source bytes, no concept binding of a printed cell and no two-operand evidence exist yet. The planning interval is renamed and separated from the primary inference; the empirical issuer-cluster sandwich estimator is specified with a worked example and edge rules. The 420-item claim is corrected: it covers the reference scenario and the rounding, not the sensitivity range, whose largest condition needs 768 items. The power function is labelled an approximate normal-theory calculation. The question templates state the period end only, and the 330-400 day rule fixes the start. The acceptance cutoff is one strict UTC instant; the whole cutoff day is excluded, the full timestamp is compared, and a date-only payload falls back to the start of its date. The concept-to-tag pair is explicit, and the oracle recomputes the chosen accession. Revision 0.5 is offline work only: no filing was fetched, no gold was certified, no Atlas evaluation ran, and no historical pilot report, seal or fixture was changed.
 
 ## 4.1 One statistical model
 
 Every split uses the same primary comparison: a **cluster-robust test on the paired difference**. Both systems answer the same items, and the items cluster in issuers.
 
-For item i let d = +1 when Atlas is correct and the other system is wrong, -1 when the other system is correct and Atlas is wrong, and 0 when the two agree. Then delta is the mean of d, the paired difference in exact-answer rate. Its standard error is the issuer-cluster (linearisation) sandwich variance, computed from each issuer's total of (d - delta). The 95% interval is delta +/- 1.96 standard errors. The test is the corresponding score/Wald z test. No exactness is claimed, and no item-level independence is assumed.
+For item i let d = +1 when Atlas is correct and the other system is wrong, -1 when the other system is correct and Atlas is wrong, and 0 when the two agree. Then delta is the mean of d, the paired difference in exact-answer rate.
+
+The primary inference is the **empirical issuer-cluster sandwich**. For issuer g, U_g is the sum over its items of (d - delta). Then Var(delta) = G / (G - 1) * sum over g of U_g^2 / n^2, with G issuers, n items and the finite-cluster correction G / (G - 1). The reference distribution is normal on G - 1 degrees of freedom, so the interval is labelled approximate when G is small. An empty sample is an error; fewer than two issuers reports no variance; zero variance reports a zero-width interval. Missing pairs are dropped before the estimator runs, and the count of dropped pairs is recorded. The 168-item validation split has 28 issuers, which is few, so the validation interval is descriptive of precision only.
+
+The planning interval is a different quantity. It uses the assumed ICC and the total discordance, not issuer-level data, so two datasets with the same discordance and the same effect get the same planning interval. It is used to size a split, never reported as the result. No exactness is claimed, and no item-level independence is assumed.
 
 The assumed ICC, rho, is the intra-issuer correlation of d inside one issuer. It is a nuisance planning parameter, estimated from the validation split, not a fixed property of the data. With six items per issuer the design effect is DE = 1 + 5 rho.
 
@@ -29,11 +33,11 @@ Assumptions: two-sided alpha 0.05, power 0.80, six items per issuer, rho 0.15 so
 Two alternatives are kept apart.
 
 - **Planning alternative, for sample size only.** s = 0.30 and delta = 0.10, so p10 = 0.20, p01 = 0.10 and the asymmetry share p10 / s is 2/3. With item variance v = (s - delta^2) / n and SE = sqrt(DE v), the requirement is n = DE (z_a + z_b)^2 (s - delta^2) / delta^2 = 398.3 items, that is 66.4 issuers. Round up to whole issuers of six: **67 issuers, 402 items**. Recruitment is rounded to **70 issuers, 420 items**. Power at 402 items is 0.804.
-- **Detectable-effect alternative.** s stays at 0.30 and delta varies, so p10 = (s + delta) / 2, p01 = (s - delta) / 2 and the asymmetry share varies. Then delta = sqrt((z_a + z_b)^2 DE s / (n + (z_a + z_b)^2 DE)). At 168 items this gives 15.1 points; at 288 items 11.7 points.
+- **Detectable-effect alternative.** s stays at 0.30 and delta varies, so p10 = (s + delta) / 2, p01 = (s - delta) / 2 and the asymmetry share varies. Then delta = sqrt((z_a + z_b)^2 DE s / (n + (z_a + z_b)^2 DE)). At 168 items this gives 15.1 points; at 288 items 11.7 points. Power is Phi(delta / SE - z), an approximate normal-theory power for the positive alternative. The opposite-tail rejection probability is omitted; it is negligible near the planning point, so the figures stand, but this is not exact two-sided test power.
 
 A fixed total discordance and a fixed asymmetry share cannot both hold while delta varies. Revision 0.3 fixed both, which is why its figures did not follow from its own model.
 
-Revision 0.2 and 0.3 printed 233.1 effective pairs and, by multiplying by 1.75, 407.9 items. No committed code reproduces that inversion. The calculation above gives 227.6 effective pairs and 398.3 items, and the 402 items printed here are that number rounded up to 67 whole issuers. The 420-item recruitment target covers the rounding and the range of the sensitivity table.
+Revision 0.2 and 0.3 printed 233.1 effective pairs and, by multiplying by 1.75, 407.9 items. No committed code reproduces those estimates, and they are recorded here as superseded planning estimates, not as mathematically impossible ones. The calculation above gives 227.6 effective pairs and 398.3 items, and the 402 items printed here are that number rounded up to 67 whole issuers. The 420-item recruitment target covers the reference scenario and that rounding. It does not cover the sensitivity range: three of the nine sensitivity conditions need more than 420 items, and the largest needs 768.
 
 Revision 0.3 also printed 15.5 and 11.9 points, and revision 0.2 printed 12 and 9. Those figures are retired. The reproducible calculation gives 15.1 and 11.7 under the convention stated above. All of them were planning approximations, never detection thresholds.
 
@@ -52,6 +56,8 @@ Revision 0.3 also printed 15.5 and 11.9 points, and revision 0.2 printed 12 and 
 | 0.40 | 0.00 | 1.00 | 13.4 | 10.3 | 306.1 | 312 | 52 |
 | 0.40 | 0.15 | 1.75 | 17.4 | 13.5 | 306.1 | 540 | 90 |
 | 0.40 | 0.30 | 2.50 | 20.5 | 16.0 | 306.1 | 768 | 128 |
+
+The table is a range, not a guarantee. Three conditions need more than the 420 recruited items: 0.30 with rho 0.30 needs 570, 0.40 with rho 0.15 needs 540, and 0.40 with rho 0.30 needs 768. Only the reference row at 0.30 and rho 0.15 sits at 402, inside 420.
 
 Rule: if the validation split shows more discordance or more ICC than assumed, the confirmation size is recomputed from validation data only, before the run, and the recomputation is recorded.
 
@@ -76,7 +82,7 @@ Ordinary item-level exact McNemar, which ignores the clusters, is a descriptive 
 | Segment scope | Level facts need an undimensioned consolidated fact. `companyfacts` carries no dimension member, so scope is `unverified` and no item is certified until the filing instance is read. Segment-share items name the axis and divide by the consolidated parent from the same accession. |
 | Currency | `USD` only. Non-USD refuses with code `non_usd`, is counted and reported. No FX conversion. |
 | Units and scale | Scale from the banner; an unrecognised banner refuses (`scale_unresolved`). Percent answers are exact ratios times 100, half away from zero, two decimals, tolerance zero. |
-| Fiscal boundaries | Every question states the period start and end. A duration must run 330-400 days, so a fourth quarter cannot pass as a year. A 52/53-week year is allowed when the XBRL dates match. |
+| Fiscal boundaries | Every annual question states its period end ("for the fiscal year ended DATE"). The 330-400 day duration rule fixes the start, so a fourth quarter cannot pass as a year. A 52/53-week year is allowed when the XBRL dates match. |
 | Unanswerable | Structural absence under the fixed lookup procedure only: no printed cell and no same-accession fact. It is not proof that no human could answer from another source. Definitional ambiguity is a separate class. |
 | Inconsistent gold | Printed != XBRL, or two distinct same-accession values: excluded from every denominator, counted, never repaired. |
 | Missing data | Error items stay in the denominator with no credit. Complete-case results are a labelled sensitivity analysis only. |
@@ -87,7 +93,9 @@ Commit order: `protocol` -> `gold` (items, values, facts, exclusions) -> `freeze
 
 ## 4.5 What confirmation may claim
 
-The primary reported quantity is the paired difference delta with its issuer-cluster 95% interval. The item-level exact McNemar p-value is reported as a descriptive secondary statistic only.
+The primary reported quantity is the paired difference delta with its empirical issuer-cluster 95% interval, computed from issuer-level totals as in section 4.1. The item-level exact McNemar p-value is reported as a descriptive secondary statistic only.
+
+No item is certified gold in revision 0.5. Certification is disabled until a trusted manifest commitment, a binding to original source bytes, a concept and period check for each printed cell, and a two-operand evidence check exist. The extract path reports consistency, and the run script must not label a consistent extract as certified.
 
 If it completes, the strongest sentence is:
 
