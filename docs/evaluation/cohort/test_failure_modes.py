@@ -1,11 +1,16 @@
-"""Failure-mode tests for the revision 0.4 cohort rule and oracle.
+"""Failure-mode tests for the revision 0.5 cohort rule and oracle.
 
 Each test is a case the rule must refuse, a case the oracle must catch, or a
-control that replaces a misleading revision-0.2 control.  They use small
-invented fact rows, filing extracts and manifests in a temporary tree; no
-committed fixture, result or seal is changed.
+control that replaces a misleading earlier control.  They use small invented
+fact rows, filing extracts and manifests in a temporary tree; no committed
+fixture, result or seal is changed.
 
-The four revision-0.2 controls this file replaces (GT-R2-B5):
+GT-R3-B4 adds the controls this file could not express: an actual deleted
+source, a malformed source, a payload with the wrong CIK, a mixed-unit record,
+a fabricated manifest with a matching extract, and a derived answer with one
+printed operand.  Those live in `test_revision_0_5.py`.
+
+The four revision-0.2 controls this file replaced (GT-R2-B5):
 
   * `test_unverified_scope_is_never_certified` asserted certification from a
     supplied `scope: "consolidated"` string and a supplied printed value.  It is
@@ -204,7 +209,8 @@ def test_a_scope_assertion_alone_never_certifies(tmp_path) -> None:
     claimed = dict(item, scope="consolidated", printed_value=item["value"])
     result = oracle.verify(root, {"issuers": cohort["issuers"], "items": [claimed]})
     assert result["certified"] == 0
-    assert result["uncertified_by_reason"]["printed_missing"] == 1
+    assert result["certification_status"] == "disabled"
+    assert result["extract_consistency"]["by_reason"]["extract_missing"] == 1
 
 
 def test_fabricated_evidence_without_a_sealed_manifest_certifies_nothing(tmp_path) -> None:
@@ -213,15 +219,18 @@ def test_fabricated_evidence_without_a_sealed_manifest_certifies_nothing(tmp_pat
     manifest.unlink()
     result = verify_one(root, cohort, item, manifest)
     assert result["certified"] == 0
-    assert result["uncertified_by_reason"]["evidence_manifest_missing"] == 1
+    assert result["certification_status"] == "disabled"
+    assert result["extract_consistency"]["by_reason"]["manifest_missing"] == 1
 
 
-def test_a_sealed_extract_certifies_one_item(tmp_path) -> None:
+def test_a_consistent_extract_is_consistent_and_still_not_certified(tmp_path) -> None:
     root, cohort = cohort_for(tmp_path, base_rows())
     item, manifest = sealed_item(tmp_path, cohort)
     result = verify_one(root, cohort, item, manifest)
     assert result["problem_count"] == 0, result["problems"]
-    assert result["certified"] == 1
+    assert result["extract_consistency"]["consistent"] == 1
+    assert result["certified"] == 0
+    assert result["certification_status"] == "disabled"
 
 
 def test_tampered_extract_bytes_break_the_seal(tmp_path) -> None:
@@ -231,7 +240,7 @@ def test_tampered_extract_bytes_break_the_seal(tmp_path) -> None:
     path.write_text(path.read_text().replace("1,100", "1,200"))
     result = verify_one(root, cohort, item, manifest)
     assert result["certified"] == 0
-    assert result["uncertified_by_reason"]["evidence_digest_mismatch"] == 1
+    assert result["extract_consistency"]["by_reason"]["extract_digest_mismatch"] == 1
 
 
 def test_wrong_printed_text_is_caught_even_with_a_valid_seal(tmp_path) -> None:
@@ -248,15 +257,16 @@ def test_a_scale_asserted_by_the_item_is_not_trusted(tmp_path) -> None:
     item["evidence"] = dict(item["evidence"], scale="1000")
     result = verify_one(root, cohort, item, manifest)
     assert result["certified"] == 0
-    assert result["uncertified_by_reason"]["evidence_scale_mismatch"] == 1
+    assert result["extract_consistency"]["by_reason"]["extract_scale_mismatch"] == 1
 
 
-def test_a_dimensional_context_is_not_consolidated(tmp_path) -> None:
+def test_a_dimensional_context_never_becomes_certified_gold(tmp_path) -> None:
     root, cohort = cohort_for(tmp_path, base_rows())
     item, manifest = sealed_item(tmp_path, cohort, dimensions="us-gaap:ProductMember")
     result = verify_one(root, cohort, item, manifest)
     assert result["certified"] == 0
-    assert result["uncertified_by_reason"]["evidence_context_not_consolidated"] == 1
+    assert result["certification_status"] == "disabled"
+    assert result["extract_consistency"]["consistent"] == 1
 
 
 def test_a_missing_cell_is_caught(tmp_path) -> None:
@@ -264,7 +274,7 @@ def test_a_missing_cell_is_caught(tmp_path) -> None:
     item, manifest = sealed_item(tmp_path, cohort, evidence_row="Total revenues")
     result = verify_one(root, cohort, item, manifest)
     assert result["certified"] == 0
-    assert result["uncertified_by_reason"]["evidence_cell_missing"] == 1
+    assert result["extract_consistency"]["by_reason"]["extract_cell_missing"] == 1
 
 
 # --- GT-R2-B4: semantics, roles, periods, provenance ------------------------
@@ -329,7 +339,7 @@ def test_a_missing_source_document_is_a_problem_and_uncertified(tmp_path) -> Non
     result = oracle.verify(root, {"issuers": cohort["issuers"], "items": [item]})
     assert result["problems"][0]["kind"] == "missing_fact"
     assert result["certified"] == 0
-    assert result["uncertified_by_reason"]["missing_fact"] == 1
+    assert result["certification_status"] == "disabled"
 
 
 # --- GT-R2-B7: pools, exclusions, bounded replacement -----------------------
@@ -385,7 +395,7 @@ def test_an_acceptance_after_the_cutoff_is_invisible() -> None:
     assert caught.value.code == "accession_after_cutoff"
 
 
-def test_an_acceptance_on_the_cutoff_day_is_visible() -> None:
+def test_the_whole_cutoff_day_is_excluded() -> None:
     facts = rules.normalise(
         {"facts": {"us-gaap": {
             "Revenues": {"units": {"USD": [{"start": "2024-01-01", "end": "2024-12-31", "val": 1100,
@@ -394,9 +404,21 @@ def test_an_acceptance_on_the_cutoff_day_is_visible() -> None:
                                             "form": "10-K", "fp": "FY"}]}},
         }}}
     )
-    assert rules.filings(facts) == {"A-25": "2026-12-12"}
-    value, _ = rules.check_fact(facts, "Revenues", "2024-12-31", accession="A-25")
-    assert value == 1100
+    assert rules.filings(facts) == {}
+    with pytest.raises(rules.Refusal) as caught:
+        rules.check_fact(facts, "Revenues", "2024-12-31", accession="A-25")
+    assert caught.value.code == "accession_after_cutoff"
+
+
+def test_a_filed_date_only_payload_falls_back_to_the_start_of_the_day() -> None:
+    facts = rules.normalise(
+        {"facts": {"us-gaap": {
+            "Revenues": {"units": {"USD": [{"start": "2024-01-01", "end": "2024-12-31", "val": 1100,
+                                            "accn": "A-25", "filed": "2026-12-11",
+                                            "form": "10-K", "fp": "FY"}]}},
+        }}}
+    )
+    assert rules.filings(facts) == {"A-25": "2026-12-11T00:00:00Z"}
 
 
 def test_vintage_ignores_an_incompatible_context(tmp_path) -> None:
