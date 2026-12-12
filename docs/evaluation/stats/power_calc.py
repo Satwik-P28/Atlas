@@ -1,0 +1,241 @@
+"""Reproducible power calculation for the ATL-GT-001 comparison.
+
+This file is the single source of truth for every detectable-effect figure,
+required sample size and sensitivity number printed in
+`ATL-GT-001-PROTOCOL.md` and `ATL-GT-001-VALIDATION-COHORT.md`.  It reads no
+data and no fixture.  Run it to reproduce the reported numbers:
+
+    python3 docs/evaluation/stats/power_calc.py
+
+Model (revision 0.4)
+
+* Primary test: cluster-robust (linearisation) score/Wald test on the paired
+  difference in proportions.  For item i, d_i = +1 when system A is correct
+  and B is wrong, -1 when B is correct and A is wrong, and 0 when the two
+  agree.  delta_hat = mean(d_i).  The variance is the issuer-cluster sandwich
+  variance.  No exactness is claimed.
+* ICC: rho is the intra-issuer correlation of d_i inside one issuer.  It is a
+  nuisance planning parameter, estimated from the validation split, not a
+  fixed truth.
+* Design effect: DE = 1 + (m - 1) * rho, with m = 6 items per issuer.
+* Item-level variance of delta_hat: v = (s - delta^2) / n, with s = p10 + p01
+  the total discordance and delta = p10 - p01 the difference.
+* Cluster-aware standard error: SE = sqrt(DE * (s - delta^2) / n).
+* Power: Phi(delta / SE - z_{1-alpha/2}), two-sided alpha 0.05, power 0.80.
+
+Two conventions are kept apart on purpose.
+
+1. Reference alternative, for sample-size planning only: s = 0.30 and
+   delta = 0.10, so p10 = 0.20 and p01 = 0.10 and the asymmetry share
+   p10 / s = 2/3.  This answers "how many items are needed to detect ten
+   points?".
+2. MDE convention, for the detectable-effect figures only: s stays at 0.30
+   and delta varies, so p10 = (s + delta) / 2, p01 = (s - delta) / 2 and the
+   asymmetry share varies.  This answers "what effect can this many items
+   detect?".
+
+A fixed s and a fixed asymmetry ratio cannot both hold while delta varies.
+Revision 0.3 fixed both, which made the printed detectable effects too
+optimistic and left the model inconsistent.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+ALPHA = 0.05
+POWER = 0.80
+ITEMS_PER_ISSUER = 6
+REFERENCE_DISCORDANCE = 0.30
+REFERENCE_DELTA = 0.10
+REFERENCE_RHO = 0.15
+RECRUIT_ISSUERS = 70
+
+
+def z_two_sided(alpha: float = ALPHA) -> float:
+    """z_{1-alpha/2}, without scipy: invert the normal CDF by bisection."""
+    return _norm_ppf(1 - alpha / 2)
+
+
+def z_power(power: float = POWER) -> float:
+    return _norm_ppf(power)
+
+
+def _norm_cdf(x: float) -> float:
+    return 0.5 * (1.0 + math.erf(x / math.sqrt(2.0)))
+
+
+def _norm_ppf(p: float) -> float:
+    low, high = -10.0, 10.0
+    for _ in range(200):
+        mid = (low + high) / 2
+        if _norm_cdf(mid) < p:
+            low = mid
+        else:
+            high = mid
+    return (low + high) / 2
+
+
+def design_effect(rho: float = REFERENCE_RHO, items_per_issuer: int = ITEMS_PER_ISSUER) -> float:
+    """DE = 1 + (m - 1) * rho.  rho = 0.15 and m = 6 give 1.75."""
+    if not 0.0 <= rho < 1.0:
+        raise ValueError(f"rho out of range: {rho}")
+    if items_per_issuer < 1:
+        raise ValueError(f"items_per_issuer out of range: {items_per_issuer}")
+    return 1.0 + (items_per_issuer - 1) * rho
+
+
+def alternatives(delta: float, discordance: float) -> tuple[float, float]:
+    """p10 and p01 for a difference delta at total discordance s."""
+    if not 0.0 < discordance <= 1.0:
+        raise ValueError(f"discordance out of range: {discordance}")
+    p10 = (discordance + delta) / 2
+    p01 = (discordance - delta) / 2
+    if p01 < 0:
+        raise ValueError("delta larger than total discordance")
+    return p10, p01
+
+
+def cluster_se(delta: float, discordance: float, items: int, rho: float = REFERENCE_RHO) -> float:
+    """Cluster-aware standard error of delta_hat."""
+    return math.sqrt(design_effect(rho) * (discordance - delta * delta) / items)
+
+
+def power(delta: float, discordance: float, items: int, rho: float = REFERENCE_RHO, alpha: float = ALPHA) -> float:
+    """Power of the cluster-robust two-sided test at difference delta."""
+    se = cluster_se(delta, discordance, items, rho)
+    return _norm_cdf(delta / se - z_two_sided(alpha))
+
+
+def cluster_interval(delta_hat: float, discordance: float, items: int, rho: float = REFERENCE_RHO, alpha: float = ALPHA) -> tuple[float, float]:
+    """Cluster-robust 95% interval for delta.  The reported primary quantity."""
+    half = z_two_sided(alpha) * cluster_se(delta_hat, discordance, items, rho)
+    return delta_hat - half, delta_hat + half
+
+
+@dataclass(frozen=True)
+class Requirement:
+    delta: float
+    discordance: float
+    rho: float
+    power: float
+    alpha: float
+    effective_pairs: float
+    items_exact: float
+    issuers_exact: float
+    items: int
+    issuers: int
+
+
+def required_items(
+    delta: float = REFERENCE_DELTA,
+    discordance: float = REFERENCE_DISCORDANCE,
+    rho: float = REFERENCE_RHO,
+    items_per_issuer: int = ITEMS_PER_ISSUER,
+    alpha: float = ALPHA,
+    target_power: float = POWER,
+) -> Requirement:
+    """Items needed for `delta` at 80% power, rounded up to whole issuers."""
+    de = design_effect(rho, items_per_issuer)
+    z = z_two_sided(alpha) + z_power(target_power)
+    items = de * z * z * (discordance - delta * delta) / (delta * delta)
+    issuers_exact = items / items_per_issuer
+    issuers = math.ceil(issuers_exact)
+    return Requirement(
+        delta=delta,
+        discordance=discordance,
+        rho=rho,
+        power=target_power,
+        alpha=alpha,
+        effective_pairs=items / de,
+        items_exact=items,
+        issuers_exact=issuers_exact,
+        items=issuers * items_per_issuer,
+        issuers=issuers,
+    )
+
+
+def mde(
+    items: int,
+    discordance: float = REFERENCE_DISCORDANCE,
+    rho: float = REFERENCE_RHO,
+    alpha: float = ALPHA,
+    target_power: float = POWER,
+) -> float:
+    """Detectable difference at `items`, total discordance held fixed.
+
+    delta = sqrt((z_a + z_b)^2 * DE * s / (n + (z_a + z_b)^2 * DE))
+    """
+    if items < 1:
+        raise ValueError(f"items out of range: {items}")
+    de = design_effect(rho)
+    z = z_two_sided(alpha) + z_power(target_power)
+    return math.sqrt(z * z * de * discordance / (items + z * z * de))
+
+
+def report() -> str:
+    lines: list[str] = []
+    z_a, z_b = z_two_sided(), z_power()
+    lines.append("ATL-GT-001 cluster-aware power calculation, revision 0.4")
+    lines.append(f"two-sided alpha {ALPHA}, power {POWER}, {ITEMS_PER_ISSUER} items per issuer")
+    lines.append(f"z_alpha {z_a:.6f}, z_power {z_b:.6f}, sum squared {(z_a + z_b) ** 2:.6f}")
+    lines.append("")
+
+    lines.append("Design effect")
+    for rho in (0.00, 0.15, 0.30):
+        lines.append(f"  rho {rho:.2f}: DE 1 + 5 * rho = {design_effect(rho):.2f}")
+    lines.append("")
+
+    lines.append("Reference alternative for planning: s 0.30, delta 0.10 (p10 0.20, p01 0.10)")
+    req = required_items()
+    lines.append(f"  effective pairs needed {req.effective_pairs:.1f}")
+    lines.append(f"  items exact {req.items_exact:.1f}")
+    lines.append(f"  issuers exact {req.issuers_exact:.1f}")
+    lines.append(f"  items after rounding up to whole issuers {req.items} ({req.issuers} issuers)")
+    lines.append(f"  recruit {RECRUIT_ISSUERS} issuers, {RECRUIT_ISSUERS * ITEMS_PER_ISSUER} items")
+    lines.append(f"  power at {req.items} items and delta 0.10: {power(0.10, 0.30, req.items):.4f}")
+    lines.append("")
+
+    lines.append("MDE convention: s fixed at 0.30, delta varies, asymmetry share varies")
+    for items in (168, 288):
+        value = mde(items)
+        p10, p01 = alternatives(value, REFERENCE_DISCORDANCE)
+        lines.append(
+            f"  {items} items (effective {items / design_effect():.1f}): "
+            f"delta {value:.4f} = {value * 100:.1f} points, "
+            f"power {power(value, 0.30, items):.4f}, "
+            f"p10 {p10:.4f}, p01 {p01:.4f}"
+        )
+    lines.append("")
+
+    lines.append("Retired figures")
+    lines.append("  233.1 effective pairs and 407.9 items: revision 0.2/0.3 inversion, not reproducible")
+    lines.append(f"  this calculation: {req.effective_pairs:.1f} effective pairs, {req.items_exact:.1f} items, {req.items} items rounded")
+    lines.append("")
+
+    lines.append("Sensitivity: MDE at 168 and 288 items, and items for 10 points")
+    lines.append("  s     rho   DE    MDE168  MDE288  effective10  items10  issuers10")
+    for discordance in (0.20, 0.30, 0.40):
+        for rho in (0.00, 0.15, 0.30):
+            row = required_items(discordance=discordance, rho=rho)
+            lines.append(
+                f"  {discordance:.2f}  {rho:.2f}  {design_effect(rho):.2f}  "
+                f"{mde(168, discordance, rho) * 100:6.1f}  {mde(288, discordance, rho) * 100:6.1f}  "
+                f"{row.effective_pairs:11.1f}  {row.items:7d}  {row.issuers:9d}"
+            )
+    lines.append("")
+
+    lines.append("Example cluster-robust interval: delta_hat 0.10, s 0.30, n 168, rho 0.15")
+    low, high = cluster_interval(0.10, 0.30, 168)
+    lines.append(f"  SE {cluster_se(0.10, 0.30, 168):.4f}, 95% interval [{low:.4f}, {high:.4f}]")
+    return "\n".join(lines)
+
+
+def main() -> int:
+    print(report())
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
