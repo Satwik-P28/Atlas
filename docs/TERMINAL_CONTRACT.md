@@ -1,9 +1,9 @@
 # Phase 2 terminal contract (specification only)
 
-This document specifies the read contracts a future Atlas terminal may rely on. **No
-terminal, HTTP server or UI is implemented in Phase 1.1.** Everything below exists today as
-Python/CLI behaviour unless marked *proposed*; the point is to freeze the shapes so the
-terminal can be built without changing the evidence layer.
+This document specifies the read contracts the Atlas terminal relies on. The HTTP server and
+UI now exist (`src/atlas/terminal/api.py` and `web/`), so the earlier Phase 1.1 note that no
+terminal existed no longer applies. The shapes below are frozen so the terminal can change
+without changing the evidence layer.
 
 ## 1. Principles
 
@@ -166,7 +166,9 @@ not as errors with a retry.
 
 ## 7. Proposed (not implemented)
 
-* A stable HTTP/RPC layer (FastAPI or Workers) exposing §2 read models.
+The HTTP layer is implemented (`src/atlas/terminal/api.py`, FastAPI). These remain
+unimplemented:
+
 * Streaming subscriptions ("tell me when new evidence changes this figure").
 * Cached snapshot tables for sub-10 ms widgets.
 * Auth, per-user watches, and audit logging of views.

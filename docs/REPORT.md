@@ -29,6 +29,12 @@ Measured against real data and verified offline:
 | Isolation | zero runtime dependencies (Python stdlib only) |
 | Acceptance tests A–H | all eight executed and passing (see §5) |
 
+**Note (2026-12-12):** the figures in this table are the Phase 1 measurements as published on
+2026-11-04 and are kept at their historical values, including the 32-concept registry of that
+date. The registry has since grown to 33 canonical concepts, so a measurement repeated today
+reads 31 of 33 (see [CONCEPTS.md](CONCEPTS.md)). This report's historical figure is not
+restated, and the newer count does not replace it.
+
 ---
 
 ## 2. What was implemented

@@ -76,7 +76,7 @@ boundary (`ValidationError`), and stored decimals are canonicalised (`"1000.00"`
 
 ### 1.3 Time
 
-Four distinct times are stored, never conflated:
+Four distinct times are stored, never conflated. Filing metadata is carried separately, in columns that are not a fifth time dimension:
 
 | Column | Meaning |
 |---|---|
@@ -95,7 +95,7 @@ Four distinct times are stored, never conflated:
 
 ### 1.4 Concept registry
 
-32 canonical concepts across income statement, balance sheet and cash flow, each with
+33 canonical concepts across income statement, balance sheet and cash flow, each with
 an ordered list of acceptable XBRL tags, an expected unit kind, a period type and a
 declared sign policy. Three derivations (`gross_profit`, `total_debt`, `free_cash_flow`)
 with explicit rule ids. Resolution is a pure function of (concept, available tags,
@@ -105,7 +105,13 @@ See [CONCEPTS.md](CONCEPTS.md) for the full table and coverage measured against 
 
 ---
 
-## 2. Schema (v2, 22 tables)
+## 2. Schema (v17, 73 tables)
+
+Verified on a fresh `atlas --db <path> init` database: `Database.schema_version()` returns 17
+and `len(Database.tables())` returns 73. Those 73 are not 73 application-domain tables: 66
+ordinary tables and the `schema_migration` bookkeeping table are declared by migrations, and six
+are SQLite structures behind full-text search — one FTS5 virtual table and its five shadow
+tables. The table below lists the core tables only.
 
 | Group | Tables |
 |---|---|
@@ -117,6 +123,9 @@ See [CONCEPTS.md](CONCEPTS.md) for the full table and coverage measured against 
 | Market | `bar`, `corporate_action` |
 | Derivations | `computation`, `computation_input` |
 | Operations | `data_quality_issue`, `ingestion_run`, `sync_checkpoint`, `schema_migration` |
+
+Those 22 are the core tables. The remaining 51 cover the terminal, applications, research
+objects, economic data and market series.
 
 Migration 002 added `submissions_file` (archive content hashes and coverage for
 incremental history sync) and the two derivation tables (the indexed projection of

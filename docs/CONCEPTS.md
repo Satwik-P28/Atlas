@@ -1,6 +1,6 @@
 # Canonical concepts and mapping policy
 
-Atlas maps XBRL to a **closed registry** of 32 canonical concepts. Mapping is exact and
+Atlas maps XBRL to a **closed registry** of 33 canonical concepts. Mapping is exact and
 auditable; nothing is inferred from name similarity.
 
 For definitions of the evidence-level terms used throughout these docs (accession,
@@ -30,14 +30,20 @@ Measured from the archived `companyfacts` payload (`fixtures/sec/`):
 |---|---|
 | XBRL elements available | 505 |
 | Elements mapped | 31 |
-| Canonical concepts populated | **31 of 32** |
+| Canonical concepts populated | **31 of 33** |
 | Observations ingested as evidence | 5,737 |
 | Availability `exact` (acceptance timestamp) | 3,740 |
 | Availability `date` (filed date, end-of-day UTC) | 1,997 |
 | Availability `unknown` | 0 |
 
-Unpopulated: `net_income_common` (`NetIncomeLossAvailableToCommonStockholdersBasic`).
-Apple reports `NetIncomeLoss`, which maps to `net_income`; Atlas does not substitute it.
+Unpopulated: `net_income_common` (`NetIncomeLossAvailableToCommonStockholdersBasic`) and
+`preferred_stock` (`PreferredStockValue`). Apple reports `NetIncomeLoss`, which maps to
+`net_income`, and reports no preferred stock; Atlas substitutes neither.
+
+These counts are current: measured 2026-12-12 against the 33-concept registry in this
+document. The Phase 1 report ([REPORT.md](REPORT.md)) records the same Apple payload as
+**31 of 32**, because it was measured against the 32-concept registry of 2026-11-04. Both
+figures are correct for their registry; neither is rewritten to agree with the other.
 
 ## 3. Registry
 

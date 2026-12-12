@@ -68,8 +68,22 @@ instead of rebuilding it.
 atlas serve --db-path var/atlas.db --port 8000
 ```
 
-`serve` (like `demo` and `mcp`) takes `--db-path`, which overrides the global `--db`. Open
-<http://127.0.0.1:8000>. The service is unauthenticated and loopback-only. A non-loopback bind
+`serve` (like `mcp`) takes `--db-path`, which overrides the global `--db`. The command-level
+`--db-path` must name an existing Atlas database: it does not create one. Initialize the file
+first (section 2), then serve it:
+
+```bash
+atlas --db var/atlas.db init
+atlas serve --db-path var/atlas.db
+```
+
+A path that does not exist, is not SQLite, or is a SQLite database that Atlas never migrated is
+refused with exit status `2` and a message, so a typo cannot start a server on an empty database.
+The global `--db` keeps its older behaviour: `atlas --db var/new.db serve` creates the database
+when it is absent. The two flags therefore differ for a missing file, and `--db-path` is the
+strict one.
+
+Open <http://127.0.0.1:8000>. The service is unauthenticated and loopback-only. A non-loopback bind
 requires the explicit `--allow-non-loopback` acknowledgement and must sit behind an authenticating
 proxy; Atlas provides no authentication.
 
@@ -79,7 +93,7 @@ proxy; Atlas provides no authentication.
 export ATLAS_SEC_USER_AGENT='YourApp/1.0 you@example.com'
 atlas --db var/atlas.db sec sync --cik 0000320193
 atlas --db var/atlas.db sec filings --cik 0000320193
-atlas --db var/atlas.db facts --cik 0000320193 --concept revenue --as-of 2026-11-01 --json
+atlas --db var/atlas.db --json facts --cik 0000320193 --concept revenue --as-of 2026-11-01
 ```
 
 SEC access requires an identifying user agent and stays within SEC fair-access limits. Point-in-time
@@ -95,6 +109,9 @@ arithmetic and compares bound evidence against pinned bytes:
 atlas verify-certificate --manifest artifacts/focus_source_manifest.json \
   --snapshots var/focus/snapshots --strict certificate.json
 ```
+
+`var/focus/snapshots` is written by `make focus-corpus` (section 7). It does not exist after a
+clean install, and `--snapshots` refuses a missing directory; run `make focus-corpus` first.
 
 The result is one of `SOURCE_VERIFIED`, `ARITHMETIC_VERIFIED`, `SOURCE_UNVERIFIED` or `INVALID`.
 `ARITHMETIC_VERIFIED` means the arithmetic is consistent but the inputs themselves are unproven — a
