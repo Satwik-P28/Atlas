@@ -1,9 +1,9 @@
-"""Tests for the frozen ATL-GT-001 cohort authoring rule, revision 0.4.
+"""Tests for the frozen ATL-GT-001 cohort authoring rule, revision 0.5.
 
-They read committed fixtures only.  The revision-0.4 cohort hash is frozen here
-on purpose: a change to the rule, the seed, the cutoff or the snapshot breaks
-it.  The revision-0.2 hash stays untouched in the pilot report, which is a
-historical result and is never rewritten.
+They read committed fixtures only.  The revision-0.5 cohort hash is frozen here
+on purpose: a change to the rule, the seed, the cutoff, the concept-tag pair or
+the snapshot breaks it.  The revision-0.2 and revision-0.4 hashes stay in their
+own reports, which are historical results and are never rewritten.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ import cohort_sources as sources  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[3]
 
-EXPECTED_PILOT_SHA256 = "58dd9f2ac7113425fcaec14bc44961079a160261413061207aa7be30e56af56a"
+EXPECTED_PILOT_SHA256 = "61aa5a8e550a6ae339839a87b5696b179fb4883331cf39e29f317269a05c1219"
 EXPECTED_PILOT_ITEMS = 88
 EXPECTED_PILOT_REFUSALS = 32
 EXPECTED_PILOT_ISSUERS = 16
@@ -151,13 +151,14 @@ def test_used_issuers_are_excluded_on_request() -> None:
     assert cohort["counts"]["items"] < 168
 
 
-def test_the_independent_oracle_certifies_nothing_without_a_sealed_cell(pilot: dict) -> None:
+def test_the_independent_oracle_certifies_nothing(pilot: dict) -> None:
     result = oracle.verify(ROOT, pilot)
     assert result["problem_count"] == 0
     assert result["certified"] == 0
+    assert result["certification_status"] == "disabled"
     assert result["evidence_manifest"] == "missing"
-    assert result["uncertified_by_reason"]["printed_missing"] == len(pilot["items"])
-    assert result["uncertified_by_reason"]["scope_unverified"] == len(pilot["items"])
+    assert result["extract_consistency"]["by_reason"]["extract_missing"] == len(pilot["items"])
+    assert result["uncertified_by_reason"]["certification_disabled"] == len(pilot["items"])
 
 
 def test_recruit_reports_an_empty_shortfall_honestly() -> None:
@@ -168,3 +169,5 @@ def test_recruit_reports_an_empty_shortfall_honestly() -> None:
     for name in sources.POOL_ORDER:
         assert cohort["recruit"][name]["members"] == 0
         assert cohort["recruit"][name]["items"] == 0
+        assert cohort["recruit"][name]["certified_slots"] == 0
+    assert cohort["counts"]["certification"]["certified_slots"] == 0
