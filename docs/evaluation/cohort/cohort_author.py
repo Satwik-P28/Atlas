@@ -1,7 +1,9 @@
-"""ATL-GT-001 cohort authoring rule, revision 0.5.
+"""ATL-GT-001 cohort authoring rule, revision 0.6.
 
-GT-R3 repairs: the replacement cap is the rule's, not the caller's, and every
-refusal from a rejected candidate is kept.  Recruitment separates candidate
+GT-R4 repairs: year selection enforces the twelve-month period rule through
+`period_eligible`, the prospective planner supplies recruitment when the ticker
+universe exists, acceptance requires the exact six unique slots, and every
+refusal from a rejected member is kept.  Recruitment separates candidate
 allocation, provisional authoring and certified eligibility: six provisional
 items are never six certified slots, and no certified slot can exist while
 certification is disabled (GT-R3-B6).
@@ -62,10 +64,17 @@ from cohort_sources import (
     MAX_REPLACEMENT_ATTEMPTS,
     MAX_REPLACEMENTS_PER_ISSUER,
     POOL_ORDER,
+    period_eligible,
     plan_issuers,
+    prospective_plan,
 )
 
 SLOT_COUNT = len(SLOTS)
+
+
+def _complete_slots(items: list[dict[str, Any]]) -> bool:
+    """True only for the exact six unique frozen slots (GT-R4-B4)."""
+    return len(items) == SLOT_COUNT and {item.get("slot") for item in items} == set(SLOTS)
 
 
 def _identity(cik: str, row: dict[str, Any]) -> dict[str, Any]:
@@ -171,9 +180,16 @@ def itemise_issuer(root: Path, issuer: dict[str, Any]) -> tuple[list[dict[str, A
             failures.append(f"{end}:no_common_accession")
             continue
         try:
-            resolve_revenue(facts, end, accession=accn)
+            revenue_tag, _, _ = resolve_revenue(facts, end, accession=accn)
             check_fact(facts, SINGLE_TAGS["net_income"], end, accession=accn)
             check_fact(facts, SINGLE_TAGS["total_assets"], end, accession=accn)
+            prior_available = any(
+                row["tag"] == revenue_tag and row["accn"] == accn and row["unit"] == "USD"
+                and not row["instant"] and row["end"] < end
+                for row in facts
+            )
+            if not period_eligible(end, CUTOFF, has_prior_year=prior_available):
+                raise Refusal("period_not_eligible", f"{end} is inside twelve months of {CUTOFF} or has no prior year")
         except Refusal as refusal:
             failures.append(f"{end}:{refusal.code}")
             continue
@@ -367,8 +383,8 @@ def _finalise(
         "schema": SCHEMA,
         "seed": SEED,
         "cutoff": CUTOFF,
-        "inputs": plan["inputs"],
-        "duplicates": plan["duplicates"],
+        "inputs": plan.get("inputs", {}),
+        "duplicates": plan.get("duplicates", []),
         "issuers": issuers,
         "items": items,
         "refusals": refusals,
@@ -391,7 +407,8 @@ def _finalise(
                 for name in ("<=2020", "2021-2023", ">=2024", "none")
             },
             "fiscal_months": sorted({issuer["fiscal_month"] for issuer in issuers}),
-            "pools": plan["counts"],
+            "pools": plan.get("counts", {}),
+            "plan_source": plan.get("plan_source", "snapshot"),
         },
     }
 
@@ -452,7 +469,7 @@ def fill_pool(
 
     for member in members:
         items, refusals = itemise(member)
-        if len(items) == SLOT_COUNT:
+        if _complete_slots(items):
             accepted.append({"issuer": member, "items": items, "refusals": refusals, "replaces": None})
             continue
         rejected.append(
@@ -463,6 +480,7 @@ def fill_pool(
                 "reason": "incomplete_slots",
             }
         )
+        kept_refusals.extend(refusals)
         placed = False
         for _ in range(attempts):
             if not reserve:
@@ -473,7 +491,7 @@ def fill_pool(
             candidate["replaces"] = member["cik"]
             candidate_items, candidate_refusal_rows = itemise(candidate)
             kept_refusals.extend(candidate_refusal_rows)
-            if len(candidate_items) == SLOT_COUNT:
+            if _complete_slots(candidate_items):
                 accepted.append(
                     {
                         "issuer": candidate,
@@ -519,15 +537,35 @@ def fill_pool(
     }
 
 
-def recruit(root: Path) -> dict[str, Any]:
+def recruit(root: Path, *, plan: dict[str, Any] | None = None) -> dict[str, Any]:
     """Author the three splits only, with bounded replacement from the reserve.
 
-    Acceptance here is provisional authoring.  An issuer that yields six items
-    holds six provisional slots, not six certified slots, and no certified slot
-    can exist while certification is disabled (GT-R3-B6).
+    When `company_tickers.json` exists, the prospective planner supplies the
+    candidates; otherwise the committed snapshot does, and that source is
+    recorded in `plan_source`.  A prospective member has no local payload, so
+    it is refused with `no_facts` and the shortfall is reported, not hidden
+    (GT-R4-B4).
+
+    Acceptance here is provisional authoring.  An issuer that yields the exact
+    six unique slots holds six provisional slots, not six certified slots, and
+    no certified slot can exist while certification is disabled (GT-R3-B6).
     """
-    plan = plan_issuers(root)
+    if plan is None:
+        if (root / "company_tickers.json").exists():
+            plan = prospective_plan(root)
+            plan["plan_source"] = "prospective"
+        else:
+            plan = plan_issuers(root)
+            plan["plan_source"] = "snapshot"
     issuers = plan["issuers"]
+    for issuer in issuers:
+        issuer.setdefault("used_before", False)
+        issuer.setdefault("fiscal_month", 0)
+        issuer.setdefault("period_stratum", "none")
+        issuer.setdefault("period_end", None)
+        issuer.setdefault("accession", None)
+        issuer.setdefault("slots_itemised", 0)
+        issuer.setdefault("slots_refused", 0)
     reserve = [issuer for issuer in issuers if issuer["pool"] == "reserve"]
     items: list[dict[str, Any]] = []
     refusals: list[dict[str, Any]] = []
@@ -574,6 +612,7 @@ def recruit(root: Path) -> dict[str, Any]:
     cohort["reconciliation"] = {
         name: report[name]["reconciliation"] for name in POOL_ORDER
     }
+    cohort["plan_source"] = plan.get("plan_source", "snapshot")
     return cohort
 
 
