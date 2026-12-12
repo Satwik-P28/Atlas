@@ -1,71 +1,61 @@
-# ATL-GT-001 validation cohort specification
+# ATL-GT-001 validation cohort, revision 0.2
 
-Status: specification. Nothing here has been acquired, fetched or reviewed. It needs the owner approvals listed at the end.
+Status: specification. Nothing acquired, fetched or reviewed. Revision 0.2 repairs GT-B8 and GT-B9: one statistical model, one binding eligibility and split rule.
 
-## What the cohort is
+## 1. Contents
 
-168 items over 28 issuers, six items each. The six slots are frozen:
+168 items over 28 issuers, six items each. Slots are frozen: S1 revenue, S2 net income, S3 total assets, S4 gross profit else operating income, S5 margin, S6 revenue change.
 
-| Slot | Class | Question |
-| --- | --- | --- |
-| S1 | lookup | revenue for the fiscal year |
-| S2 | lookup | net income for the fiscal year |
-| S3 | lookup | total assets at the fiscal year end |
-| S4 | lookup | gross profit, or operating income when gross profit is absent |
-| S5 | ratio | gross margin, or operating margin when S4 used operating income |
-| S6 | change | revenue change against the prior fiscal year |
+Every item carries (a) a printed cell bound to page, table, row and column; (b) the same-accession XBRL fact; (c) the full fact identity: issuer, taxonomy, concept, accession, start, end, instant or duration, unit, scope and dimensions. Printed and XBRL must agree exactly. An issuer that cannot fill all six checked slots is skipped whole, and the next issuer in rank order supplies six. The count of skipped issuers is reported. An item is never downgraded to a weaker slot.
 
-A slot the deriver cannot check is not filled by a weaker item. The next issuer in rank order supplies all six of its slots instead. The cohort stops at 28 issuers with 168 checked items.
+## 2. One binding rule
 
-Every item carries a printed cell and the same-accession XBRL fact, and must agree exactly. That is the rule in `ATL-GT-001-MECHANICAL-GOLD.md`. The pilot had XBRL only, so it could not test that rule; this cohort does.
+This section is the single source of truth. The protocol points here and adds nothing.
 
-## How issuers are chosen, without Atlas
+**Eligibility.** Take the SEC issuer universe from the committed `company_tickers.json`. Drop: every CIK in the answer-semantics development set or v1 cohort; every CIK in `fixtures/phase9/sec/`; every FinanceBench issuer in `artifacts/phase9_6_corpus_manifest.json`; any PR #81 issuer if it merges; every financial issuer (SIC 6000-6799); every issuer without annual XBRL in USD for the chosen year.
 
-1. Take the SEC issuer universe from the committed `company_tickers.json` snapshot, not from anything Atlas scored.
-2. Drop every CIK that appears in the answer-semantics development set or the v1 cohort. The pilot found 11 of 20 snapshot issuers in that set; a real cohort must drop them.
-3. Drop financial issuers (SIC 6000-6799). Their XBRL revenue is not comparable with an industrial issuer's, and a margin on interest income is not the concept S5 asks for.
-4. Rank the rest by `sha256(seed|cik)` and walk down the list.
-5. Publish the seed and the resulting 28-CIK manifest, with its SHA-256, before any Atlas run.
+**Rank.** `order = sha256(seed || cik)`, seed `atl-gt-001-2026-12`, ascending. Walk the list. The rank reads no Atlas output, no model, no score, no analyst judgement.
 
-The rank is a hash of a published seed and a CIK. It reads no Atlas output, no model, no analyst preference, no performance result. Anyone can recompute it. That is what makes the choice independent of Atlas.
+**Split membership.** The first 50 eligible issuers form development (300 items). The next 28 form validation (168). The next 48 form confirmation (288). Blocks are disjoint by construction and their SHA-256 is published before any run. No issuer is reused across splits, and no period is shared by two splits through the same issuer.
 
-## How periods are chosen
+**Period.** One fiscal year per issuer: the latest year that has printed and XBRL agreement, closed at least 12 months before the freeze, and a prior year in the same accession for S6. The same rule applies to all three splits. There is no split-specific year.
 
-One fiscal year per issuer: the latest fiscal year that has printed and XBRL agreement, is closed at least 12 months before the freeze date, and has a prior year for S6. The period goes into the manifest with the issuer. No period is chosen after a score is seen.
+**Replacement.** An issuer that cannot fill six checked slots is removed and the next issuer in rank order takes its place. Issuers do not share split membership after replacement. The number removed and the number ranked are both reported.
 
-The 28 issuers must cover at least three fiscal year-end months and at least two of the period strata the pilot defines (`<=2020`, `2021-2023`, `>=2024`). The pilot snapshot could not do this: 15 of its 16 itemised issuers sat at `>=2024`. The manifest is rejected if the strata rule fails.
+**Denominators.** The denominator of an accuracy rate is the number of items drawn for that split before the run. A slot that could not be filled is not drawn, so it is yield, not failure, and is reported separately. A system that abstains, errors or crashes counts as incorrect. A complete-case rate is a labelled sensitivity analysis only.
 
-## What the power calculation assumes
+## 3. The statistical model, used everywhere
 
-- Two independent proportions, two-sided alpha 0.05, 80% power.
-- Items are clustered in issuers: intra-class correlation 0.15, design effect 1.75.
-- 168 items over 28 issuers gives an effective sample of about 96 items.
-- Baseline agreement is taken from the development set, not chosen after the fact.
+The comparison is **paired exact McNemar**: both systems answer the same items. Items cluster in issuers.
 
-At this size the cohort detects a difference of about **25 points** (for example 70% to 95%) with roughly 80% power. It cannot detect smaller effects.
+- Two-sided alpha 0.05, power 0.80.
+- Six items per issuer, intra-issuer correlation 0.15, design effect 1 + 5 x 0.15 = 1.75.
+- Discordance p10 + p01 = 0.30, with p10 = 2 x p01, so p10 = 0.20 and p01 = 0.10.
+- 168 items over 28 issuers give an effective sample of 96 and detect about **11.7 points**.
+- 288 items over 48 issuers give an effective sample of 165 and detect about **9 points**.
+- 10 points needs **402 items**, which is 67 issuers at six each. Recruitment is rounded to 70 issuers, 420 items.
 
-**A 10-point effect is not detectable at this size.** Detecting 70% against 80% needs about 408 items. No result from this cohort can support a claim of a 10-point improvement, and any report that makes one is wrong.
+168 items are not reliably powered for a 10-point effect. A test that fails to detect one does not show that it is absent. The validation split is a feasibility gate and a large-effect check, not a 10-point claim. If validation shows more discordance than assumed, the confirmation size is recomputed from validation data only, before the run, and the recomputation is recorded.
 
-## What the cohort cannot detect
+## 4. What the cohort cannot detect
 
-- Per-class effects: 28 ratio items and 28 change items cannot support a class-level claim.
-- Sector or industry effects: 28 issuers, one year each.
-- Restatement handling: conflicts are refused, so they are absent from the scored set by design. Restatement behaviour needs a separate probe.
-- Anything that needs human adjudication of ambiguity, materiality or narrative. Those questions are out of scope for the mechanical route.
-- Speed or cost: this is an accuracy cohort only.
+- Per-class effects: 28 ratio items and 28 change items.
+- Sector effects: 28 issuers, one year each.
+- Restatement behaviour: vintages that disagree are preserved and flagged, not scored as a separate class.
+- Any semantic question that needs a human decision about definition, scope or materiality.
+- Speed, cost or latency.
+- General filing-question answering. Six filled slots per issuer selects issuers with simple standard-taxonomy facts; any claim is conditional on mechanical authorability. Both authoring yield and accuracy conditional on eligibility must be reported.
 
-## Approval steps needed from the owner
+## 5. Approvals needed from the owner
 
-None of these has happened. Each one either acquires data or spends human time.
+None has happened. Each acquires data or spends human time.
 
-1. **Approve fetching the filings for the 28 issuers.** About 112 documents (four per issuer across two years), plus the same-accession XBRL. No money, but network access, storage and a User-Agent declaration to SEC. This is the step that turns a manifest into a cohort.
-2. **Approve binding the printed cells.** A person or a script must locate each printed row and cell, with the page and row label, so the second authority exists. Time only, no money.
-3. **Approve the 40-item human review.** About four hours of a named reviewer at roughly six minutes per item, to check the binding and the question wording. No payment is proposed. Until it is done, no item may be called independently human-verified.
-4. **Approve freezing and publishing the manifest hash** before any Atlas run on the cohort.
-5. **Approve running Atlas on the cohort.** Compute only, on the owner's machine or this workspace.
+1. **Fetch the validation filings.** 28 issuers, about 112 documents across two years, plus same-accession XBRL. No money; network, storage, SEC User-Agent, ten requests per second. Confirmation later needs 48 more issuers.
+2. **Bind the printed cells.** Page, table, row, column and scale for each of 168 items. Time only.
+3. **Run the 40-item human review.** About four hours at six minutes each. No payment. Until it is done, no item is independently human-verified.
+4. **Freeze and publish the manifest hash** before any Atlas run.
+5. **Run Atlas on the cohort.** Compute only.
 
-The first three are the ones the instruction means by acquiring data or spending human review time. Steps 4 and 5 need approval because they commit the result to a public record before the outcome is known.
+## 6. What is built
 
-## What is already built
-
-`docs/evaluation/cohort/cohort_author.py` implements the seed, the six slots, the strata, the refusal rule and the tie-breaks. It runs today on committed snapshots and produces 86 items over 16 issuers with a fixed hash. The same code, with `--exclude-used` and a larger issuer universe, produces this cohort once step 1 is approved.
+`cohort_author.py` implements the seed, slots, strata, refusal codes and tie-breaks. On the committed snapshot it produces 88 provisional items over 16 issuers with hash `5c195ae76d51f7d8f9b07f2267c0ece9291ddf1e33e26cf5dc73615d348230ed`. `cohort_oracle.py` re-derives every item without importing the authoring code and certifies none, because the snapshot has no printed cells and no dimensional context.
