@@ -109,5 +109,30 @@ def test_report_prints_the_documented_numbers() -> None:
         "Sensitivity",
         "Empirical cluster sandwich".lower(),
         "conditions over 420 items: 3 of 9".lower(),
+        "6.60e-07",
+        "confirmation size c = max(288, required_items)".lower(),
     ):
         assert fragment.lower() in text.lower()
+
+
+def test_confirmation_size_applies_the_floor_inside_the_calculation() -> None:
+    """C = max(288, R): the floor binds at 288, not after the result (GT-M7-B1)."""
+    low = pc.confirmation_items(discordance=0.20, rho=0.00)
+    assert low["required_items"] == 150
+    assert low["items"] == 288
+    assert low["issuers"] == 48
+    assert low["binding"] == "floor"
+    for discordance, rho in ((0.20, 0.15), (0.30, 0.00)):
+        row = pc.confirmation_items(discordance=discordance, rho=rho)
+        assert row["required_items"] < 288
+        assert row["items"] == 288
+        assert row["binding"] == "floor"
+    mid = pc.confirmation_items(discordance=0.30, rho=0.15)
+    assert mid["items"] == 402
+    assert mid["binding"] == "calculation"
+    assert mid["exceeds_ceiling"] is False
+    high = pc.confirmation_items(discordance=0.40, rho=0.30)
+    assert high["items"] == 768
+    assert high["exceeds_ceiling"] is False
+    over = pc.confirmation_items(discordance=0.40, rho=0.30, ceiling=768 - 6)
+    assert over["exceeds_ceiling"] is True
