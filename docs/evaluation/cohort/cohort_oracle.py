@@ -473,6 +473,7 @@ def verify(
     integrity = "declared" if declared else "not_declared"
     sources = {issuer["cik"]: str(issuer["source"]) for issuer in cohort["issuers"]}
     payloads: dict[str, bytes] = {}
+    failed_declared: set[str] = set()
     parsed: dict[str, tuple[str, str, list[dict[str, Any]]]] = {}
     errors: dict[str, str] = {}
     unreported_sources: set[str] = set()
@@ -494,6 +495,10 @@ def verify(
         try:
             data = (root / relative).read_bytes()
         except OSError:
+            # A declared input that cannot be read is never retried, so a source
+            # that becomes readable later cannot be parsed without a digest
+            # check (GT-R5-B1).
+            failed_declared.add(relative)
             fail({"id": "input"}, "source_digest_mismatch", f"{relative} is declared but missing")
             continue
         payloads[relative] = data
@@ -510,13 +515,16 @@ def verify(
             fail(item, "source_digest_unrecorded", relative or "no source path")
 
         if cik not in parsed and cik not in errors:
-            try:
-                data = payloads.get(relative)
-                if data is None:
-                    data = (root / relative).read_bytes()
-                parsed[cik] = _parse_bytes(data, root / relative)
-            except (SourceError, OSError) as error:
-                errors[cik] = str(error) or "source missing"
+            if relative in failed_declared:
+                errors[cik] = f"declared source {relative} could not be read"
+            else:
+                try:
+                    data = payloads.get(relative)
+                    if data is None:
+                        data = (root / relative).read_bytes()
+                    parsed[cik] = _parse_bytes(data, root / relative)
+                except (SourceError, OSError) as error:
+                    errors[cik] = str(error) or "source missing"
 
         if cik in errors:
             # One source error per issuer, however many of its items follow.
