@@ -1,9 +1,10 @@
-"""Tests for the frozen ATL-GT-001 cohort authoring rule, revision 0.5.
+"""Tests for the frozen ATL-GT-001 cohort authoring rule, revision 0.6.
 
-They read committed fixtures only.  The revision-0.5 cohort hash is frozen here
-on purpose: a change to the rule, the seed, the cutoff, the concept-tag pair or
-the snapshot breaks it.  The revision-0.2 and revision-0.4 hashes stay in their
-own reports, which are historical results and are never rewritten.
+They read committed fixtures only.  The revision-0.6 cohort hash is frozen here
+on purpose: a change to the rule, the seed, the cutoff, the period rule, the
+concept-tag pair or the snapshot breaks it.  The revision-0.2 and revision-0.4
+hashes stay in their own reports, which are historical results and are never
+rewritten.
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ import cohort_sources as sources  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[3]
 
-EXPECTED_PILOT_SHA256 = "61aa5a8e550a6ae339839a87b5696b179fb4883331cf39e29f317269a05c1219"
+EXPECTED_PILOT_SHA256 = "03a51dad74005cfade32e9fee0f7811753e3fff1df73334ab03a9e1bb02273c5"
 EXPECTED_PILOT_ITEMS = 88
 EXPECTED_PILOT_REFUSALS = 32
 EXPECTED_PILOT_ISSUERS = 16
