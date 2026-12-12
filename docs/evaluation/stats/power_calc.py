@@ -187,7 +187,7 @@ def cluster_sandwich(
         return {"delta": delta_hat, "n": n, "clusters": g, "var": None, "se": None,
                 "low": None, "high": None, "reason": "too_few_clusters",
                 "significance": "not_established"}
-    total = sum((sum(value - delta_hat for value in values)) ** 2 for value in clusters)
+    total = sum((sum(value - delta_hat for value in values)) ** 2 for values in clusters)
     var = (g / (g - 1)) * total / (n * n)
     if var == 0:
         return {"delta": delta_hat, "n": n, "clusters": g, "var": 0.0, "se": 0.0,
