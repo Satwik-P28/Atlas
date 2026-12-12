@@ -7,12 +7,15 @@ data and no fixture.  Run it to reproduce the reported numbers:
 
     python3 docs/evaluation/stats/power_calc.py
 
-Model (revision 0.5)
+Model (revision 0.6)
 
 * Primary inference: the empirical issuer-cluster sandwich variance, computed
-  from the issuer-level totals in `cluster_sandwich`.  The design-effect
+  from the issuer-level totals in `cluster_sandwich`.  The interval is a
+  normal-reference Wald interval with a finite-cluster variance correction:
+  the critical value is z, not a Student's t quantile, and G - 1 is used only
+  in the variance correction, not as degrees of freedom.  The design-effect
   interval in `planning_interval` is a planning quantity only and is never the
-  reported result (GT-R3-B5).
+  reported result (GT-R3-B5, GT-R4-B3).
 * Planned test: cluster-robust score/Wald test on the paired difference in
   proportions.  For item i, d_i = +1 when system A is correct and B is wrong,
   -1 when B is correct and A is wrong, and 0 when the two agree.
@@ -126,37 +129,59 @@ def planning_interval(delta_hat: float, discordance: float, items: int, rho: flo
     return delta_hat - half, delta_hat + half
 
 
-def cluster_sandwich(by_issuer: dict[str, list[float]], alpha: float = ALPHA) -> dict[str, float | str | int | None]:
+def cluster_sandwich(
+    by_issuer: dict[str, list[float]],
+    alpha: float = ALPHA,
+    planned_items: int | None = None,
+) -> dict[str, float | str | int | None]:
     """Empirical issuer-cluster sandwich variance of delta_hat.
 
     For issuer g, U_g = sum over its items of (d_i - delta_hat), and
-    Var_hat = G / (G - 1) * sum_g U_g^2 / n^2, the usual finite-cluster
-    correction.  The reference distribution is normal on G - 1 degrees of
-    freedom; with few validation clusters the interval is labelled approximate.
+    Var_hat = G / (G - 1) * sum_g U_g^2 / n^2, the finite-cluster correction.
+    The interval is a normal-reference Wald interval with that corrected
+    variance: the critical value is z, not t on G - 1 degrees of freedom.
 
-    Rules: an empty sample raises; fewer than two clusters returns no
-    variance with reason `too_few_clusters`; zero variance returns a zero-width
-    interval with reason `zero_variance`.  Missing pairs must be dropped before
-    this call, and the count of dropped pairs is the caller's record.
+    Frozen denominators (GT-R4-B3): every frozen item stays in the primary
+    analysis.  An abstention, a crash or an empty answer is an outcome that the
+    caller supplies as -1 or 0; it is never omitted.  A missing evaluation
+    record is an evidence-integrity failure: with `planned_items`, a shortfall
+    returns `incomplete_records` and no variance, so a caller cannot silently
+    drop it.  Complete-case analysis is a separately labelled sensitivity
+    result only.
+
+    Zero variance returns a zero-width interval with reason `zero_variance` and
+    `significance: not_established`.  That is not evidence of zero population
+    uncertainty, and it does not support an ordinary Wald significance claim.
     """
     clusters = [values for values in by_issuer.values() if values]
     n = sum(len(values) for values in clusters)
     if n == 0:
         raise ValueError("no paired observations")
+    if planned_items is not None:
+        if n > planned_items:
+            raise ValueError(f"more observations ({n}) than planned items ({planned_items})")
+        if n < planned_items:
+            return {"delta": None, "n": n, "clusters": len(clusters), "var": None, "se": None,
+                    "low": None, "high": None, "reason": "incomplete_records",
+                    "missing": planned_items - n, "significance": "not_established"}
     delta_hat = sum(sum(values) for values in clusters) / n
     g = len(clusters)
     if g < 2:
         return {"delta": delta_hat, "n": n, "clusters": g, "var": None, "se": None,
-                "low": None, "high": None, "reason": "too_few_clusters"}
+                "low": None, "high": None, "reason": "too_few_clusters",
+                "significance": "not_established"}
     total = sum((sum(value - delta_hat for value in values)) ** 2 for values in clusters)
     var = (g / (g - 1)) * total / (n * n)
     if var == 0:
         return {"delta": delta_hat, "n": n, "clusters": g, "var": 0.0, "se": 0.0,
-                "low": delta_hat, "high": delta_hat, "reason": "zero_variance"}
+                "low": delta_hat, "high": delta_hat, "reason": "zero_variance",
+                "significance": "not_established",
+                "note": "zero observed variance is not zero population uncertainty"}
     se = math.sqrt(var)
     half = z_two_sided(alpha) * se
     return {"delta": delta_hat, "n": n, "clusters": g, "var": var, "se": se,
-            "low": delta_hat - half, "high": delta_hat + half, "reason": "ok"}
+            "low": delta_hat - half, "high": delta_hat + half, "reason": "ok",
+            "significance": "normal_reference_wald"}
 
 
 @dataclass(frozen=True)
@@ -222,7 +247,7 @@ def mde(
 def report() -> str:
     lines: list[str] = []
     z_a, z_b = z_two_sided(), z_power()
-    lines.append("ATL-GT-001 cluster-aware power calculation, revision 0.5")
+    lines.append("ATL-GT-001 cluster-aware power calculation, revision 0.6")
     lines.append(f"two-sided alpha {ALPHA}, power {POWER}, {ITEMS_PER_ISSUER} items per issuer")
     lines.append(f"z_alpha {z_a:.6f}, z_power {z_b:.6f}, sum squared {(z_a + z_b) ** 2:.6f}")
     lines.append("")
@@ -287,7 +312,7 @@ def report() -> str:
     lines.append(f"  SE {cluster_se(0.10, 0.30, 168):.4f}, 95% planning interval [{low:.4f}, {high:.4f}]")
     lines.append("")
 
-    lines.append("Empirical cluster sandwich, worked example: 8 issuers of 6 items")
+    lines.append("Empirical cluster sandwich (normal-reference Wald), worked example: 8 issuers of 6 items")
     example = {f"g{index}": [1.0 if (index + k) % 3 == 0 else -1.0 if (index + k) % 5 == 0 else 0.0 for k in range(6)] for index in range(8)}
     result = cluster_sandwich(example)
     lines.append(
