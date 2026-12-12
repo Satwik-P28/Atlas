@@ -15,6 +15,10 @@ Revision 0.6, from GT-R3-B6 and GT-R4-B4:
   * a plan contains candidate allocation only.  Provisional items are not
     certified slots, and no plan records a certified slot (GT-R3-B6).
 
+Revision 0.6.1 records provenance from the input path, not from the size of the
+resulting set, and keeps the PR #81 status separate from that provenance
+(GT-R4-B4.1).
+
 Every discovered CIK is still accounted for exactly once: in one disjoint pool,
 held in the finite reserve, or excluded with at least one recorded reason.
 """
@@ -266,11 +270,13 @@ def prospective_plan(
 
     Every mandatory exclusion set is rebuilt from the repository evidence when
     the caller does not supply it: the prior-cohort CIKs, the `phase9/sec` CIKs
-    and the FinanceBench filers.  The PR #81 set is empty because PR #81 never
-    merged; that is recorded as `not_merged`, not silently forgotten.  SIC
-    codes and annual-fact eligibility need a source lookup and stay caller
-    supplied, and an absent value is unverified rather than eligible
-    (GT-R4-B4).
+    and the FinanceBench filers.  `provenance` records the input path for each
+    set, `repository` or `caller` or `unavailable`, and it never depends on the
+    size of the set.  The PR #81 set is empty because PR #81 never merged;
+    `status` records that as `not_merged` separately from which path supplied
+    the set.  SIC codes and annual-fact eligibility need a source lookup and
+    stay caller supplied, and an absent value is unverified rather than
+    eligible (GT-R4-B4, GT-R4-B4.1).
 
     Every candidate is placed in one pool, in the reserve, or excluded with at
     least one code.  The result is a candidate allocation.  It contains no
@@ -278,20 +284,30 @@ def prospective_plan(
     for a real filing (GT-R3-B6).
     """
     issuers = load_universe(root, path)
-    used = used_issuers(root) if used is None else used
-    phase9 = phase9_ciks(root) if phase9 is None else phase9
-    financebench = financebench_ciks(root) if financebench is None else financebench
+    # Provenance follows the input path, never the size of the resulting set:
+    # a caller-supplied set stays `caller` even when it is empty or non-empty
+    # (GT-R4-B4.1).
+    used_from_repository = used is None
+    phase9_from_repository = phase9 is None
+    financebench_from_repository = financebench is None
+    used = used_issuers(root) if used_from_repository else used
+    phase9 = phase9_ciks(root) if phase9_from_repository else phase9
+    financebench = financebench_ciks(root) if financebench_from_repository else financebench
+    pr81_supplied = pr81 is not None
+    sic_supplied = sic is not None
+    annual_supplied = annual_usd_facts is not None
     pr81 = set() if pr81 is None else pr81
     sic = sic or {}
     annual_usd_facts = annual_usd_facts or {}
     provenance = {
-        "used": "repository" if used else "empty",
-        "phase9": "repository" if phase9 else "empty",
-        "financebench": "repository" if financebench else "empty",
-        "pr81": "caller" if pr81 else "not_merged",
-        "sic": "caller" if sic else "absent",
-        "annual_usd_facts": "caller" if annual_usd_facts else "absent",
+        "used": "repository" if used_from_repository else "caller",
+        "phase9": "repository" if phase9_from_repository else "caller",
+        "financebench": "repository" if financebench_from_repository else "caller",
+        "pr81": "caller" if pr81_supplied else "unavailable",
+        "sic": "caller" if sic_supplied else "unavailable",
+        "annual_usd_facts": "caller" if annual_supplied else "unavailable",
     }
+    status = {"pr81": "caller_supplied" if pr81_supplied else "not_merged"}
 
     for issuer in issuers:
         issuer["sic"] = sic.get(issuer["cik"])
@@ -328,6 +344,7 @@ def prospective_plan(
         "exclusions": exclusions,
         "universe_size": len(issuers),
         "provenance": provenance,
+        "status": status,
         "counts": {
             "universe": len(issuers),
             "eligible": len(eligible),
