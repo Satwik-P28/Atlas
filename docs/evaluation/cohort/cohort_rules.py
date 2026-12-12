@@ -1,37 +1,39 @@
-"""Frozen checks for the ATL-GT-001 cohort rule, revision 0.4.
+"""Frozen checks for the ATL-GT-001 cohort rule, revision 0.5.
 
-Changes from 0.2 and 0.3, from the GT-R2 review:
+Changes from revision 0.4, from the GT-R3 review:
 
-  * a fact is identified by the complete identity -- issuer, taxonomy, concept,
-    accession, start, end, instant, unit and scope.  Two rows with the same
-    value but a different period, unit or taxonomy are a refusal, never a
-    silent first-record pick (GT-R2-B1);
-  * the cutoff is enforced at the acceptance time, not only at the filing
-    date.  `acceptanceDateTime` wins when the payload carries it, and `filed`
-    is only a fallback (GT-R2-B8);
-  * a vintage comparison only compares rows with the same taxonomy, start,
-    end, instant and unit.  A row from another context is reported as
-    incompatible and never mixed into the agreement test (GT-R2-B8);
-  * a numerator may be negative.  Only the denominator carries the sign rule,
-    and unit and denominator rules are enforced independently (GT-R2-B2).
+  * one explicit UTC cutoff convention.  `CUTOFF_UTC` is the first instant of
+    the cutoff date, and a filing is usable only when its acceptance instant is
+    strictly before it.  The whole cutoff day is therefore excluded, as the
+    documents require (GT-R3-B7);
+  * the full acceptance timestamp is preserved and compared, not truncated to
+    a date.  Two filings accepted on the same day are ordered by their stamp,
+    so the accession tie-break can no longer decide which one wins
+    (GT-R3-B7);
+  * a payload with only a filing date is treated as accepted at the start of
+    that date.  The fallback is stated, so nothing is silent;
+  * a concept is paired with its tags in `CONCEPT_TAGS`, so a gross-profit
+    question cannot be answered by an operating-income row (GT-R3-B3);
+  * the schema identifier is `v4`, because the acceptance rule changed.
 
 Scope is not recoverable from `companyfacts`: the payload has no dimension
 member.  Every item therefore records `scope: "unverified"` and cannot be
-certified as gold until the filing instance is read.
+certified.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
-from datetime import date, timedelta
+from datetime import date
 from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
 SEED = "atl-gt-001-2026-12"
-SCHEMA = "atlas.atl-gt-001.cohort.v3"
+SCHEMA = "atlas.atl-gt-001.cohort.v4"
 CUTOFF = "2026-12-12"
+CUTOFF_UTC = "2026-12-12T00:00:00Z"
 DURATION_MIN, DURATION_MAX = 330, 400
 
 REVENUE_TAGS = (
@@ -63,6 +65,16 @@ SLOT_CONCEPTS = {
     "S4": ("gross_profit", "operating_income"),
     "S5": ("gross_profit_margin", "operating_income_margin"),
     "S6": ("revenue_change",),
+}
+CONCEPT_TAGS = {
+    ("S1", "revenue"): REVENUE_TAGS,
+    ("S2", "net_income"): ("NetIncomeLoss",),
+    ("S3", "total_assets"): ("Assets",),
+    ("S4", "gross_profit"): ("GrossProfit",),
+    ("S4", "operating_income"): ("OperatingIncomeLoss",),
+    ("S5", "gross_profit_margin"): ("GrossProfit",),
+    ("S5", "operating_income_margin"): ("OperatingIncomeLoss",),
+    ("S6", "revenue_change"): REVENUE_TAGS,
 }
 IDENTITY_FIELDS = (
     "issuer",
@@ -144,29 +156,39 @@ def integral_value(value: Any) -> int:
     raise Refusal("non_integral_value", repr(value))
 
 
-def acceptance_date(row: dict[str, Any]) -> str:
-    """The acceptance date, from `acceptanceDateTime` when present.
+def acceptance_stamp(row: dict[str, Any]) -> str:
+    """The full UTC acceptance instant.
 
-    A filing is usable only if it was accepted at or before the cutoff.  The
-    filing date is a fallback for payloads that carry no acceptance stamp.
+    `acceptanceDateTime` wins when the payload carries it.  A payload with only
+    a `filed` date is treated as accepted at the start of that date, and that
+    fallback is stated here rather than hidden (GT-R3-B7).
     """
-    stamp = str(row.get("acceptance") or "")
+    stamp = str(row.get("acceptance") or "").strip()
     if stamp:
-        return stamp[:10]
-    return str(row.get("filed") or "")
+        if len(stamp) == 10:
+            return f"{stamp}T00:00:00Z"
+        return stamp
+    filed = str(row.get("filed") or "").strip()
+    if len(filed) == 10:
+        return f"{filed}T00:00:00Z"
+    return filed
 
 
-def cutoff_end() -> str:
-    return (date.fromisoformat(CUTOFF) + timedelta(days=1)).isoformat()
+def acceptance_date(row: dict[str, Any]) -> str:
+    return acceptance_stamp(row)[:10]
 
 
 def accepted_by_cutoff(row: dict[str, Any]) -> bool:
-    stamp = acceptance_date(row)
-    return bool(stamp) and stamp < cutoff_end()
+    """Strictly before the cutoff instant.  The cutoff day is excluded."""
+    stamp = acceptance_stamp(row)
+    return bool(stamp) and stamp < CUTOFF_UTC
 
 
 def normalise(doc: dict[str, Any]) -> list[dict[str, Any]]:
-    """One row per reported fact, with the context the review asked for."""
+    """One row per reported fact, with the context the review asked for.
+
+    Only `form: 10-K` is read, so a `10-K/A` amendment is invisible by rule.
+    """
     rows: list[dict[str, Any]] = []
     for namespace, tags in doc.get("facts", {}).items():
         if namespace not in ("us-gaap", "ifrs-full"):
@@ -188,8 +210,7 @@ def normalise(doc: dict[str, Any]) -> list[dict[str, Any]]:
                             "accn": row["accn"],
                             "filed": row.get("filed", ""),
                             "acceptance": row.get("acceptanceDateTime", ""),
-                            "fy": row.get("fy"),
-                            "frame": row.get("frame"),
+                            "form": row.get("form"),
                         }
                     )
     return rows
@@ -211,7 +232,6 @@ def identity(row: dict[str, Any], cik: str) -> dict[str, Any]:
 
 
 def fact_key(row: dict[str, Any]) -> tuple[Any, ...]:
-    """The complete identity that makes two records the same fact."""
     return (
         row["taxonomy"],
         row["tag"],
@@ -245,9 +265,8 @@ def check_fact(
 ) -> tuple[int, dict[str, Any]]:
     """One value for one concept, one period and one complete identity.
 
-    Two records with the same value but a different start, instant, unit or
-    taxonomy are not interchangeable.  They refuse as `conflicting_identity`
-    instead of the first one being picked (GT-R2-B1).
+    A record with an incompatible unit is a refusal, not a filter, so the
+    authoring rule and the oracle cannot disagree (GT-R3-B1).
     """
     rows = [
         row
@@ -259,7 +278,7 @@ def check_fact(
         raise Refusal("no_fact", f"{tag} {end} accession={accession}")
     for row in rows:
         if not accepted_by_cutoff(row):
-            raise Refusal("accession_after_cutoff", f"{row['accn']} accepted {acceptance_date(row) or 'unknown'}")
+            raise Refusal("accession_after_cutoff", f"{row['accn']} accepted {acceptance_stamp(row) or 'unknown'}")
     for row in rows:
         _context_ok(row, tag)
     keys = sorted({fact_key(row) for row in rows}, key=repr)
@@ -298,12 +317,12 @@ def year_ends(facts: list[dict[str, Any]], tag: str) -> list[str]:
 
 
 def filings(facts: list[dict[str, Any]]) -> dict[str, str]:
-    """Accession -> acceptance date, for 10-K filings accepted at or before the cutoff."""
+    """Accession -> latest acceptance stamp, strictly before the cutoff."""
     out: dict[str, str] = {}
     for row in facts:
         if not accepted_by_cutoff(row):
             continue
-        stamp = acceptance_date(row)
+        stamp = acceptance_stamp(row)
         out[row["accn"]] = max(stamp, out.get(row["accn"], ""))
     return out
 
@@ -311,6 +330,7 @@ def filings(facts: list[dict[str, Any]]) -> dict[str, str]:
 def common_accession(
     facts: list[dict[str, Any]], tag: str, end: str, filed: dict[str, str]
 ) -> str | None:
+    """The accession the frozen rule chooses: latest full stamp, then accession."""
     accns = sorted(
         {
             row["accn"]
@@ -333,12 +353,7 @@ def vintage(
     start: str | None,
     instant: bool,
 ) -> dict[str, Any]:
-    """Values across filing vintages, for one compatible context only.
-
-    Rows with a different taxonomy, start, end, instant or unit describe a
-    different fact.  They are counted as incompatible and never enter the
-    agreement test (GT-R2-B8).  A diagnostic, never a gate.
-    """
+    """Values across filing vintages, for one compatible context only."""
     compatible: dict[str, set[int]] = {}
     incompatible: dict[str, list[str]] = {}
     for row in facts:
