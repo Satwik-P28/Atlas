@@ -1,29 +1,31 @@
-"""Independent verifier for an ATL-GT-001 cohort, revision 0.4.
+"""Independent verifier for an ATL-GT-001 cohort, revision 0.5.
 
-This file deliberately imports nothing from `cohort_author`, `cohort_rules` or
-`cohort_sources`.  It re-parses the raw `companyfacts` payload, re-derives every
-value with `Decimal`, re-states the six question templates itself and compares.
-One defect in the authoring helpers cannot hide in the verifier (GT-B7).  The
-only sibling it reads is `cohort_evidence`, which holds the sealed-extract path
-and trusts no item assertion either.
+This file imports nothing from the authoring modules.  It re-parses the raw
+`companyfacts` payload, re-derives every value with `Decimal`, re-states the
+six question templates itself, and re-computes the accession the frozen rule
+would choose.  The only sibling it reads is `cohort_evidence`, which now
+verifies extract consistency and never certifies.
 
-Repairs from the GT-R2 review:
+Repairs from the GT-R3 review:
 
-  * a fact is identified by its complete identity.  Two records with the same
-    value but a different start, instant, unit or taxonomy are ambiguous, not
-    interchangeable (GT-R2-B1);
-  * a denominator rule and a unit rule are checked independently, and a
-    negative numerator is valid (GT-R2-B2);
-  * certification needs a sealed, hash-checked filing extract.  A supplied
-    `printed_value` string and a supplied `scope: \"consolidated\"` assertion are
-    never trusted (GT-R2-B3);
-  * question semantics, operand roles, operand periods and complete provenance
-    are verified, not assumed (GT-R2-B4);
-  * the cutoff is checked at the acceptance time, not only at the filing date
-    (GT-R2-B8).
-
-The committed snapshot has no printed cells, no filing extract and no
-dimensional context, so every pilot item is reported uncertified with a reason.
+  * a record with an incompatible unit is a failure, not a filter, so the
+    oracle cannot ignore a record that the authoring rule would reject
+    (GT-R3-B1);
+  * all identity fields that the source can establish are compared: issuer
+    CIK from the payload, taxonomy, concept, accession, start, end, instant and
+    unit.  Verified scope cannot be established from `companyfacts`, so the
+    item's scope must stay `unverified`; a verified-scope claim is a problem
+    (GT-R3-B1);
+  * the question is rebuilt from the payload's own entity name, so the name is
+    source-bound (GT-R3-B1);
+  * the concept and the tag are paired explicitly.  A gross-profit question
+    backed by an operating-income tag is a problem, and so is the mirror case
+    for margins (GT-R3-B3);
+  * the selected accession must be the one the frozen rule would choose, by
+    full acceptance timestamp and then accession (GT-R3-B7);
+  * CERTIFICATION IS DISABLED.  The result reports extract consistency, never
+    certified gold.  See `cohort_evidence.CERTIFICATION_REQUIREMENTS`
+    (GT-R3-B2).
 
 Usage:
     python cohort_oracle.py --cohort /tmp/pilot.json [--out /tmp/oracle.json]
@@ -34,22 +36,25 @@ from __future__ import annotations
 import argparse
 import json
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
-from datetime import date, timedelta
+from datetime import date
 from pathlib import Path
 from typing import Any
 
 from cohort_evidence import (
+    CERTIFICATION_ENABLED,
+    CERTIFICATION_REQUIREMENTS,
     EVIDENCE_SCHEMA,
     MANIFEST_SCHEMA,
-    NO_SCOPE_REASONS,
-    PROBLEM_KINDS,
+    NO_EXTRACT_REASONS,
+    INCONSISTENT_KINDS,
+    extract_consistency,
     load_manifest,
-    verify_evidence,
 )
 
 DURATION_MIN, DURATION_MAX = 330, 400
 CENT = Decimal("0.01")
-DEFAULT_CUTOFF = "2026-12-12"
+CUTOFF_UTC = "2026-12-12T00:00:00Z"
+UNAVAILABLE_SCOPE = ("unverified", "not_in_companyfacts")
 
 REVENUE_TAGS = (
     "Revenues",
@@ -57,34 +62,18 @@ REVENUE_TAGS = (
     "SalesRevenueNet",
 )
 INSTANT_TAGS = ("Assets",)
-SLOT_CLASS = {
-    "S1": "lookup",
-    "S2": "lookup",
-    "S3": "lookup",
-    "S4": "lookup",
-    "S5": "ratio",
-    "S6": "change",
+SLOT_CLASS = {"S1": "lookup", "S2": "lookup", "S3": "lookup", "S4": "lookup", "S5": "ratio", "S6": "change"}
+CONCEPT_TAGS = {
+    ("S1", "revenue"): REVENUE_TAGS,
+    ("S2", "net_income"): ("NetIncomeLoss",),
+    ("S3", "total_assets"): ("Assets",),
+    ("S4", "gross_profit"): ("GrossProfit",),
+    ("S4", "operating_income"): ("OperatingIncomeLoss",),
+    ("S5", "gross_profit_margin"): ("GrossProfit",),
+    ("S5", "operating_income_margin"): ("OperatingIncomeLoss",),
+    ("S6", "revenue_change"): REVENUE_TAGS,
 }
-SLOT_CONCEPTS = {
-    "S1": ("revenue",),
-    "S2": ("net_income",),
-    "S3": ("total_assets",),
-    "S4": ("gross_profit", "operating_income"),
-    "S5": ("gross_profit_margin", "operating_income_margin"),
-    "S6": ("revenue_change",),
-}
-SLOT_TAGS = {
-    "S1": REVENUE_TAGS,
-    "S2": ("NetIncomeLoss",),
-    "S3": ("Assets",),
-    "S4": ("GrossProfit", "OperatingIncomeLoss"),
-    "S5": ("GrossProfit", "OperatingIncomeLoss"),
-    "S6": REVENUE_TAGS,
-}
-SLOT_ROLES = {
-    "S5": ("numerator", "denominator"),
-    "S6": ("current", "prior"),
-}
+SLOT_ROLES = {"S5": ("numerator", "denominator"), "S6": ("current", "prior")}
 LABELS = {
     "gross_profit": "gross profit",
     "operating_income": "operating income",
@@ -92,31 +81,42 @@ LABELS = {
     "operating_income_margin": "operating income",
 }
 IDENTITY_FIELDS = (
-    "issuer",
-    "taxonomy",
-    "concept",
-    "accession",
-    "start",
-    "end",
-    "instant",
-    "unit",
-    "scope",
-    "dimensions",
+    "issuer", "taxonomy", "concept", "accession", "start", "end", "instant", "unit", "scope", "dimensions",
 )
 
 
-def _parse(path: Path) -> list[dict[str, Any]]:
-    doc = json.loads(path.read_text())
-    out: list[dict[str, Any]] = []
+class SourceError(Exception):
+    """The source document is missing, unreadable or not a companyfacts payload."""
+
+
+def _stamp(row: dict[str, Any]) -> str:
+    stamp = str(row.get("acceptance") or "").strip()
+    if stamp:
+        return stamp if len(stamp) > 10 else f"{stamp}T00:00:00Z"
+    filed = str(row.get("filed") or "").strip()
+    return f"{filed}T00:00:00Z" if len(filed) == 10 else filed
+
+
+def _parse(path: Path) -> tuple[str, str, list[dict[str, Any]]]:
+    """Return (payload CIK, entity name, rows).  A bad source is an error."""
+    try:
+        doc = json.loads(path.read_text())
+    except (OSError, ValueError) as error:
+        raise SourceError(f"unreadable source {path.name}: {error}") from error
+    if not isinstance(doc, dict) or "facts" not in doc or "cik" not in doc:
+        raise SourceError(f"not a companyfacts payload: {path.name}")
+    cik = str(doc["cik"]).zfill(10)
+    name = str(doc.get("entityName") or doc.get("name") or "")
+    rows: list[dict[str, Any]] = []
     for namespace, tags in doc.get("facts", {}).items():
         if namespace not in ("us-gaap", "ifrs-full"):
             continue
         for tag, body in tags.items():
-            for unit, rows in body.get("units", {}).items():
-                for row in rows:
+            for unit, values in body.get("units", {}).items():
+                for row in values:
                     if row.get("form") != "10-K" or row.get("fp") != "FY":
                         continue
-                    out.append(
+                    rows.append(
                         {
                             "taxonomy": namespace,
                             "tag": tag,
@@ -126,33 +126,17 @@ def _parse(path: Path) -> list[dict[str, Any]]:
                             "instant": "start" not in row,
                             "value": Decimal(str(row["val"])),
                             "accn": row["accn"],
-                            "filed": row.get("filed", ""),
-                            "acceptance": row.get("acceptanceDateTime", ""),
+                            "stamp": _stamp(row),
                         }
                     )
-    return out
+    return cik, name, rows
 
 
 def _days(start: str, end: str) -> int:
     return (date.fromisoformat(end) - date.fromisoformat(start)).days
 
 
-def _acceptance(row: dict[str, Any]) -> str:
-    stamp = str(row.get("acceptance") or "")
-    if stamp:
-        return stamp[:10]
-    return str(row.get("filed") or "")
-
-
-def _accepted_by(row: dict[str, Any], cutoff: str) -> bool:
-    stamp = _acceptance(row)
-    if not stamp:
-        return False
-    return stamp < (date.fromisoformat(cutoff) + timedelta(days=1)).isoformat()
-
-
 def _percent(numerator: Decimal, denominator: Decimal) -> Decimal:
-    """Exact ratio times 100, two decimals, half away from zero."""
     if denominator == 0:
         raise ZeroDivisionError("zero denominator")
     raw = (numerator / denominator) * Decimal(100)
@@ -160,23 +144,21 @@ def _percent(numerator: Decimal, denominator: Decimal) -> Decimal:
     return (raw.copy_abs().quantize(CENT, rounding=ROUND_HALF_UP) * sign)
 
 
-def _find(rows: list[dict[str, Any]], tag: str, end: str, accn: str) -> list[dict[str, Any]]:
-    return [
-        row for row in rows
-        if row["tag"] == tag and row["end"] == end and row["accn"] == accn and row["unit"] == "USD"
-    ]
+def _rows_for(rows: list[dict[str, Any]], tag: str, end: str, accn: str) -> list[dict[str, Any]]:
+    return [row for row in rows if row["tag"] == tag and row["end"] == end and row["accn"] == accn]
 
 
 def _locate(rows: list[dict[str, Any]], tag: str, end: str, accn: str) -> tuple[Decimal, dict[str, Any]]:
-    """One fact by complete identity.  Ambiguity is an error, not a pick."""
-    hits = _find(rows, tag, end, accn)
+    """One fact by complete identity.  An incompatible unit is a failure."""
+    hits = _rows_for(rows, tag, end, accn)
     if not hits:
         raise LookupError(f"no fact {tag} {end} {accn}")
-    keys = {
-        (row["taxonomy"], row["start"], row["end"], row["instant"], row["unit"]) for row in hits
-    }
+    units = {row["unit"] for row in hits}
+    if units != {"USD"}:
+        raise ValueError(f"incompatible unit {tag} {end} {accn}: {sorted(units)}")
+    keys = {(row["taxonomy"], row["start"], row["end"], row["instant"], row["unit"]) for row in hits}
     if len(keys) > 1:
-        raise ValueError(f"ambiguous identity {tag} {end} {accn}: {len(keys)} contexts")
+        raise ValueError(f"ambiguous context {tag} {end} {accn}: {len(keys)} contexts")
     values = {row["value"] for row in hits}
     if len(values) > 1:
         raise ValueError(f"conflicting values {tag} {end} {accn}")
@@ -190,8 +172,21 @@ def _locate(rows: list[dict[str, Any]], tag: str, end: str, accn: str) -> tuple[
     return values.pop(), row
 
 
-def _expected_question(item: dict[str, Any], prior_end: str | None) -> str:
-    name = item["issuer"]
+def _chosen_accession(rows: list[dict[str, Any]], end: str) -> str | None:
+    """The accession the frozen rule chooses: latest stamp, then accession."""
+    stamps: dict[str, str] = {}
+    for row in rows:
+        if row["tag"] != "Assets" or row["end"] != end or row["unit"] != "USD":
+            continue
+        if not row["stamp"] or row["stamp"] >= CUTOFF_UTC:
+            continue
+        stamps[row["accn"]] = max(row["stamp"], stamps.get(row["accn"], ""))
+    if not stamps:
+        return None
+    return max(stamps, key=lambda accn: (stamps[accn], accn))
+
+
+def _expected_question(item: dict[str, Any], name: str, prior_end: str | None) -> str:
     end = item["period_end"]
     slot = item["slot"]
     if slot == "S1":
@@ -200,11 +195,10 @@ def _expected_question(item: dict[str, Any], prior_end: str | None) -> str:
         return f"What did {name} report as net income for the fiscal year ended {end}?"
     if slot == "S3":
         return f"What were {name}'s total assets at {end}?"
-    if slot == "S4":
+    if slot in ("S4", "S5"):
         label = LABELS.get(item["concept"], item["concept"].replace("_", " "))
-        return f"What did {name} report as {label} for the fiscal year ended {end}?"
-    if slot == "S5":
-        label = LABELS.get(item["concept"], item["concept"].replace("_", " "))
+        if slot == "S4":
+            return f"What did {name} report as {label} for the fiscal year ended {end}?"
         return f"What was {name}'s {label} margin, as {label} divided by revenue, for the fiscal year ended {end}?"
     if slot == "S6":
         return (
@@ -223,42 +217,35 @@ def _missing(identity: dict[str, Any]) -> list[str]:
     ]
 
 
-def _check_operands(
-    rows: list[dict[str, Any]],
-    item: dict[str, Any],
-    accn: str,
-    fail,
-) -> None:
+def _check_operands(rows: list[dict[str, Any]], item: dict[str, Any], accn: str, fail) -> None:
     operands = item.get("operands", [])
-    roles = [operand.get("role") for operand in operands]
-    if roles != list(SLOT_ROLES[item["slot"]]):
-        fail(item, "operand_role_mismatch", f"{roles}")
+    if [operand.get("role") for operand in operands] != list(SLOT_ROLES[item["slot"]]):
+        fail(item, "operand_role_mismatch", f"{[operand.get('role') for operand in operands]}")
         return
     values: list[Decimal] = []
     periods: list[tuple[str | None, str, bool]] = []
     for operand in operands:
-        op_identity = operand.get("identity", {})
-        missing = _missing(op_identity)
+        identity = operand.get("identity", {})
+        missing = _missing(identity)
         if missing:
             fail(item, "incomplete_provenance", "operand " + ",".join(missing))
             return
-        if op_identity.get("accession") != accn:
-            fail(item, "identity_mismatch", "operand from a different accession")
-            return
-        if op_identity.get("issuer") != item["cik"]:
-            fail(item, "identity_mismatch", "operand issuer differs")
+        if identity.get("accession") != accn or identity.get("issuer") != item["cik"]:
+            fail(item, "identity_mismatch", "operand accession or issuer differs")
             return
         try:
-            op_value, op_row = _locate(rows, op_identity["concept"], op_identity["end"], accn)
+            value, row = _locate(rows, identity["concept"], identity["end"], accn)
         except (LookupError, ValueError) as error:
             fail(item, "missing_fact", str(error))
             return
-        if op_value != Decimal(operand["value"]):
-            fail(item, "value_mismatch", f"operand {operand['value']} != {op_value}")
-        if (op_identity.get("start"), op_identity.get("instant")) != (op_row["start"], op_row["instant"]):
+        if value != Decimal(operand["value"]):
+            fail(item, "value_mismatch", f"operand {operand['value']} != {value}")
+        if (identity.get("start"), identity.get("instant"), identity.get("end")) != (row["start"], row["instant"], row["end"]):
             fail(item, "identity_mismatch", "operand period differs")
-        values.append(op_value)
-        periods.append((op_row["start"], op_row["end"], op_row["instant"]))
+        if identity.get("taxonomy") != row["taxonomy"] or identity.get("unit") != row["unit"]:
+            fail(item, "identity_mismatch", "operand taxonomy or unit differs")
+        values.append(value)
+        periods.append((row["start"], row["end"], row["instant"]))
     if len(values) != 2:
         return
     current, denominator = values
@@ -274,9 +261,10 @@ def _check_operands(
     else:
         if periods[0][1] != item["period_end"]:
             fail(item, "period_mismatch", "current operand is not the item period")
-        gap = _days(periods[1][1], periods[0][1])
-        if not DURATION_MIN <= gap <= DURATION_MAX:
-            fail(item, "period_mismatch", f"prior gap {gap}d")
+        if not DURATION_MIN <= _days(periods[1][1], periods[0][1]) <= DURATION_MAX:
+            fail(item, "period_mismatch", f"prior gap {_days(periods[1][1], periods[0][1])}d")
+        if operands[0]["identity"]["concept"] != item["tag"]:
+            fail(item, "operand_role_mismatch", "current operand concept differs from item tag")
         if operands[1]["identity"]["concept"] != item["tag"]:
             fail(item, "operand_role_mismatch", "prior concept differs from item tag")
     if denominator == 0:
@@ -300,33 +288,39 @@ def verify(
     manifest_path: str | None = None,
 ) -> dict[str, Any]:
     sources = {issuer["cik"]: root / issuer["source"] for issuer in cohort["issuers"]}
-    cutoff = cohort.get("cutoff", DEFAULT_CUTOFF)
-    cache: dict[str, list[dict[str, Any]]] = {}
+    cache: dict[str, tuple[str, str, list[dict[str, Any]]]] = {}
     problems: list[dict[str, str]] = []
-    certified = 0
-    uncertified: dict[str, int] = {}
+    consistency: dict[str, int] = {}
+    consistent = 0
+    operand_evidence_missing = 0
     manifest, manifest_state = load_manifest(root, cohort, manifest_path)
 
     def fail(item: dict[str, Any], kind: str, detail: str) -> None:
         problems.append({"id": item.get("id", "?"), "kind": kind, "detail": detail})
 
-    def uncertified_for(reason: str) -> None:
-        uncertified[reason] = uncertified.get(reason, 0) + 1
-
     for item in cohort["items"]:
         cik = item["cik"]
-        before = len(problems)
-        if cik not in cache:
-            cache[cik] = _parse(sources[cik])
-        rows = cache[cik]
         accn = item["accession"]
+        before = len(problems)
 
+        if cik not in cache:
+            try:
+                cache[cik] = _parse(sources[cik])
+            except SourceError as error:
+                fail(item, "source_unreadable", str(error))
+                consistency["source_unreadable"] = consistency.get("source_unreadable", 0) + 1
+                continue
+        payload_cik, payload_name, rows = cache[cik]
+        if payload_cik != cik:
+            fail(item, "source_issuer_mismatch", f"{payload_cik} != {cik}")
+
+        expected_tag = CONCEPT_TAGS.get((item["slot"], item.get("concept")), ())
         if item.get("class") != SLOT_CLASS.get(item["slot"]):
             fail(item, "slot_class_mismatch", f"{item['slot']} {item.get('class')}")
-        if item.get("concept") not in SLOT_CONCEPTS.get(item["slot"], ()):
-            fail(item, "slot_concept_mismatch", f"{item['slot']} {item.get('concept')}")
-        if item.get("tag") not in SLOT_TAGS.get(item["slot"], ()):
-            fail(item, "slot_tag_mismatch", f"{item['slot']} {item.get('tag')}")
+        if not expected_tag:
+            fail(item, "concept_mismatch", f"{item['slot']} {item.get('concept')}")
+        elif item.get("tag") not in expected_tag:
+            fail(item, "concept_tag_mismatch", f"{item.get('concept')} with {item.get('tag')}")
         expected_unit = "USD" if item.get("class") == "lookup" else "percent"
         if item.get("unit") != expected_unit:
             fail(item, "unit_mismatch", f"{item.get('unit')} != {expected_unit}")
@@ -335,63 +329,73 @@ def verify(
             value, row = _locate(rows, item["tag"], item["period_end"], accn)
         except (LookupError, ValueError) as error:
             fail(item, "missing_fact", str(error))
-            uncertified_for("missing_fact")
             continue
 
-        if not _accepted_by(row, cutoff):
-            fail(item, "accession_after_cutoff", f"{accn} accepted {_acceptance(row) or 'unknown'}")
-        if (row["start"], row["end"], row["instant"]) != (
-            item.get("period_start"), item.get("period_end"), item.get("instant")
-        ):
-            fail(item, "identity_mismatch", f"{row['start']}..{row['end']} instant={row['instant']}")
+        if not row["stamp"] or row["stamp"] >= CUTOFF_UTC:
+            fail(item, "accession_after_cutoff", f"{accn} accepted {row['stamp'] or 'unknown'}")
+        if _chosen_accession(rows, item["period_end"]) != accn:
+            fail(item, "accession_not_chosen", f"{accn} is not the latest accepted accession")
 
         identity = item.get("identity", {})
         missing = _missing(identity)
         if missing:
             fail(item, "incomplete_provenance", ",".join(missing))
         else:
-            if identity.get("accession") != accn:
-                fail(item, "identity_mismatch", "identity accession differs")
-            if identity.get("concept") != item["tag"]:
-                fail(item, "identity_mismatch", "identity concept differs from tag")
-            if identity.get("issuer") != cik:
-                fail(item, "identity_mismatch", "identity issuer differs")
-            if identity.get("taxonomy") != row["taxonomy"] or identity.get("unit") != row["unit"]:
-                fail(item, "identity_mismatch", "identity taxonomy or unit differs")
-            if identity.get("start") != row["start"] or identity.get("instant") != row["instant"]:
-                fail(item, "identity_mismatch", "identity period or instant differs")
+            expected = {
+                "issuer": payload_cik,
+                "taxonomy": row["taxonomy"],
+                "concept": item["tag"],
+                "accession": accn,
+                "start": row["start"],
+                "end": row["end"],
+                "instant": row["instant"],
+                "unit": row["unit"],
+            }
+            for field, wanted in expected.items():
+                if identity.get(field) != wanted:
+                    fail(item, "identity_mismatch", f"identity {field}: {identity.get(field)!r} != {wanted!r}")
+            if (identity.get("scope"), identity.get("dimensions")) != UNAVAILABLE_SCOPE:
+                fail(item, "scope_claim_not_supported", "scope cannot be verified from the payload")
+        if (item.get("scope"), item.get("dimensions")) != UNAVAILABLE_SCOPE:
+            fail(item, "scope_claim_not_supported", "item claims a verified scope")
 
         if item.get("class") == "lookup":
             if Decimal(str(item["value"])) != value:
                 fail(item, "value_mismatch", f"{item['value']} != {value}")
         else:
             _check_operands(rows, item, accn, fail)
+            evidence = [bool(operand.get("evidence")) for operand in item.get("operands", [])]
+            if not all(evidence) or len(evidence) != 2:
+                operand_evidence_missing += 1
 
         prior_end = None
-        if item["slot"] == "S6" and item.get("operands") and len(item["operands"]) == 2:
+        if item["slot"] == "S6" and len(item.get("operands", [])) == 2:
             prior_end = str(item["operands"][1].get("identity", {}).get("end") or "")
         try:
-            expected_question = _expected_question(item, prior_end)
+            expected_question = _expected_question(item, payload_name, prior_end)
         except ValueError as error:
             fail(item, "question_mismatch", str(error))
         else:
             if item.get("question") != expected_question:
-                fail(item, "question_mismatch", "question does not match the slot template")
+                fail(item, "question_mismatch", "question does not match the source issuer and slot template")
 
-        certified_here, evidence_reason = verify_evidence(root, item, manifest, value)
-        if not certified_here:
-            uncertified_for(evidence_reason)
-            if evidence_reason in PROBLEM_KINDS:
-                fail(item, evidence_reason, "sealed evidence did not verify")
-            if evidence_reason in NO_SCOPE_REASONS:
-                uncertified_for("scope_unverified")
-        if certified_here and len(problems) == before:
-            certified += 1
+        ok, reason = extract_consistency(root, item, manifest, value)
+        consistency[reason] = consistency.get(reason, 0) + 1
+        if ok:
+            consistent += 1
+        elif reason in INCONSISTENT_KINDS:
+            fail(item, reason, "extract is not consistent")
+        assert before <= len(problems)
 
     return {
         "items_total": len(cohort["items"]),
-        "certified": certified,
-        "uncertified_by_reason": dict(sorted(uncertified.items())),
+        "certified": 0,
+        "certification_status": "disabled" if not CERTIFICATION_ENABLED else "enabled",
+        "certification_reason": "no trusted manifest commitment and no source binding",
+        "certification_requirements": list(CERTIFICATION_REQUIREMENTS),
+        "extract_consistency": {"consistent": consistent, "by_reason": dict(sorted(consistency.items()))},
+        "derived_operand_evidence_missing": operand_evidence_missing,
+        "uncertified_by_reason": {"certification_disabled": len(cohort["items"])},
         "problem_count": len(problems),
         "problems": problems,
         "evidence_manifest": manifest_state,
