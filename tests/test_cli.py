@@ -224,6 +224,27 @@ def test_serve_accepts_an_initialised_empty_database(cli_db, monkeypatch):
     assert health["evidence"] == 0
 
 
+def test_genuine_old_schema_database_is_accepted_and_migrated(tmp_path, monkeypatch):
+    """A real database at migration 001 passes the probe and is migrated on open."""
+    from atlas.storage.db import Database
+    from atlas.storage.migrations import LATEST_VERSION
+
+    path = str(tmp_path / "old-schema.db")
+    database = Database(path)
+    assert database.migrate(target=1) == [1]
+    assert database.schema_version() == 1
+    database.close()
+
+    health = _serve_health(path, monkeypatch, ["serve", "--db-path", path])
+    assert health["database"] == path
+
+    connection = sqlite3.connect(path)
+    try:
+        assert connection.execute("SELECT MAX(version) FROM schema_migration").fetchone()[0] == LATEST_VERSION
+    finally:
+        connection.close()
+
+
 def _spawn_mcp(*argv: str):
     """Start `atlas ... mcp` as a real subprocess, the way an MCP client does."""
     process = subprocess.Popen(
@@ -382,6 +403,37 @@ def test_a_rejected_database_is_left_byte_for_byte_unchanged(tmp_path, capsys):
     assert not (tmp_path / "foreign.db-shm").exists()
 
 
+def test_a_rejected_wal_database_keeps_its_content(tmp_path, capsys):
+    """A rejected WAL-mode database keeps its rows, tables, journal mode and main bytes.
+
+    The contract is about the database, not the directory: SQLite may create ``-wal`` and
+    ``-shm`` coordination files beside a WAL-mode database, and Atlas leaves them alone.
+    """
+    foreign = tmp_path / "foreign-wal.db"
+    writer = sqlite3.connect(foreign)
+    try:
+        writer.execute("PRAGMA journal_mode=WAL")
+        writer.execute("CREATE TABLE unrelated (id INTEGER PRIMARY KEY, note TEXT)")
+        writer.execute("INSERT INTO unrelated (note) VALUES ('keep me')")
+        writer.commit()
+        assert writer.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+        before = foreign.read_bytes()
+
+        assert main(["serve", "--db-path", str(foreign)]) == 2
+        captured = capsys.readouterr()
+        assert "Atlas database" in captured.err
+        assert "Traceback" not in captured.err
+
+        assert foreign.read_bytes() == before
+        assert writer.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+        assert writer.execute("SELECT note FROM unrelated").fetchall() == [("keep me",)]
+        assert writer.execute(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table'"
+        ).fetchone()[0] == 1
+    finally:
+        writer.close()
+
+
 def test_positive_schema_version_alone_is_not_an_atlas_identity(tmp_path, capsys):
     """A foreign database with its own schema_migration ledger must still be refused."""
     impostor = tmp_path / "impostor.db"
@@ -400,6 +452,64 @@ def test_positive_schema_version_alone_is_not_an_atlas_identity(tmp_path, capsys
     assert "not an Atlas database" in captured.err
     assert "Traceback" not in captured.err
     assert _fingerprint(impostor) == before
+
+
+def test_lookalike_with_correct_migration_names_is_rejected_before_opening(tmp_path, capsys):
+    """Right table names and right migration name are not enough: the columns must match."""
+    from atlas.storage.migrations import MIGRATIONS
+
+    impostor = tmp_path / "impostor-structured.db"
+    connection = sqlite3.connect(impostor)
+    connection.execute(
+        "CREATE TABLE schema_migration (version INTEGER PRIMARY KEY, name TEXT NOT NULL, "
+        "applied_at TEXT NOT NULL)"
+    )
+    connection.execute("INSERT INTO schema_migration VALUES (1, ?, '2026-01-01')", (MIGRATIONS[0].name,))
+    connection.execute("CREATE TABLE issuer (id INTEGER)")
+    connection.execute("CREATE TABLE evidence (id INTEGER)")
+    connection.commit()
+    connection.close()
+    before = _fingerprint(impostor)
+
+    assert main(["serve", "--db-path", str(impostor)]) == 2
+    captured = capsys.readouterr()
+    assert "not an Atlas database" in captured.err
+    assert "Traceback" not in captured.err
+
+    # Rejected before any ordinary open, so nothing was migrated and nothing was added.
+    assert _fingerprint(impostor) == before
+    connection = sqlite3.connect(impostor)
+    try:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table'"
+        ).fetchone()[0] == 3
+    finally:
+        connection.close()
+
+
+@pytest.mark.parametrize("value", ["'invalid'", "NULL", "1.5"])
+def test_malformed_migration_versions_exit_with_status_two(tmp_path, capsys, value):
+    """Textual, null and fractional migration versions are rejected, never coerced."""
+    impostor = tmp_path / "malformed-ledger.db"
+    connection = sqlite3.connect(impostor)
+    connection.execute(
+        "CREATE TABLE schema_migration (version INTEGER, name TEXT NOT NULL, "
+        "applied_at TEXT NOT NULL)"
+    )
+    connection.execute(
+        "INSERT INTO schema_migration (version, name, applied_at) "
+        f"VALUES ({value}, 'phase1_foundation', '2026-01-01')"
+    )
+    connection.execute("CREATE TABLE issuer (issuer_id TEXT PRIMARY KEY)")
+    connection.execute("CREATE TABLE evidence (evidence_id TEXT PRIMARY KEY)")
+    connection.commit()
+    connection.close()
+
+    assert main(["serve", "--db-path", str(impostor)]) == 2
+    captured = capsys.readouterr()
+    assert "error:" in captured.err
+    assert "migration ledger is malformed" in captured.err
+    assert "Traceback" not in captured.err
 
 
 def test_unreadable_database_exits_with_status_two(tmp_path, monkeypatch, capsys):
@@ -443,3 +553,16 @@ def test_corrupt_database_with_a_valid_header_exits_with_status_two(tmp_path, ca
     assert "error:" in captured.err
     assert "not a readable Atlas database" in captured.err
     assert "Traceback" not in captured.err
+
+
+def test_open_failures_use_the_structured_error_with_json(tmp_path, capsys):
+    """A filesystem failure while opening --db is reported as JSON when --json is set."""
+    blocker = tmp_path / "blocker"
+    blocker.write_text("not a directory")
+    db_arg = str(blocker / "atlas.db")
+
+    assert main(["--json", "--db", db_arg, "stats"]) == 2
+    payload = json.loads(capsys.readouterr().err)
+    assert payload["code"] == "storage_error"
+    assert payload["message"] == "cannot open database"
+    assert payload["context"]["path"] == db_arg
