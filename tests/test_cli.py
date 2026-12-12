@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import io
 import json
+import sqlite3
+import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -13,6 +17,7 @@ FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 RESTATEMENT = str(FIXTURES / "sec_restatement")
 MARKET_CSV = str(FIXTURES / "market" / "aapl_split_bars.csv")
 RESTATEMENT_CIK = "1999999"
+APPLE_CIK = "320193"
 
 
 @pytest.fixture()
@@ -159,3 +164,109 @@ def test_demo_defaults_to_its_own_database(tmp_path, monkeypatch, capsys):
     assert main(["demo", "--keep"]) == 0
     capsys.readouterr()
     assert (tmp_path / "var" / "demo" / "atlas-demo.db").is_file()
+
+
+# --------------------------------------------------------------------------- #
+# --db-path must select the database for serve and mcp
+# --------------------------------------------------------------------------- #
+@pytest.fixture()
+def apple_db(tmp_path, capsys):
+    """A database that contains the demonstration issuer (Apple, CIK 320193)."""
+    path = str(tmp_path / "apple.db")
+    assert main(["--db", path, "init"]) == 0
+    assert main(["--db", path, "sec", "sync", "--cik", APPLE_CIK,
+                 "--offline", str(FIXTURES / "sec")]) == 0
+    capsys.readouterr()
+    return path
+
+
+def _serve_health(apple_db, monkeypatch, argv):
+    """Run `serve` with uvicorn replaced, so the mounted app can answer /api/health."""
+    import uvicorn
+    from fastapi.testclient import TestClient
+
+    health: dict = {}
+
+    def fake_run(app, **kwargs):  # noqa: ARG001 - only the app is needed
+        health.update(TestClient(app).get("/api/health").json())
+
+    monkeypatch.setattr(uvicorn, "run", fake_run)
+    assert main(argv) == 0
+    return health
+
+
+def test_serve_honours_db_path(apple_db, tmp_path, monkeypatch, capsys):
+    unused = str(tmp_path / "unused.db")
+    health = _serve_health(apple_db, monkeypatch, ["--db", unused, "serve", "--db-path", apple_db])
+    assert apple_db in capsys.readouterr().err
+    assert health["database"] == apple_db
+    assert health["issuers"] > 0
+    assert health["evidence"] > 0
+
+
+def test_serve_keeps_global_db_without_db_path(apple_db, monkeypatch):
+    health = _serve_health(apple_db, monkeypatch, ["--db", apple_db, "serve"])
+    assert health["database"] == apple_db
+    assert health["issuers"] > 0
+
+
+def _mcp_payload(messages: list[dict]) -> str:
+    return "\n".join(json.dumps(message) for message in messages) + "\n"
+
+
+def test_mcp_honours_db_path(apple_db, tmp_path, monkeypatch):
+    from atlas.mcp.protocol import PROTOCOL_VERSION
+
+    unused = str(tmp_path / "unused.db")
+    messages = [
+        {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+         "params": {"protocolVersion": PROTOCOL_VERSION, "capabilities": {},
+                    "clientInfo": {"name": "pytest", "version": "1"}}},
+        {"jsonrpc": "2.0", "method": "notifications/initialized"},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+         "params": {"name": "search_companies", "arguments": {"q": "Apple"}}},
+    ]
+    stdout = io.StringIO()
+    monkeypatch.setattr(sys, "stdin", io.StringIO(_mcp_payload(messages)))
+    monkeypatch.setattr(sys, "stdout", stdout)
+    assert main(["--db", unused, "mcp", "--db-path", apple_db]) == 0
+
+    # A tools/call runs on the server's worker pool, so its reply can land just
+    # after serve() returns. Wait for it instead of depending on process exit.
+    payload = None
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline and payload is None:
+        for line in stdout.getvalue().splitlines():
+            try:
+                response = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if response.get("id") == 2 and "result" in response:
+                payload = response["result"]["structuredContent"]
+        if payload is None:
+            time.sleep(0.02)
+    assert payload is not None, stdout.getvalue()
+    assert payload["count"] >= 1
+    assert any("Apple" in (item.get("legal_name") or "") for item in payload["items"])
+
+
+def test_db_path_must_exist_and_be_an_atlas_database(tmp_path, capsys):
+    unused = str(tmp_path / "unused.db")
+    missing = str(tmp_path / "absent.db")
+    assert main(["--db", unused, "serve", "--db-path", missing]) == 2
+    assert "database does not exist" in capsys.readouterr().err
+    assert main(["--db", unused, "mcp", "--db-path", missing]) == 2
+    assert "database does not exist" in capsys.readouterr().err
+
+    text_file = tmp_path / "notes.txt"
+    text_file.write_text("not a database")
+    assert main(["serve", "--db-path", str(text_file)]) == 2
+    assert "not a SQLite database" in capsys.readouterr().err
+
+    foreign = tmp_path / "foreign.db"
+    connection = sqlite3.connect(foreign)
+    connection.execute("CREATE TABLE unrelated (id INTEGER PRIMARY KEY)")
+    connection.commit()
+    connection.close()
+    assert main(["mcp", "--db-path", str(foreign)]) == 2
+    assert "not an Atlas database" in capsys.readouterr().err

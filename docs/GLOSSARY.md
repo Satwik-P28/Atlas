@@ -8,7 +8,7 @@ data). Definitions are kept consistent with
 [`docs/examples/POINT_IN_TIME.md`](examples/POINT_IN_TIME.md) and
 [`docs/examples/CERTIFICATE_WALKTHROUGH.md`](examples/CERTIFICATE_WALKTHROUGH.md).
 
-For the closed registry of 32 canonical concepts, see [`CONCEPTS.md`](CONCEPTS.md).
+For the closed registry of 33 canonical concepts, see [`CONCEPTS.md`](CONCEPTS.md).
 
 ## Quick reference
 

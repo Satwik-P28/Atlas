@@ -32,7 +32,9 @@ atlas demo --db-path var/demo.db
 python -m pytest
 ```
 
-Some optional research tests may skip with this minimal installation. For frontend work, install Node.js 22 and run:
+Some optional research tests may skip with this minimal installation. A source checkout has no
+terminal UI until `web` is built; `atlas serve` then prints `no built frontend found` and serves the
+API only. For frontend work, install Node.js 22 and run:
 
 ```bash
 cd web

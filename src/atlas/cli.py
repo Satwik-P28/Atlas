@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, Callable, Sequence
 
 from .core.concepts import CONCEPTS, DERIVATIONS, concept_metadata
-from .core.errors import AtlasError, MissingDataError, ValidationError
+from .core.errors import AtlasError, MissingDataError, StorageError, ValidationError
 from .core.ids import normalize_cik
 from .dependencies import DependencyIndex
 from .core.temporal import AsOfMode, Availability, availability_from_date, availability_from_instant, iso, iso_date, utcnow
@@ -1226,6 +1226,52 @@ def cmd_verify_certificate(_db: Database | None, args: argparse.Namespace) -> in
     return 1
 
 
+#: Commands whose ``--db-path`` must name an existing database. They never create one: a
+#: typo must fail loudly instead of serving an empty database.
+DB_PATH_COMMANDS = ("serve", "mcp")
+
+
+def _resolve_db_path(args: argparse.Namespace) -> str:
+    """Resolve the database path. A command-level ``--db-path`` overrides the global ``--db``."""
+    if getattr(args, "command", None) in DB_PATH_COMMANDS:
+        override = getattr(args, "db_path", None)
+        if override:
+            return str(override)
+    return str(args.db or DEFAULT_DB)
+
+
+def _require_database_file(path: str) -> None:
+    """Refuse a path that does not exist, is not a file, or is not a SQLite database."""
+    target = Path(path)
+    if not target.exists():
+        raise StorageError(
+            "database does not exist",
+            path=str(target),
+            fix="create it with `atlas --db <path> init` or point --db-path at an existing database",
+        )
+    if not target.is_file():
+        raise StorageError("database path is not a file", path=str(target))
+    with target.open("rb") as handle:
+        header = handle.read(16)
+    if header != b"SQLite format 3\x00":
+        raise StorageError("file is not a SQLite database", path=str(target))
+
+
+def _require_atlas_database(path: str) -> None:
+    """Refuse a SQLite file that Atlas has never migrated."""
+    probe = Database(path, create=False)
+    try:
+        version = probe.schema_version()
+    finally:
+        probe.close()
+    if version == 0:
+        raise StorageError(
+            "file is not an Atlas database",
+            path=path,
+            fix="create it with `atlas --db <path> init`",
+        )
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -1250,8 +1296,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         except (OSError, json.JSONDecodeError, AtlasError) as exc:
             print(json.dumps({"error": str(exc)}) if args.json else f"error: {exc}", file=sys.stderr)
             return 2
-    db_arg = args.db or DEFAULT_DB
+    db_arg = _resolve_db_path(args)
+    strict_path = getattr(args, "command", None) in DB_PATH_COMMANDS and bool(
+        getattr(args, "db_path", None)
+    )
     try:
+        if strict_path:
+            _require_database_file(db_arg)
+            _require_atlas_database(db_arg)
         db = Database(db_arg) if getattr(args, "command", None) == "migrate" else open_database(db_arg)
     except AtlasError as exc:
         print(json.dumps(exc.to_dict()) if args.json else f"error: {exc}", file=sys.stderr)

@@ -79,7 +79,7 @@ proxy; Atlas provides no authentication.
 export ATLAS_SEC_USER_AGENT='YourApp/1.0 you@example.com'
 atlas --db var/atlas.db sec sync --cik 0000320193
 atlas --db var/atlas.db sec filings --cik 0000320193
-atlas --db var/atlas.db facts --cik 0000320193 --concept revenue --as-of 2026-11-01 --json
+atlas --db var/atlas.db --json facts --cik 0000320193 --concept revenue --as-of 2026-11-01
 ```
 
 SEC access requires an identifying user agent and stays within SEC fair-access limits. Point-in-time
@@ -95,6 +95,9 @@ arithmetic and compares bound evidence against pinned bytes:
 atlas verify-certificate --manifest artifacts/focus_source_manifest.json \
   --snapshots var/focus/snapshots --strict certificate.json
 ```
+
+`var/focus/snapshots` is written by `make focus-corpus` (section 7). It does not exist after a
+clean install, and `--snapshots` refuses a missing directory; run `make focus-corpus` first.
 
 The result is one of `SOURCE_VERIFIED`, `ARITHMETIC_VERIFIED`, `SOURCE_UNVERIFIED` or `INVALID`.
 `ARITHMETIC_VERIFIED` means the arithmetic is consistent but the inputs themselves are unproven — a

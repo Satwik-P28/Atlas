@@ -154,7 +154,7 @@ deps:
 	$(BIN)/atlas --db $(DB) deps
 
 terminal-data:
-	$(PY) scripts/build_terminal_db.py --db $(DB) --force
+	$(BIN)/python scripts/build_terminal_db.py --db $(DB) --force
 
 serve:
 	$(BIN)/atlas --db $(DB) serve --port 8000
