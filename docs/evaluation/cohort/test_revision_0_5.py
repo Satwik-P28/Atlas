@@ -176,25 +176,27 @@ def test_the_question_name_is_bound_to_the_source_payload(tmp_path) -> None:
 
 def test_the_item_accession_must_be_the_chosen_one(tmp_path) -> None:
     rows = base_rows() + [
-        fact("Assets", None, "2025-12-31", 5600, accn="A-26", filed="2026-06-01"),
-        fact("Revenues", "2025-01-01", "2025-12-31", 1150, accn="A-26", filed="2026-06-01"),
-        fact("NetIncomeLoss", "2025-01-01", "2025-12-31", 610, accn="A-26", filed="2026-06-01"),
-        fact("GrossProfit", "2025-01-01", "2025-12-31", 460, accn="A-26", filed="2026-06-01"),
+        fact("Assets", None, "2024-12-31", 5600, accn="A-26", filed="2026-06-01"),
+        fact("Revenues", "2023-01-01", "2023-12-31", 1000, accn="A-26", filed="2026-06-01"),
+        fact("Revenues", "2024-01-01", "2024-12-31", 1150, accn="A-26", filed="2026-06-01"),
+        fact("NetIncomeLoss", "2024-01-01", "2024-12-31", 610, accn="A-26", filed="2026-06-01"),
+        fact("GrossProfit", "2024-01-01", "2024-12-31", 460, accn="A-26", filed="2026-06-01"),
     ]
     root, cohort = cohort_for(tmp_path, rows)
     item = json.loads(json.dumps(next(row for row in cohort["items"] if row["slot"] == "S3")))
     assert item["accession"] == "A-26"
     item["accession"] = "A-25"
     item["identity"]["accession"] = "A-25"
-    item["value"] = "5500"
+    item["value"] = "5000"
     result = verify_one(root, cohort, item)
     assert "accession_not_chosen" in kinds(result)
 
 
-def test_same_day_filings_are_ordered_by_full_timestamp() -> None:
+def test_same_day_filings_are_ordered_by_time_not_by_accession() -> None:
+    """The later instant wins even when its accession sorts first (GT-R4-B2)."""
     facts = rules.normalise(
         {"facts": {"us-gaap": {"Revenues": {"units": {"USD": [
-            {"start": "2024-01-01", "end": "2024-12-31", "val": 1100, "accn": "A-25",
+            {"start": "2024-01-01", "end": "2024-12-31", "val": 1100, "accn": "Z-25",
              "filed": "2026-02-01", "acceptanceDateTime": "2026-02-01T10:00:00Z", "form": "10-K", "fp": "FY"},
             {"start": "2024-01-01", "end": "2024-12-31", "val": 1200, "accn": "A-26",
              "filed": "2026-02-01", "acceptanceDateTime": "2026-02-01T14:00:00Z", "form": "10-K", "fp": "FY"},
