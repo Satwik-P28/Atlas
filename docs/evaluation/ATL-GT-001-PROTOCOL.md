@@ -1,6 +1,8 @@
-# ATL-GT-001 -- part 4: prospective protocol with splits, revision 0.6
+# ATL-GT-001 -- part 4: prospective protocol with splits, revision 0.7
 
 Part of [the plan](ATL-GT-001-EVALUATION-DATA-PLAN.md). Revision 0.2 repairs GT-B8 and GT-B9. The binding eligibility, split, period, replacement and denominator rule is [the validation cohort specification](ATL-GT-001-VALIDATION-COHORT.md) section 2. This document adds no competing rule.
+
+Revision 0.7 is a methodology amendment for the GT-M review. No outcome has been observed and nothing was acquired, so the three blocking gaps are closed while they are still cheap. Section 4.1.3 turns the validation split into one stated decision function: it stops on an evidence-integrity failure or an unacceptable label or yield record, sizes confirmation from the validation nuisance estimates, and never treats a null or negative validation difference as a verdict. The confirmation size has one binding policy in section 2 of the validation specification: a floor of 288 items, a deterministic recalculation, an approved ceiling of 768 items and 128 issuers, and a stopping rule for insufficient yield. Section 4.6 freezes the comparator before any scored run: identity, configuration, documents, tools, budgets, retries, answer format, scoring and the selection rule. Section 4.7 prespecifies small-cluster sensitivity analyses and states the complete two-sided power expression. The human-review packet now withholds the mechanical value until the reviewer has recorded an independent extraction, and it separates the scored frame from the diagnostic frame. Revision 0.7 changes no estimator, no cohort rule, no eligibility policy, no test, no historical report, seal or fixture and no certification boundary. Budget spent is $0.
 
 Revision 0.4 repairs the statistical finding GT-R2-B6. The primary comparison is now cluster-robust, with an issuer-cluster 95% interval; ordinary item-level exact McNemar is a descriptive secondary analysis only. The power calculation has committed code in `docs/evaluation/stats/power_calc.py`; the meaning of the ICC and a sensitivity table over discordance and ICC are stated; the planning alternative is separated from the alternative used for the detectable effect; the 233.1-pair and 407.9-item inversion is replaced by 227.6 effective pairs, 398.3 items, and 402 items after rounding up to whole issuers; and the sentence that forbade reporting an observed 10-point estimate is replaced. Revision 0.4 is offline code and documentation work only. Eligibility, rank, split membership, period, replacement and denominators are unchanged from revision 0.2. No historical pilot result, seal, manifest or fixture was touched, no filing was fetched, no gold was certified and no Atlas evaluation was run.
 
@@ -30,7 +32,9 @@ The assumed ICC, rho, is the intra-issuer correlation of d inside one issuer. It
 | --- | --- | --- | --- | --- |
 | Development | 50 | 300 | build and debug; descriptive only | none claimed |
 | Validation | 28 | 168 | one gate check; estimate discordance and ICC | about 15.1 points |
-| Confirmation | 48 | 288 | one scored run, reported whatever it shows | about 11.7 points |
+| Confirmation | C / 6, at least 48 | C, at least 288 | one scored run, reported whatever it shows | about 11.7 points at 288 items, recomputed at C |
+
+C is fixed by one policy, in section 2 of the validation specification. The floor is 288 items. The size is recomputed from the validation nuisance estimates inside an approved ceiling of 768 items and 128 issuers, and a requirement above that ceiling stops the process.
 
 Assumptions: two-sided alpha 0.05, power 0.80, six items per issuer, rho 0.15 so DE 1.75, and total discordance s = p10 + p01 = 0.30. The two detectable-effect figures are conditional planning approximations, not detection thresholds: an observed effect smaller than the figure can still occur, and it is reported with its interval.
 
@@ -40,12 +44,12 @@ Assumptions: two-sided alpha 0.05, power 0.80, six items per issuer, rho 0.15 so
 
 Two alternatives are kept apart.
 
-- **Planning alternative, for sample size only.** s = 0.30 and delta = 0.10, so p10 = 0.20, p01 = 0.10 and the asymmetry share p10 / s is 2/3. With item variance v = (s - delta^2) / n and SE = sqrt(DE v), the requirement is n = DE (z_a + z_b)^2 (s - delta^2) / delta^2 = 398.3 items, that is 66.4 issuers. Round up to whole issuers of six: **67 issuers, 402 items**. Recruitment is rounded to **70 issuers, 420 items**. Power at 402 items is 0.804.
-- **Detectable-effect alternative.** s stays at 0.30 and delta varies, so p10 = (s + delta) / 2, p01 = (s - delta) / 2 and the asymmetry share varies. Then delta = sqrt((z_a + z_b)^2 DE s / (n + (z_a + z_b)^2 DE)). At 168 items this gives 15.1 points; at 288 items 11.7 points. Power is Phi(delta / SE - z), an approximate normal-theory power for the positive alternative. The opposite-tail rejection probability is omitted; it is negligible near the planning point, so the figures stand, but this is not exact two-sided test power.
+- **Planning alternative, for sample size only.** s = 0.30 and delta = 0.10, so p10 = 0.20, p01 = 0.10 and the asymmetry share p10 / s is 2/3. With item variance v = (s - delta^2) / n and SE = sqrt(DE v), the requirement is n = DE (z_a + z_b)^2 (s - delta^2) / delta^2 = 398.3 items, that is 66.4 issuers. Round up to whole issuers of six: **67 issuers, 402 items**. Power at 402 items is 0.804 under either power expression. The **420-item** figure is a power illustration, not a recruitment target: 420 items give 0.8204 under the planning alternative, and section 2 of the validation specification fixes the size actually acquired.
+- **Detectable-effect alternative.** s stays at 0.30 and delta varies, so p10 = (s + delta) / 2, p01 = (s - delta) / 2 and the asymmetry share varies. Then delta = sqrt((z_a + z_b)^2 DE s / (n + (z_a + z_b)^2 DE)). At 168 items this gives 15.1 points; at 288 items 11.7 points. Power is the complete two-sided expression Phi(delta / SE - z) + Phi(-delta / SE - z), an approximate normal-theory calculation with no exactness claimed. `power_two_sided` returns it and `power` returns the upper term alone. The second term is the opposite tail: at 420 items under the planning alternative it is 6.6e-5, so both expressions agree to four decimals there.
 
 A fixed total discordance and a fixed asymmetry share cannot both hold while delta varies. Revision 0.3 fixed both, which is why its figures did not follow from its own model.
 
-Revision 0.2 and 0.3 printed 233.1 effective pairs and, by multiplying by 1.75, 407.9 items. No committed code reproduces those estimates, and they are recorded here as superseded planning estimates, not as mathematically impossible ones. The calculation above gives 227.6 effective pairs and 398.3 items, and the 402 items printed here are that number rounded up to 67 whole issuers. The 420-item recruitment target covers the reference scenario and that rounding. It does not cover the sensitivity range: three of the nine sensitivity conditions need more than 420 items, and the largest needs 768.
+Revision 0.2 and 0.3 printed 233.1 effective pairs and, by multiplying by 1.75, 407.9 items. No committed code reproduces those estimates, and they are recorded here as superseded planning estimates, not as mathematically impossible ones. The calculation above gives 227.6 effective pairs and 398.3 items, and the 402 items printed here are that number rounded up to 67 whole issuers. The 420-item illustration covers the reference scenario and that rounding; it is not a recruitment target. It does not cover the sensitivity range: three of the nine sensitivity conditions need more than 420 items, and the largest needs 768.
 
 Revision 0.3 also printed 15.5 and 11.9 points, and revision 0.2 printed 12 and 9. Those figures are retired. The reproducible calculation gives 15.1 and 11.7 under the convention stated above. All of them were planning approximations, never detection thresholds.
 
@@ -65,18 +69,37 @@ Revision 0.3 also printed 15.5 and 11.9 points, and revision 0.2 printed 12 and 
 | 0.40 | 0.15 | 1.75 | 17.4 | 13.5 | 306.1 | 540 | 90 |
 | 0.40 | 0.30 | 2.50 | 20.5 | 16.0 | 306.1 | 768 | 128 |
 
-The table is a range, not a guarantee. Three conditions need more than the 420 recruited items: 0.30 with rho 0.30 needs 570, 0.40 with rho 0.15 needs 540, and 0.40 with rho 0.30 needs 768. Only the reference row at 0.30 and rho 0.15 sits at 402, inside 420.
+The table is a range, not a guarantee. Three conditions need more than 420 items: 0.30 with rho 0.30 needs 570, 0.40 with rho 0.15 needs 540, and 0.40 with rho 0.30 needs 768. The planning grid runs to s 0.40 and rho 0.30, so 768 is the largest requirement inside the grid and not a general ceiling on harder data. Only the reference row at 0.30 and rho 0.15 sits at 402, inside 420.
 
 Rule: if the validation split shows more discordance or more ICC than assumed, the confirmation size is recomputed from validation data only, before the run, and the recomputation is recorded.
 
 The 168-item validation split is not reliably powered to detect a true ten-percentage-point improvement under the stated planning assumptions. Observed effect estimates, including estimates of ten percentage points or less, will be reported with issuer-cluster-aware uncertainty intervals. Failure to detect an effect does not establish its absence.
+
+### 4.1.3 The validation gate, as a decision function
+
+Validation is an evidence-quality and nuisance-parameter stage, not an efficacy test. Its purpose is to show that the data can carry a confirmation run and to supply rho and s for sizing. It is not a test of Atlas against the comparator: under the planning alternative its complete two-sided power is 0.4442 at 168 items (section 4.1.1), so a null or contrary validation difference is the expected result even when a ten-point effect is true. A 168-item gate cannot reject the plan, and it is not asked to.
+
+One function of named inputs is evaluated once, after the 168 items exist and before any confirmation issuer is acquired. Every input is recorded with the gate result.
+
+| Gate outcome | Test | Action |
+| --- | --- | --- |
+| Evidence-integrity failure | A declared source is unreadable or its digest does not match; a frozen item or record is missing; a count falls short under `planned_items`; fewer than two issuers carry variance | STOP. Report the failure. No reclassification, no recalculation, no acquisition. |
+| Unacceptable label or yield record | Scored-frame agreement below 0.90; authoring yield below 0.60 of attempted ranked issuers filling six slots | STOP and review the methodology. The rule is not edited in response to validation data; a repair needs a new revision and a fresh review. |
+| Higher discordance or ICC than planned | `s_hat` or `rho_hat` moves the planning cell upward in section 2 of the validation specification | Not a stop. Recompute the confirmation size C by that section and record the inputs. |
+| Required size above approved capacity | The planning cell leaves s <= 0.40 or rho <= 0.30, or C exceeds 768 items | STOP, or seek separate owner approval for a larger budget. No silent expansion. |
+| Non-significant performance difference | The validation paired difference has a 95 per cent interval that contains zero | No automatic rejection and no automatic acceptance. Confirmation proceeds at C when the rows above pass. The validation difference is reported descriptively, never as a result. |
+| Negative observed difference | `delta_hat` < 0 on validation | Reported in full, with its interval. No futility rule applies at revision 0.7. A futility rule would have to be prespecified, with its own effect on confirmation power, before any confirmation outcome exists. |
+
+The floors of 0.90 and 0.60 are planning conventions, not estimates. They are fixed before acquisition; a change is permitted only before acquisition and is recorded in the gate record.
+
+**ICC estimation uncertainty.** `rho_hat` from 28 issuers is noisy, and substituting that point estimate into a sample-size formula does not guarantee 80 per cent confirmation power. The policy in section 2 of the validation specification is the response: each estimate moves up to the next planning cell with a 0.05 allowance before C is computed, and any move out of the grid stops the process. The residual risk is reported, not assumed away. The gate record states `s_hat`, `rho_hat`, `s_plan`, `rho_plan`, C at the planning cell and C at the raw estimates.
 
 Ordinary item-level exact McNemar, which ignores the clusters, is a descriptive secondary analysis only. It is never the primary test. Pairing accounts for both systems answering the same question; it does not account for several questions from one issuer being correlated.
 
 ## 4.2 Selection that does not depend on Atlas
 
 1. Eligibility and exclusion follow section 2 of the validation specification: the 11 development and 12 holdout CIKs, the 20 `phase9/sec` CIKs, the FinanceBench issuers in `artifacts/phase9_6_corpus_manifest.json`, PR #81 issuers if merged, financial SIC codes, and issuers without annual USD XBRL.
-2. Rank by `sha256(seed || cik)`, seed `atl-gt-001-2026-12`. The first 50 eligible issuers are development, the next 28 validation, the next 48 confirmation. The three sets are disjoint and their hashes are committed before gold.
+2. Rank by `sha256(seed || cik)`, seed `atl-gt-001-2026-12`. The first 50 eligible issuers are development, the next 28 validation, then confirmation in the same order at the size fixed by section 2 of the validation specification. The three sets are disjoint and their hashes are committed before gold.
 3. One period rule for all splits: the latest year with printed and XBRL agreement, closed 12 months before the freeze, with a prior year in the same accession.
 4. Six fixed slots per issuer. An issuer that cannot fill all six is skipped whole and the next in rank order takes its place. No hand-picked replacement item.
 5. Questions are templated from the concept and period end. They never name a row label, column, tag, accession or table number.
@@ -103,10 +126,42 @@ Commit order: `protocol` -> `gold` (items, values, facts, exclusions) -> `freeze
 
 The primary reported quantity is the paired difference delta with its empirical issuer-cluster 95% interval, computed from issuer-level totals as in section 4.1. The item-level exact McNemar p-value is reported as a descriptive secondary statistic only.
 
-No item is certified gold in revision 0.6. Certification is disabled until a trusted manifest commitment, a binding to original source bytes, a concept and period check for each printed cell, and a two-operand evidence check exist. The extract path reports consistency, and the run script must not label a consistent extract as certified. The oracle also verifies declared source hashes, so a changed payload is a source-integrity problem, not a silent pass.
+No item is certified gold in revision 0.7. Certification is disabled until a trusted manifest commitment, a binding to original source bytes, a concept and period check for each printed cell, and a two-operand evidence check exist. The extract path reports consistency, and the run script must not label a consistent extract as certified. The oracle also verifies declared source hashes, so a changed payload is a source-integrity problem, not a silent pass.
 
 If it completes, the strongest sentence is:
 
-> On 288 mechanical, issuer- and period-disjoint items whose gold was derived from a printed cell and its same-accession XBRL fact, system X achieved a combined exact-answer rate of N/288 with an issuer-cluster 95% interval of [a, b].
+> On C mechanical, issuer- and period-disjoint items whose gold was derived from a printed cell and its same-accession XBRL fact, system X achieved a combined exact-answer rate of N/C, delta of D points against the frozen comparator, with an issuer-cluster 95% interval of [a, b].
+
+C is the acquired confirmation size from section 2 of the validation specification, stated as a number in every report. `288` is never used as a fixed stand-in once C is known.
+
+No margin is asserted in revision 0.7. A result is reported with its interval whatever its sign and whatever it contains. The sentence claims no superiority and no non-inferiority, because no margin, alpha split or power calculation for a margin exists in these documents.
 
 Not permitted: "independent human verification", general financial accuracy, narrative questions, or any issuer and period outside the cohort.
+
+## 4.6 The comparator, frozen before any scored run
+
+The primary estimand is the paired difference against one named comparator. "The other system" is a placeholder until this section is filled in, and no scored run may start while it is a placeholder.
+
+**Identity.** Name, vendor, model or software version, the dated API model identifier or the released build, an immutable commit or image digest, and, for open weights, the weight-file hash and the quantisation. A service that changes under the same name is not allowed: a new version is a new comparator and needs a new freeze.
+
+**Configuration.** Temperature, top-p, maximum output tokens, seed if the interface exposes one, the hashed text of the system prompt, the retrieval strategy (none, lexical, dense or hybrid, with the index and its document set), the document set itself (the same frozen accessions, unless the record states the asymmetry), and the tool permissions (none, calculator, Python, filing search). The configuration is committed and its hash enters the freeze.
+
+**Budget and interface.** Maximum context tokens, maximum tokens or cost per item, wall-clock cap, retry policy (how many attempts, whether a retry counts against the budget, and how the retry is recorded), and answer format (free text with a final numeric answer, or a constrained field). Both systems answer the same frozen items in the same order with the same answer budget.
+
+**Scoring.** One correctness rule for both systems: exact value, tolerance zero for amounts, percent to two decimals half away from zero, unit stated. An abstention, an empty answer and a crash are scored as incorrect for the affected system, as in section 4.1. Citation behaviour is scored separately and never enters the primary metric.
+
+**Selection rule.** The comparator is chosen by a written rule before any Atlas output on the validation or confirmation items is observed. The rule names the family, the reason, and the minimum strength the comparator must have: it is the strongest configuration of that family the frozen budget allows, it is not a weaker configuration of Atlas itself, and any downgrade for cost or access is recorded as a limitation with its expected direction. One comparator is frozen. A second comparator may be added later only as a labelled sensitivity analysis, and it never replaces the frozen one.
+
+**No margin is binding.** Revision 0.7 asserts no non-inferiority or superiority margin in percentage points. The 0.50 percentage point figure that appears in a different evaluation is not carried into these documents and is not a threshold here. The primary quantity is the paired difference with its issuer-cluster interval, reported whatever it shows. If a margin is introduced later, the hypothesis, the alpha and the power calculation are restated and reviewed before the run; until then no threshold is claimed.
+
+## 4.7 Small-cluster sensitivities, prespecified
+
+Few clusters make the primary interval fragile, so three sensitivities are fixed now, before any outcome exists. They are reported beside the primary result, never in place of it.
+
+1. **t-reference interval.** The same sandwich variance with a Student t critical value on G - 1 degrees of freedom. At 28 issuers that is 27 degrees of freedom, t = 2.052 against z = 1.960, so the interval is about 4.7 per cent wider; at 128 issuers it is 127 degrees of freedom. Both intervals are printed.
+2. **Issuer-level bootstrap.** Issuers are resampled with replacement, 10,000 replications, fixed seed `atl-gt-001-2026-12`, percentile 95 per cent interval on delta. The seed and the replication count are part of the freeze, so the interval reproduces.
+3. **Issuer-level contributions.** The distribution of U_g is reported, not only its sum: minimum, quartiles, maximum, the count of issuers whose items are all +1 or all -1, and the share of the variance from the three largest issuers. One issuer that moves every item can dominate a 28-cluster variance, and the reader must see it.
+
+Descriptive secondary statistics, including ordinary item-level exact McNemar, are labelled exploratory. They become confirmatory only if they are preregistered with a multiplicity policy in a later revision, before the run.
+
+The planning power expression is stated in both tails: Phi(delta / SE - z) + Phi(-delta / SE - z). The second term is 6.6e-5 at 420 items under the planning alternative, so the earlier upper-tail figures are unchanged to four decimals; the expression itself now omits nothing.
