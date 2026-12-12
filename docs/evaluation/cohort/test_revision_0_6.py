@@ -98,6 +98,29 @@ def test_a_declared_hash_that_names_no_source_is_a_problem(tmp_path) -> None:
     assert "source_digest_unrecorded" in kinds(result)
 
 
+def test_a_failed_declared_read_is_not_retried_and_parsed(tmp_path, monkeypatch) -> None:
+    """A declared read that fails is never retried without a hash (GT-R5-B1)."""
+    root, cohort = cohort_for(tmp_path, base_rows())
+    path = root / "fixtures/phase9/sec/TST/companyfacts.json"
+    real = Path.read_bytes
+    calls = {"n": 0}
+
+    def flaky(target):
+        if target == path:
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise OSError("transient read failure")
+        return real(target)
+
+    monkeypatch.setattr(Path, "read_bytes", flaky)
+    result = oracle.verify(root, cohort)
+    assert "source_digest_mismatch" in kinds(result)
+    assert "source_unreadable" in kinds(result)
+    assert result["certified"] == 0
+    # The source is read once, in the digest pass, and is never retried.
+    assert calls["n"] == 1
+
+
 def test_a_declared_input_that_no_item_uses_is_still_checked(tmp_path) -> None:
     """Every declared input is verified, not only the payloads items point at."""
     root, cohort = cohort_for(tmp_path, base_rows())
@@ -422,12 +445,16 @@ def test_a_caller_supplied_exclusion_set_is_labelled_caller(tmp_path) -> None:
     assert empty["provenance"]["financebench"] == "caller"
     assert empty["provenance"]["pr81"] == "caller"
     assert empty["status"]["pr81"] == "caller_supplied"
-    full = sources.prospective_plan(
-        tmp_path, path=str(path), used=set(), phase9=set(), financebench=set(),
+    nonempty = sources.prospective_plan(
+        tmp_path, path=str(path), used={"0000000001"}, phase9=set(), financebench=set(),
     )
-    assert full["provenance"]["used"] == "caller"
-    assert full["provenance"]["phase9"] == "caller"
-    assert full["provenance"]["pr81"] == "unavailable"
+    assert nonempty["provenance"]["used"] == "caller"
+    assert nonempty["provenance"]["phase9"] == "caller"
+    assert nonempty["provenance"]["pr81"] == "unavailable"
+    # The nonempty caller set has its documented exclusion effect.
+    assert "used_prior_cohort" in nonempty["exclusions"]["0000000001"]
+    assert nonempty["counts"]["excluded"] == 1
+    assert nonempty["pools"]["development"] == []
 
 
 def test_recruit_uses_the_prospective_planner_when_a_universe_exists(tmp_path) -> None:
