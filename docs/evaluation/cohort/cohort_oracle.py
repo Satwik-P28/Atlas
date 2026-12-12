@@ -1,31 +1,35 @@
-"""Independent verifier for an ATL-GT-001 cohort, revision 0.5.
+"""Independent verifier for an ATL-GT-001 cohort, revision 0.6.
 
 This file imports nothing from the authoring modules.  It re-parses the raw
 `companyfacts` payload, re-derives every value with `Decimal`, re-states the
-six question templates itself, and re-computes the accession the frozen rule
-would choose.  The only sibling it reads is `cohort_evidence`, which now
-verifies extract consistency and never certifies.
+six question templates itself, parses acceptance instants itself, and
+re-computes the accession the frozen rule would choose.  The only sibling it
+reads is `cohort_evidence`, which verifies extract consistency and never
+certifies.
 
-Repairs from the GT-R3 review:
+Repairs from the GT-R4 review:
 
-  * a record with an incompatible unit is a failure, not a filter, so the
-    oracle cannot ignore a record that the authoring rule would reject
-    (GT-R3-B1);
-  * all identity fields that the source can establish are compared: issuer
-    CIK from the payload, taxonomy, concept, accession, start, end, instant and
-    unit.  Verified scope cannot be established from `companyfacts`, so the
-    item's scope must stay `unverified`; a verified-scope claim is a problem
-    (GT-R3-B1);
-  * the question is rebuilt from the payload's own entity name, so the name is
-    source-bound (GT-R3-B1);
-  * the concept and the tag are paired explicitly.  A gross-profit question
-    backed by an operating-income tag is a problem, and so is the mirror case
-    for margins (GT-R3-B3);
-  * the selected accession must be the one the frozen rule would choose, by
-    full acceptance timestamp and then accession (GT-R3-B7);
+  * declared input hashes are verified before a payload is parsed.  A changed
+    payload that keeps the same CIK, name and values is a
+    `source_digest_mismatch`, and a source with no declared hash is
+    `source_digest_unrecorded` (GT-R4-B1);
+  * a structurally invalid payload is one `source_unreadable` per issuer, not a
+    traceback: `facts` must be an object of objects with a `units` object of
+    row lists, and every row needs `end`, `accn` and a numeric `val`
+    (GT-R4-B2);
+  * acceptance instants are parsed, converted to UTC and compared as times.
+    A fraction and an offset normalise to the same instant, and an unsupported
+    stamp is unusable rather than silently comparable (GT-R4-B5);
+  * one accession-level rule is reproduced here: the instant of an accession is
+    its latest usable row stamp (GT-R4-B5);
+  * the redundant top-level `period_start`, `period_end` and `instant` must
+    agree with the located row, and every operand must carry the same
+    unavailable-scope contract as the item (GT-R4-B1, GT-R4-B3);
+  * the current operand is bound to the item's selected main fact, and the
+    prior operand must be a complete annual period that ends 330-400 days
+    before it (GT-R4-B3);
   * CERTIFICATION IS DISABLED.  The result reports extract consistency, never
-    certified gold.  See `cohort_evidence.CERTIFICATION_REQUIREMENTS`
-    (GT-R3-B2).
+    certified gold (GT-R3-B2).
 
 Usage:
     python cohort_oracle.py --cohort /tmp/pilot.json [--out /tmp/oracle.json]
@@ -34,9 +38,11 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import re
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
-from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -55,6 +61,12 @@ DURATION_MIN, DURATION_MAX = 330, 400
 CENT = Decimal("0.01")
 CUTOFF_UTC = "2026-12-12T00:00:00Z"
 UNAVAILABLE_SCOPE = ("unverified", "not_in_companyfacts")
+
+STAMP = re.compile(
+    r"^(?P<day>\d{4}-\d{2}-\d{2})"
+    r"(?:T(?P<clock>\d{2}:\d{2}:\d{2})(?:\.(?P<fraction>\d{1,6}))?"
+    r"(?P<zone>Z|[+-]\d{2}:\d{2}))?$"
+)
 
 REVENUE_TAGS = (
     "Revenues",
@@ -89,12 +101,91 @@ class SourceError(Exception):
     """The source document is missing, unreadable or not a companyfacts payload."""
 
 
+def parse_instant(text: Any) -> datetime | None:
+    """Parse a supported acceptance instant, or return None.
+
+    This is a deliberate independent copy of the rule's parser, so the oracle
+    does not share an implementation defect with the authoring path.
+    """
+    raw = str(text or "").strip()
+    match = STAMP.match(raw)
+    if not match:
+        return None
+    try:
+        day = date.fromisoformat(match.group("day"))
+        clock = match.group("clock")
+        if clock is None:
+            return datetime(day.year, day.month, day.day, tzinfo=timezone.utc)
+        hour, minute, second = (int(part) for part in clock.split(":"))
+        fraction = match.group("fraction") or ""
+        micro = int(fraction.ljust(6, "0")) if fraction else 0
+        zone = match.group("zone")
+        if zone == "Z":
+            offset = 0
+        else:
+            hours, minutes = zone[1:].split(":")
+            offset = int(hours) * 60 + int(minutes)
+            if zone[0] == "-":
+                offset = -offset
+        return (
+            datetime(day.year, day.month, day.day, hour, minute, second, micro, tzinfo=timezone.utc)
+            - timedelta(minutes=offset)
+        )
+    except ValueError:
+        return None
+
+
+def format_instant(value: datetime) -> str:
+    utc = value.astimezone(timezone.utc)
+    base = utc.strftime("%Y-%m-%dT%H:%M:%S")
+    return base + ("Z" if utc.microsecond == 0 else f".{utc.microsecond:06d}Z")
+
+
+def _cutoff() -> datetime:
+    parsed = parse_instant(CUTOFF_UTC)
+    assert parsed is not None
+    return parsed
+
+
 def _stamp(row: dict[str, Any]) -> str:
-    stamp = str(row.get("acceptance") or "").strip()
-    if stamp:
-        return stamp if len(stamp) > 10 else f"{stamp}T00:00:00Z"
-    filed = str(row.get("filed") or "").strip()
-    return f"{filed}T00:00:00Z" if len(filed) == 10 else filed
+    for field in ("acceptance", "filed"):
+        parsed = parse_instant(row.get(field))
+        if parsed is not None:
+            return format_instant(parsed)
+    return ""
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _require_shape(doc: Any, path: Path) -> None:
+    """Reject a structurally invalid payload as one source error."""
+    if not isinstance(doc, dict) or "facts" not in doc or "cik" not in doc:
+        raise SourceError(f"not a companyfacts payload: {path.name}")
+    if not isinstance(doc["facts"], dict):
+        raise SourceError(f"facts is not an object: {path.name}")
+    for namespace, tags in doc["facts"].items():
+        if not isinstance(tags, dict):
+            raise SourceError(f"taxonomy {namespace!r} is not an object: {path.name}")
+        for tag, body in tags.items():
+            if not isinstance(body, dict):
+                raise SourceError(f"concept {tag!r} is not an object: {path.name}")
+            units = body.get("units")
+            if not isinstance(units, dict):
+                raise SourceError(f"units of {tag!r} is not an object: {path.name}")
+            for unit, values in units.items():
+                if not isinstance(values, list):
+                    raise SourceError(f"unit {unit!r} of {tag!r} is not a list: {path.name}")
+                for row in values:
+                    if not isinstance(row, dict):
+                        raise SourceError(f"row of {tag!r} is not an object: {path.name}")
+                    if "end" not in row or "accn" not in row or "val" not in row:
+                        raise SourceError(f"row of {tag!r} lacks end, accn or val: {path.name}")
+                    try:
+                        Decimal(str(row["val"]))
+                    except (InvalidOperation, ValueError) as error:
+                        raise SourceError(f"row of {tag!r} has a non-numeric val: {path.name}") from error
 
 
 def _parse(path: Path) -> tuple[str, str, list[dict[str, Any]]]:
@@ -103,16 +194,15 @@ def _parse(path: Path) -> tuple[str, str, list[dict[str, Any]]]:
         doc = json.loads(path.read_text())
     except (OSError, ValueError) as error:
         raise SourceError(f"unreadable source {path.name}: {error}") from error
-    if not isinstance(doc, dict) or "facts" not in doc or "cik" not in doc:
-        raise SourceError(f"not a companyfacts payload: {path.name}")
+    _require_shape(doc, path)
     cik = str(doc["cik"]).zfill(10)
     name = str(doc.get("entityName") or doc.get("name") or "")
     rows: list[dict[str, Any]] = []
-    for namespace, tags in doc.get("facts", {}).items():
+    for namespace, tags in doc["facts"].items():
         if namespace not in ("us-gaap", "ifrs-full"):
             continue
         for tag, body in tags.items():
-            for unit, values in body.get("units", {}).items():
+            for unit, values in body["units"].items():
                 for row in values:
                     if row.get("form") != "10-K" or row.get("fp") != "FY":
                         continue
@@ -126,7 +216,12 @@ def _parse(path: Path) -> tuple[str, str, list[dict[str, Any]]]:
                             "instant": "start" not in row,
                             "value": Decimal(str(row["val"])),
                             "accn": row["accn"],
-                            "stamp": _stamp(row),
+                            "stamp": _stamp(
+                                {
+                                    "acceptance": row.get("acceptanceDateTime", ""),
+                                    "filed": row.get("filed", ""),
+                                }
+                            ),
                         }
                     )
     return cik, name, rows
@@ -172,18 +267,35 @@ def _locate(rows: list[dict[str, Any]], tag: str, end: str, accn: str) -> tuple[
     return values.pop(), row
 
 
-def _chosen_accession(rows: list[dict[str, Any]], end: str) -> str | None:
-    """The accession the frozen rule chooses: latest stamp, then accession."""
-    stamps: dict[str, str] = {}
+def _accession_instant(rows: list[dict[str, Any]], accn: str) -> datetime | None:
+    """The accession-level rule: its latest usable row stamp."""
+    best: datetime | None = None
     for row in rows:
-        if row["tag"] != "Assets" or row["end"] != end or row["unit"] != "USD":
+        if row["accn"] != accn:
             continue
-        if not row["stamp"] or row["stamp"] >= CUTOFF_UTC:
+        parsed = parse_instant(row["stamp"])
+        if parsed is None:
             continue
-        stamps[row["accn"]] = max(row["stamp"], stamps.get(row["accn"], ""))
-    if not stamps:
+        if best is None or parsed > best:
+            best = parsed
+    return best
+
+
+def _chosen_accession(rows: list[dict[str, Any]], end: str) -> str | None:
+    """The accession the frozen rule chooses: latest instant, then accession."""
+    candidates = {
+        row["accn"]
+        for row in rows
+        if row["tag"] == "Assets" and row["end"] == end and row["unit"] == "USD"
+    }
+    usable: dict[str, datetime] = {}
+    for accn in candidates:
+        instant = _accession_instant(rows, accn)
+        if instant is not None and instant < _cutoff():
+            usable[accn] = instant
+    if not usable:
         return None
-    return max(stamps, key=lambda accn: (stamps[accn], accn))
+    return max(usable, key=lambda accn: (usable[accn], accn))
 
 
 def _expected_question(item: dict[str, Any], name: str, prior_end: str | None) -> str:
@@ -217,13 +329,20 @@ def _missing(identity: dict[str, Any]) -> list[str]:
     ]
 
 
-def _check_operands(rows: list[dict[str, Any]], item: dict[str, Any], accn: str, fail) -> None:
+def _check_operands(
+    rows: list[dict[str, Any]],
+    item: dict[str, Any],
+    accn: str,
+    fail,
+    main_row: dict[str, Any],
+) -> None:
     operands = item.get("operands", [])
     if [operand.get("role") for operand in operands] != list(SLOT_ROLES[item["slot"]]):
         fail(item, "operand_role_mismatch", f"{[operand.get('role') for operand in operands]}")
         return
     values: list[Decimal] = []
     periods: list[tuple[str | None, str, bool]] = []
+    located: list[dict[str, Any]] = []
     for operand in operands:
         identity = operand.get("identity", {})
         missing = _missing(identity)
@@ -232,6 +351,9 @@ def _check_operands(rows: list[dict[str, Any]], item: dict[str, Any], accn: str,
             return
         if identity.get("accession") != accn or identity.get("issuer") != item["cik"]:
             fail(item, "identity_mismatch", "operand accession or issuer differs")
+            return
+        if (identity.get("scope"), identity.get("dimensions")) != UNAVAILABLE_SCOPE:
+            fail(item, "scope_claim_not_supported", f"operand {operand.get('role')} claims a verified scope")
             return
         try:
             value, row = _locate(rows, identity["concept"], identity["end"], accn)
@@ -246,27 +368,44 @@ def _check_operands(rows: list[dict[str, Any]], item: dict[str, Any], accn: str,
             fail(item, "identity_mismatch", "operand taxonomy or unit differs")
         values.append(value)
         periods.append((row["start"], row["end"], row["instant"]))
+        located.append(row)
     if len(values) != 2:
         return
+
     current, denominator = values
+    current_identity = operands[0]["identity"]
+    for field in ("taxonomy", "start", "end", "instant", "unit"):
+        if current_identity.get(field) != main_row[field]:
+            fail(item, "identity_mismatch", f"current operand {field} differs from the item fact")
+    if current_identity.get("accession") != accn:
+        fail(item, "identity_mismatch", "current operand accession differs from the item fact")
+    if current_identity.get("concept") != item["tag"]:
+        fail(item, "operand_role_mismatch", "current operand concept differs from the item tag")
+    if current_identity.get("end") != item["identity"].get("end"):
+        fail(item, "identity_mismatch", "current operand end differs from the item identity")
+
+    prior_identity = operands[1]["identity"]
     if item["slot"] == "S5":
         if periods[0][1] != item["period_end"] or periods[1][1] != item["period_end"]:
             fail(item, "period_mismatch", "ratio operands are not in the item period")
         if periods[0][0] != item["period_start"] or periods[1][0] != item["period_start"]:
             fail(item, "period_mismatch", "ratio operands have a different start")
-        if operands[0]["identity"]["concept"] != item["tag"]:
-            fail(item, "operand_role_mismatch", "numerator concept differs from item tag")
-        if operands[1]["identity"]["concept"] not in REVENUE_TAGS:
+        if prior_identity["concept"] not in REVENUE_TAGS:
             fail(item, "operand_role_mismatch", "denominator is not a revenue concept")
     else:
         if periods[0][1] != item["period_end"]:
             fail(item, "period_mismatch", "current operand is not the item period")
-        if not DURATION_MIN <= _days(periods[1][1], periods[0][1]) <= DURATION_MAX:
-            fail(item, "period_mismatch", f"prior gap {_days(periods[1][1], periods[0][1])}d")
-        if operands[0]["identity"]["concept"] != item["tag"]:
-            fail(item, "operand_role_mismatch", "current operand concept differs from item tag")
-        if operands[1]["identity"]["concept"] != item["tag"]:
+        prior_days = _days(periods[1][0], periods[1][1]) if periods[1][0] else 0
+        if not DURATION_MIN <= prior_days <= DURATION_MAX:
+            fail(item, "period_mismatch", f"prior operand is not an annual period: {prior_days}d")
+        if periods[1][1] >= periods[0][1]:
+            fail(item, "period_mismatch", "prior operand does not end before the current period")
+        gap = _days(periods[1][1], periods[0][1])
+        if not DURATION_MIN <= gap <= DURATION_MAX:
+            fail(item, "period_mismatch", f"prior gap {gap}d")
+        if prior_identity["concept"] != item["tag"]:
             fail(item, "operand_role_mismatch", "prior concept differs from item tag")
+
     if denominator == 0:
         fail(item, "zero_denominator", "zero denominator")
     elif denominator < 0:
@@ -287,8 +426,11 @@ def verify(
     *,
     manifest_path: str | None = None,
 ) -> dict[str, Any]:
-    sources = {issuer["cik"]: root / issuer["source"] for issuer in cohort["issuers"]}
+    declared = cohort.get("inputs") if isinstance(cohort.get("inputs"), dict) else {}
+    integrity = "declared" if declared else "not_declared"
+    sources = {issuer["cik"]: str(issuer["source"]) for issuer in cohort["issuers"]}
     cache: dict[str, tuple[str, str, list[dict[str, Any]]]] = {}
+    digest_checked: set[str] = set()
     problems: list[dict[str, str]] = []
     consistency: dict[str, int] = {}
     consistent = 0
@@ -301,13 +443,26 @@ def verify(
     for item in cohort["items"]:
         cik = item["cik"]
         accn = item["accession"]
-        before = len(problems)
+        relative = sources.get(cik, "")
+
+        if declared and cik not in digest_checked:
+            digest_checked.add(cik)
+            expected = declared.get(relative) if relative else None
+            try:
+                actual = _sha256(root / relative) if relative else None
+            except OSError:
+                actual = None
+            if expected is None:
+                fail(item, "source_digest_unrecorded", relative or "no source path")
+            elif actual != expected:
+                fail(item, "source_digest_mismatch", f"{relative} changed since the cohort was frozen")
 
         if cik not in cache:
             try:
-                cache[cik] = _parse(sources[cik])
-            except SourceError as error:
-                fail(item, "source_unreadable", str(error))
+                cache[cik] = _parse(root / relative)
+            except (SourceError, OSError) as error:
+                details = str(error) or "source missing"
+                fail(item, "source_unreadable", details)
                 consistency["source_unreadable"] = consistency.get("source_unreadable", 0) + 1
                 continue
         payload_cik, payload_name, rows = cache[cik]
@@ -331,7 +486,7 @@ def verify(
             fail(item, "missing_fact", str(error))
             continue
 
-        if not row["stamp"] or row["stamp"] >= CUTOFF_UTC:
+        if not row["stamp"] or (parse_instant(row["stamp"]) or _cutoff()) >= _cutoff():
             fail(item, "accession_after_cutoff", f"{accn} accepted {row['stamp'] or 'unknown'}")
         if _chosen_accession(rows, item["period_end"]) != accn:
             fail(item, "accession_not_chosen", f"{accn} is not the latest accepted accession")
@@ -359,11 +514,15 @@ def verify(
         if (item.get("scope"), item.get("dimensions")) != UNAVAILABLE_SCOPE:
             fail(item, "scope_claim_not_supported", "item claims a verified scope")
 
+        for field, wanted in (("period_start", row["start"]), ("period_end", row["end"]), ("instant", row["instant"])):
+            if item.get(field) != wanted:
+                fail(item, "identity_mismatch", f"top-level {field}: {item.get(field)!r} != {wanted!r}")
+
         if item.get("class") == "lookup":
             if Decimal(str(item["value"])) != value:
                 fail(item, "value_mismatch", f"{item['value']} != {value}")
         else:
-            _check_operands(rows, item, accn, fail)
+            _check_operands(rows, item, accn, fail, row)
             evidence = [bool(operand.get("evidence")) for operand in item.get("operands", [])]
             if not all(evidence) or len(evidence) != 2:
                 operand_evidence_missing += 1
@@ -385,7 +544,6 @@ def verify(
             consistent += 1
         elif reason in INCONSISTENT_KINDS:
             fail(item, reason, "extract is not consistent")
-        assert before <= len(problems)
 
     return {
         "items_total": len(cohort["items"]),
@@ -393,6 +551,7 @@ def verify(
         "certification_status": "disabled" if not CERTIFICATION_ENABLED else "enabled",
         "certification_reason": "no trusted manifest commitment and no source binding",
         "certification_requirements": list(CERTIFICATION_REQUIREMENTS),
+        "source_integrity": integrity,
         "extract_consistency": {"consistent": consistent, "by_reason": dict(sorted(consistency.items()))},
         "derived_operand_evidence_missing": operand_evidence_missing,
         "uncertified_by_reason": {"certification_disabled": len(cohort["items"])},
