@@ -23,11 +23,17 @@ Measured against real data and verified offline:
 | Automated tests | **258, all passing, no network required** |
 | Schema | v2, 22 tables, append-only versioned migrations |
 | Real SEC data | 4 issuers: Apple, Microsoft, Walmart, Alphabet (13,977 filings stored) |
-| Concept coverage (Apple) | 31 of 33 canonical concepts; 474 unmapped elements reported, not guessed |
+| Concept coverage (Apple) | 31 of 32 canonical concepts; 474 unmapped elements reported, not guessed |
 | Availability quality (Apple) | **5,737 facts exact** (SEC acceptance timestamp), 0 date-precision, 0 unknown |
 | Independent reconciliation | 5,737/5,737 Apple observations re-derived from the source, 0 mismatches |
 | Isolation | zero runtime dependencies (Python stdlib only) |
 | Acceptance tests A–H | all eight executed and passing (see §5) |
+
+**Note (2026-12-12):** the figures in this table are the Phase 1 measurements as published on
+2026-11-04 and are kept at their historical values, including the 32-concept registry of that
+date. The registry has since grown to 33 canonical concepts, so a measurement repeated today
+reads 31 of 33 (see [CONCEPTS.md](CONCEPTS.md)). This report's historical figure is not
+restated, and the newer count does not replace it.
 
 ---
 

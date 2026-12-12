@@ -108,7 +108,10 @@ See [CONCEPTS.md](CONCEPTS.md) for the full table and coverage measured against 
 ## 2. Schema (v17, 73 tables)
 
 Verified on a fresh `atlas --db <path> init` database: `Database.schema_version()` returns 17
-and `len(Database.tables())` returns 73. The table below lists the core tables only.
+and `len(Database.tables())` returns 73. Those 73 are not 73 application-domain tables: 66
+ordinary tables and the `schema_migration` bookkeeping table are declared by migrations, and six
+are SQLite structures behind full-text search — one FTS5 virtual table and its five shadow
+tables. The table below lists the core tables only.
 
 | Group | Tables |
 |---|---|

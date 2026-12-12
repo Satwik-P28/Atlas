@@ -40,6 +40,11 @@ Unpopulated: `net_income_common` (`NetIncomeLossAvailableToCommonStockholdersBas
 `preferred_stock` (`PreferredStockValue`). Apple reports `NetIncomeLoss`, which maps to
 `net_income`, and reports no preferred stock; Atlas substitutes neither.
 
+These counts are current: measured 2026-12-12 against the 33-concept registry in this
+document. The Phase 1 report ([REPORT.md](REPORT.md)) records the same Apple payload as
+**31 of 32**, because it was measured against the 32-concept registry of 2026-11-04. Both
+figures are correct for their registry; neither is rewritten to agree with the other.
+
 ## 3. Registry
 
 ### Income statement

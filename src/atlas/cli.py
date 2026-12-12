@@ -10,6 +10,8 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sqlite3
+import stat
 import sys
 from decimal import Decimal
 from pathlib import Path
@@ -1226,9 +1228,16 @@ def cmd_verify_certificate(_db: Database | None, args: argparse.Namespace) -> in
     return 1
 
 
-#: Commands whose ``--db-path`` must name an existing database. They never create one: a
-#: typo must fail loudly instead of serving an empty database.
+#: Commands whose command-level ``--db-path`` must name an existing Atlas database. They do
+#: not create that file, so a mistyped path fails loudly instead of serving an empty database.
+#: The strict rule covers the command-level flag only: a global ``--db`` keeps its older
+#: behaviour of creating the database when it is absent, and commands that create databases
+#: (``init``, ``demo``) are untouched.
 DB_PATH_COMMANDS = ("serve", "mcp")
+
+#: Tables every Atlas database has from migration 001. Their absence means the file is some
+#: other SQLite database, not an Atlas one.
+_ATLAS_CORE_TABLES = ("issuer", "evidence", "schema_migration")
 
 
 def _resolve_db_path(args: argparse.Namespace) -> str:
@@ -1241,34 +1250,107 @@ def _resolve_db_path(args: argparse.Namespace) -> str:
 
 
 def _require_database_file(path: str) -> None:
-    """Refuse a path that does not exist, is not a file, or is not a SQLite database."""
+    """Refuse a path that does not exist, is not a file, cannot be read, or is not SQLite.
+
+    Filesystem failures become :class:`StorageError` so the CLI reports them through its
+    structured error path (exit status 2) instead of raising at the caller.
+    """
     target = Path(path)
-    if not target.exists():
+    try:
+        status = target.stat()
+    except FileNotFoundError:
         raise StorageError(
             "database does not exist",
             path=str(target),
             fix="create it with `atlas --db <path> init` or point --db-path at an existing database",
-        )
-    if not target.is_file():
+        ) from None
+    except OSError as exc:
+        raise StorageError(
+            "cannot read database file", path=str(target), error=exc.strerror or str(exc)
+        ) from exc
+    if not stat.S_ISREG(status.st_mode):
         raise StorageError("database path is not a file", path=str(target))
-    with target.open("rb") as handle:
-        header = handle.read(16)
+    try:
+        with target.open("rb") as handle:
+            header = handle.read(16)
+    except OSError as exc:
+        raise StorageError(
+            "cannot read database file", path=str(target), error=exc.strerror or str(exc)
+        ) from exc
     if header != b"SQLite format 3\x00":
         raise StorageError("file is not a SQLite database", path=str(target))
 
 
+def _readonly_sqlite_uri(path: str) -> str:
+    """A ``mode=ro`` URI, so opening the candidate cannot write to it."""
+    from urllib.parse import quote
+
+    return f"file:{quote(str(Path(path).resolve()), safe='/')}?mode=ro"
+
+
 def _require_atlas_database(path: str) -> None:
-    """Refuse a SQLite file that Atlas has never migrated."""
-    probe = Database(path, create=False)
+    """Refuse a SQLite file that is not an Atlas database.
+
+    The probe is strictly read-only: opening the candidate through ``Database`` would run
+    ``PRAGMA journal_mode=WAL`` and could migrate it, which must not happen to a file the
+    operator mistyped. Identity is read from the migration ledger: every recorded version
+    must be one this build knows, under the name this build gave it, and the core tables
+    must be present. An older Atlas schema is accepted, because migrating it is supported.
+    """
+    from .storage.migrations import LATEST_VERSION, MIGRATIONS
+
+    known = {migration.version: migration.name for migration in MIGRATIONS}
+    fix = "create it with `atlas --db <path> init`"
     try:
-        version = probe.schema_version()
-    finally:
-        probe.close()
-    if version == 0:
+        connection = sqlite3.connect(_readonly_sqlite_uri(path), uri=True)
+        try:
+            tables = {
+                str(row[0])
+                for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")
+            }
+            ledger = (
+                [(int(row[0]), str(row[1])) for row in
+                 connection.execute("SELECT version, name FROM schema_migration ORDER BY version")]
+                if "schema_migration" in tables else []
+            )
+        finally:
+            connection.close()
+    except sqlite3.Error as exc:
+        raise StorageError(
+            "file is not a readable Atlas database", path=path, error=str(exc), fix=fix
+        ) from exc
+    if not ledger:
         raise StorageError(
             "file is not an Atlas database",
             path=path,
-            fix="create it with `atlas --db <path> init`",
+            missing_tables=[table for table in _ATLAS_CORE_TABLES if table not in tables],
+            fix=fix,
+        )
+    version = max(recorded for recorded, _name in ledger)
+    if version < 1 or version > LATEST_VERSION:
+        raise StorageError(
+            "database schema is not supported by this Atlas build",
+            path=path,
+            database=version,
+            supported=LATEST_VERSION,
+        )
+    unknown = [
+        {"version": recorded, "name": name}
+        for recorded, name in ledger
+        if known.get(recorded) != name
+    ]
+    missing = [table for table in _ATLAS_CORE_TABLES if table not in tables]
+    if unknown or missing:
+        raise StorageError(
+            "file is not an Atlas database",
+            path=path,
+            unknown_migrations=unknown,
+            missing_tables=missing,
+            fix=fix,
+        )
+    if sorted(recorded for recorded, _name in ledger) != list(range(1, version + 1)):
+        raise StorageError(
+            "database migration history has gaps", path=path, database=version, fix=fix
         )
 
 
@@ -1307,6 +1389,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         db = Database(db_arg) if getattr(args, "command", None) == "migrate" else open_database(db_arg)
     except AtlasError as exc:
         print(json.dumps(exc.to_dict()) if args.json else f"error: {exc}", file=sys.stderr)
+        return 2
+    except (OSError, sqlite3.Error) as exc:
+        # A filesystem or SQLite failure while opening the selected database is a normal
+        # operator error (wrong permissions, read-only mount, corrupt file), not a crash.
+        print(f"error: {exc}", file=sys.stderr)
         return 2
     try:
         if getattr(args, "command", None) != "migrate":
