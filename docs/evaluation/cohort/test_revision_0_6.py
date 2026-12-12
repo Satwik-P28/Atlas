@@ -1,4 +1,4 @@
-"""Targeted controls for revision 0.6, GT-R4-B1 to GT-R4-B5.
+"""Targeted controls for revision 0.6, and the 0.6.1 repairs GT-R4-B1.1 to B5.2.
 
 Each test names one remaining defect from the GT-R4 review.  They use invented
 rows, payloads and metadata in a temporary tree; no committed fixture is
@@ -98,6 +98,17 @@ def test_a_declared_hash_that_names_no_source_is_a_problem(tmp_path) -> None:
     assert "source_digest_unrecorded" in kinds(result)
 
 
+def test_a_declared_input_that_no_item_uses_is_still_checked(tmp_path) -> None:
+    """Every declared input is verified, not only the payloads items point at."""
+    root, cohort = cohort_for(tmp_path, base_rows())
+    extra = tmp_path / "fixtures" / "extra.json"
+    extra.write_text('{"note": "no item references this file"}')
+    cohort["inputs"]["fixtures/extra.json"] = "0" * 64
+    result = oracle.verify(root, cohort)
+    assert "source_digest_mismatch" in kinds(result)
+    assert any("extra.json" in problem["detail"] for problem in result["problems"])
+
+
 def test_an_undeclared_cohort_is_reported_not_trusted(tmp_path) -> None:
     root, cohort = cohort_for(tmp_path, base_rows())
     cohort.pop("inputs")
@@ -180,6 +191,49 @@ def test_a_structurally_invalid_payload_is_one_source_error(tmp_path, mutate) ->
     result = oracle.verify(root, cohort)
     assert "source_unreadable" in kinds(result)
     assert result["certified"] == 0
+    assert result["problem_count"] == 1
+
+
+def test_a_broken_source_is_reported_once_per_issuer(tmp_path) -> None:
+    """One unreadable source gives one problem, not one per item."""
+    root, cohort = cohort_for(tmp_path, base_rows())
+    assert len(cohort["items"]) == 6
+    (root / "fixtures/phase9/sec/TST/companyfacts.json").write_text("{not json")
+    cohort.pop("inputs")
+    result = oracle.verify(root, cohort)
+    assert [problem["kind"] for problem in result["problems"]].count("source_unreadable") == 1
+
+
+@pytest.mark.parametrize("value", ["NaN", "Infinity", "-Infinity"])
+def test_a_non_finite_value_is_one_source_error(tmp_path, value) -> None:
+    root, cohort = cohort_for(tmp_path, base_rows())
+    path = root / "fixtures/phase9/sec/TST/companyfacts.json"
+    doc = json.loads(path.read_text())
+    doc["facts"]["us-gaap"]["Revenues"]["units"]["USD"][0]["val"] = value
+    path.write_text(json.dumps(doc))
+    cohort.pop("inputs")
+    result = oracle.verify(root, cohort)
+    assert "source_unreadable" in kinds(result)
+    assert result["certified"] == 0
+
+
+@pytest.mark.parametrize("mutation", ["end", "end_type", "accn"])
+def test_a_malformed_row_field_is_one_source_error(tmp_path, mutation) -> None:
+    root, cohort = cohort_for(tmp_path, base_rows())
+    path = root / "fixtures/phase9/sec/TST/companyfacts.json"
+    doc = json.loads(path.read_text())
+    row = doc["facts"]["us-gaap"]["Revenues"]["units"]["USD"][0]
+    if mutation == "end":
+        row["end"] = "2024-13-01"
+    elif mutation == "end_type":
+        row["end"] = 20241231
+    else:
+        row["accn"] = None
+    path.write_text(json.dumps(doc))
+    cohort.pop("inputs")
+    result = oracle.verify(root, cohort)
+    assert "source_unreadable" in kinds(result)
+    assert result["problem_count"] == 1
 
 
 # --- GT-R4-B5: timestamps and the accession-level rule ----------------------
@@ -205,6 +259,31 @@ def test_an_offset_instant_is_converted_to_utc() -> None:
     )
     assert rules.accepted_by_cutoff(rows[0]) is True
     assert rules.filings(rows) == {"A-25": "2026-12-11T23:00:00Z"}
+
+
+def test_a_malformed_acceptance_stamp_does_not_fall_back_to_the_filing_date() -> None:
+    """An invalid supplied instant is unusable, not an absent one (GT-R4-B5.1)."""
+    rows = rules.normalise(
+        {"facts": {"us-gaap": {"Revenues": {"units": {"USD": [
+            {"start": "2024-01-01", "end": "2024-12-31", "val": 1100, "accn": "A-25",
+             "filed": "2026-12-11", "acceptanceDateTime": "12/11/2026 23:00",
+             "form": "10-K", "fp": "FY"},
+        ]}}}}}
+    )
+    assert rules.filings(rows) == {}
+    assert rules.accepted_by_cutoff(rows[0]) is False
+    assert oracle._stamp({"acceptanceDateTime": "not-a-date", "filed": "2026-12-11"}) == ""
+    assert oracle._stamp({"filed": "2026-12-11"}) == "2026-12-11T00:00:00Z"
+
+
+def test_an_out_of_range_offset_is_refused() -> None:
+    """Both parsers reject an impossible offset instead of renormalising it."""
+    for text in ("2026-12-12T01:00:00+00:99", "2026-12-12T01:00:00+24:00", "2026-12-12T25:00:00Z"):
+        assert rules.parse_instant(text) is None
+        assert oracle.parse_instant(text) is None
+    # A valid maximum date pushed past year 9999 by its offset must not raise.
+    assert oracle.parse_instant("9999-12-31T23:59:59-00:01") is None
+    assert rules.parse_instant("9999-12-31T23:59:59-00:01") is None
 
 
 def test_an_unsupported_stamp_is_unusable_and_recorded() -> None:
@@ -244,6 +323,16 @@ def test_an_incomplete_record_set_is_an_integrity_failure() -> None:
     assert result["se"] is None
 
 
+def test_an_entirely_missing_record_set_is_an_integrity_failure() -> None:
+    """A planned denominator is checked before the empty-sample error (B3.1)."""
+    result = pc.cluster_sandwich({}, planned_items=168)
+    assert result["reason"] == "incomplete_records"
+    assert result["missing"] == 168
+    assert result["se"] is None
+    with pytest.raises(ValueError):
+        pc.cluster_sandwich({})
+
+
 def test_zero_variance_does_not_establish_significance() -> None:
     result = pc.cluster_sandwich({"a": [0, 0], "b": [0, 0]})
     assert result["reason"] == "zero_variance"
@@ -265,16 +354,32 @@ def test_period_eligibility_handles_a_leap_day_freeze() -> None:
 
 
 def test_a_period_inside_twelve_months_is_not_authorable(tmp_path) -> None:
+    """Every fact matches a recent year, so only the period rule can refuse."""
     rows = [
-        fact("Revenues", "2024-01-01", "2024-12-31", 1100),
-        fact("NetIncomeLoss", "2024-01-01", "2024-12-31", 600),
-        fact("GrossProfit", "2024-01-01", "2024-12-31", 450),
-        fact("Assets", None, "2025-12-31", 5000),
+        fact("Revenues", "2024-07-01", "2025-06-30", 1000),
+        fact("Revenues", "2025-07-01", "2026-06-30", 1100),
+        fact("NetIncomeLoss", "2025-07-01", "2026-06-30", 600),
+        fact("GrossProfit", "2025-07-01", "2026-06-30", 450),
+        fact("Assets", None, "2026-06-30", 5000),
     ]
     write_payload(tmp_path, rows)
     cohort = ca.author(tmp_path, exclude_used=False)
     assert cohort["items"] == []
     assert {row["reason"] for row in cohort["refusals"]} == {"no_common_year"}
+    assert all("period_not_eligible" in row["detail"] for row in cohort["refusals"])
+
+
+def test_the_period_rule_decides_the_selected_year(tmp_path) -> None:
+    """A complete but recent year is skipped; the older eligible year is used."""
+    rows = base_rows() + [
+        fact("Assets", None, "2025-12-31", 5500),
+        fact("Revenues", "2025-01-01", "2025-12-31", 1200),
+        fact("NetIncomeLoss", "2025-01-01", "2025-12-31", 650),
+        fact("GrossProfit", "2025-01-01", "2025-12-31", 500),
+    ]
+    root, cohort = cohort_for(tmp_path, rows)
+    assert len(cohort["items"]) == 6
+    assert {item["period_end"] for item in cohort["items"]} == {"2024-12-31"}
 
 
 def test_six_items_with_a_duplicate_slot_are_not_accepted() -> None:
@@ -298,9 +403,31 @@ def test_the_prospective_planner_records_its_input_provenance(tmp_path) -> None:
     path = tmp_path / "universe.json"
     path.write_text(json.dumps([{"cik": "0000000001", "ticker": "AAA", "name": "Alpha"}]))
     result = sources.prospective_plan(tmp_path, path=str(path))
-    assert result["provenance"]["pr81"] == "not_merged"
-    assert result["provenance"]["sic"] == "absent"
+    assert result["provenance"]["used"] == "repository"
+    assert result["provenance"]["pr81"] == "unavailable"
+    assert result["status"]["pr81"] == "not_merged"
+    assert result["provenance"]["sic"] == "unavailable"
     assert result["exclusions"]["0000000001"] == ["sic_unavailable", "fact_eligibility_unverified"]
+
+
+def test_a_caller_supplied_exclusion_set_is_labelled_caller(tmp_path) -> None:
+    """Provenance follows the input path, not the size of the set (B4.1)."""
+    path = tmp_path / "universe.json"
+    path.write_text(json.dumps([{"cik": "0000000001", "ticker": "AAA", "name": "Alpha"}]))
+    empty = sources.prospective_plan(
+        tmp_path, path=str(path), used=set(), phase9=set(), financebench=set(), pr81=set(),
+    )
+    assert empty["provenance"]["used"] == "caller"
+    assert empty["provenance"]["phase9"] == "caller"
+    assert empty["provenance"]["financebench"] == "caller"
+    assert empty["provenance"]["pr81"] == "caller"
+    assert empty["status"]["pr81"] == "caller_supplied"
+    full = sources.prospective_plan(
+        tmp_path, path=str(path), used=set(), phase9=set(), financebench=set(),
+    )
+    assert full["provenance"]["used"] == "caller"
+    assert full["provenance"]["phase9"] == "caller"
+    assert full["provenance"]["pr81"] == "unavailable"
 
 
 def test_recruit_uses_the_prospective_planner_when_a_universe_exists(tmp_path) -> None:
