@@ -1,16 +1,17 @@
 """Issuer discovery and recruitment pools.
 
-Revision 0.5, from GT-R3-B6:
+Revision 0.6, from GT-R3-B6 and GT-R4-B4:
 
   * `discover_issuers` reads committed snapshots.  That is the pilot path and it
     cannot fill the pools, because the snapshot is exhausted under the binding
     exclusions;
   * `load_universe` and `prospective_plan` read the `company_tickers.json`
-    issuer universe and allocate candidates.  Every documented exclusion is
-    applied, including the conditional PR #81 set and the annual USD fact
-    check.  An issuer whose fact check cannot run offline is marked
-    `fact_eligibility_unverified` and is not silently eligible;
-  * `period_eligible` states the twelve-month minimum period age;
+    issuer universe and allocate candidates.  The prior-cohort, `phase9/sec` and
+    FinanceBench exclusions are rebuilt from committed evidence when the caller
+    supplies none, PR #81 is recorded as `not_merged`, and an unknown fact check
+    is marked `fact_eligibility_unverified`, never eligible;
+  * `period_eligible` states the twelve-month minimum period age with a
+    date-based comparison and a stated leap-day rule;
   * a plan contains candidate allocation only.  Provisional items are not
     certified slots, and no plan records a certified slot (GT-R3-B6).
 
@@ -192,17 +193,27 @@ def load_universe(root: Path, path: str | None = None) -> list[dict[str, Any]]:
     return sorted({entry["cik"]: entry for entry in entries if entry["cik"]}.values(), key=lambda row: row["cik"])
 
 
+def _same_day_previous_year(value: date) -> date:
+    """The same calendar date one year earlier.  Feb 29 maps to Feb 28."""
+    try:
+        return value.replace(year=value.year - 1)
+    except ValueError:
+        return value.replace(year=value.year - 1, day=28)
+
+
 def period_eligible(period_end: str | None, freeze: str, *, has_prior_year: bool) -> bool:
     """The period rule: closed at least twelve months before the freeze.
 
-    A twelve-month minimum separates the period from the freeze, so a period
-    that closes inside the last year before the freeze is not eligible.
+    A period end is eligible when it is on or before the same calendar date one
+    year before the freeze.  The comparison is on dates, so month lengths and
+    leap days cannot make it wrong; Feb 29 compares with Feb 28.  A prior year
+    in the same accession is required (GT-R4-B4).
     """
     if not period_end or not has_prior_year:
         return False
     end = date.fromisoformat(period_end)
     frozen = date.fromisoformat(freeze)
-    return (frozen.year - end.year, frozen.month - end.month, frozen.day - end.day) >= (1, 0, 0)
+    return end <= _same_day_previous_year(frozen)
 
 
 def prospective_exclusions(
@@ -253,18 +264,34 @@ def prospective_plan(
 ) -> dict[str, Any]:
     """Allocate candidates for future recruitment, not for the pilot.
 
+    Every mandatory exclusion set is rebuilt from the repository evidence when
+    the caller does not supply it: the prior-cohort CIKs, the `phase9/sec` CIKs
+    and the FinanceBench filers.  The PR #81 set is empty because PR #81 never
+    merged; that is recorded as `not_merged`, not silently forgotten.  SIC
+    codes and annual-fact eligibility need a source lookup and stay caller
+    supplied, and an absent value is unverified rather than eligible
+    (GT-R4-B4).
+
     Every candidate is placed in one pool, in the reserve, or excluded with at
     least one code.  The result is a candidate allocation.  It contains no
     certified slot, because certification is disabled and no fact check has run
     for a real filing (GT-R3-B6).
     """
     issuers = load_universe(root, path)
-    used = used or set()
-    phase9 = phase9 or set()
-    financebench = financebench or set()
-    pr81 = pr81 or set()
+    used = used_issuers(root) if used is None else used
+    phase9 = phase9_ciks(root) if phase9 is None else phase9
+    financebench = financebench_ciks(root) if financebench is None else financebench
+    pr81 = set() if pr81 is None else pr81
     sic = sic or {}
     annual_usd_facts = annual_usd_facts or {}
+    provenance = {
+        "used": "repository" if used else "empty",
+        "phase9": "repository" if phase9 else "empty",
+        "financebench": "repository" if financebench else "empty",
+        "pr81": "caller" if pr81 else "not_merged",
+        "sic": "caller" if sic else "absent",
+        "annual_usd_facts": "caller" if annual_usd_facts else "absent",
+    }
 
     for issuer in issuers:
         issuer["sic"] = sic.get(issuer["cik"])
@@ -300,6 +327,7 @@ def prospective_plan(
         "reserve": reserve,
         "exclusions": exclusions,
         "universe_size": len(issuers),
+        "provenance": provenance,
         "counts": {
             "universe": len(issuers),
             "eligible": len(eligible),
