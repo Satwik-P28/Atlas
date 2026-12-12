@@ -1,10 +1,12 @@
-# ATL-GT-001 validation cohort, revision 0.6
+# ATL-GT-001 validation cohort, revision 0.7
 
 Status: specification. Nothing acquired, fetched or reviewed. Revision 0.2 repairs GT-B8 and GT-B9: one statistical model, one binding eligibility and split rule.
 
 Revision 0.4 repairs the statistical finding GT-R2-B6. Section 3 now specifies a cluster-robust primary comparison with an issuer-cluster 95% interval, keeps ordinary item-level exact McNemar as a descriptive secondary analysis, states the meaning of the ICC, gives a sensitivity table over discordance and ICC, separates the planning alternative from the alternative used for the detectable effect, and points to committed code in `docs/evaluation/stats/power_calc.py` that reproduces every printed number. The 233.1-pair and 407.9-item inversion is replaced by 227.6 effective pairs, 398.3 items, and 402 items after rounding up to whole issuers. The sentence that forbade reporting an observed 10-point estimate is replaced. Revision 0.4 is offline code and documentation work only. Eligibility, rank, split membership, period, replacement and denominators are unchanged from revision 0.2. No historical pilot result, seal, manifest or fixture was touched, no filing was fetched, no gold was certified and no Atlas evaluation was run.
 
 Revision 0.5 answers the GT-R3 review. **Certification is disabled**: the extract path reports consistency only, because no trusted manifest commitment, no binding to original source bytes, no concept binding of a printed cell and no two-operand evidence exist yet. The primary inference is the empirical issuer-cluster sandwich, specified with a worked example and edge rules; the planning interval is renamed and kept separate. The 420-item claim is corrected: it covers the reference scenario and the rounding, not the sensitivity range, whose largest condition needs 768 items. Power is labelled an approximate normal-theory calculation. The question templates state the period end only. The acceptance cutoff is one strict UTC instant: the whole cutoff day is excluded, the full timestamp is compared, and a date-only payload falls back to the start of its date. The concept-to-tag pair is explicit, and the oracle recomputes the chosen accession. Revision 0.5 is offline work only: no filing was fetched, no gold was certified, no Atlas evaluation ran, and no historical pilot report, seal or fixture was changed.
+
+Revision 0.7 is a methodology amendment for the GT-M review. Section 2 now holds one binding confirmation-size policy in place of the fixed 48-issuer, 70-issuer and 420-item figures that contradicted each other: a 288-item floor, a deterministic recalculation from the validation split, an approved ceiling of 768 items and 128 issuers, the recruitment order and the insufficient-yield stopping rule. Section 5 states the same quantity. No estimator, cohort rule, eligibility rule, test, historical report, seal or fixture and no certification boundary changed, and nothing was acquired.
 
 Revision 0.6.3 corrects one contradictory paired-outcome sentence in section 3. Documentation only. No estimator, cohort implementation, test, eligibility rule, historical artifact or certification policy changed.
 
@@ -26,7 +28,18 @@ This section is the single source of truth. The protocol points here and adds no
 
 **Rank.** `order = sha256(seed || cik)`, seed `atl-gt-001-2026-12`, ascending. Walk the list. The rank reads no Atlas output, no model, no score, no analyst judgement.
 
-**Split membership.** The first 50 eligible issuers form development (300 items). The next 28 form validation (168). The next 48 form confirmation (288). Blocks are disjoint by construction and their SHA-256 is published before any run. No issuer is reused across splits, and no period is shared by two splits through the same issuer.
+**Split membership.** The first 50 eligible issuers form development (300 items). The next 28 form validation (168). Confirmation follows at size C, fixed by the policy below, and the ranked list continues from there. Blocks are disjoint by construction and their SHA-256 is published before any run. No issuer is reused across splits, and no period is shared by two splits through the same issuer.
+
+**Confirmation size.** One policy fixes C. No other number binds.
+
+1. **Floor.** C is at least 288 items, that is 48 issuers.
+2. **Recalculation.** After the validation gate passes (protocol section 4.1.3) and before any confirmation issuer is acquired, `rho_hat` and `s_hat` are estimated on the 168 validation items from the paired outcomes of both systems, with no item dropped. Each estimate moves up to the next planning cell: `s_plan` is the smallest value in {0.20, 0.30, 0.40} that is at least `s_hat` + 0.05, and `rho_plan` is the smallest value in {0.00, 0.15, 0.30} that is at least `rho_hat` + 0.05. The 0.05 is a conservative allowance for estimation error on 28 issuers, not a confidence bound.
+3. **Computation.** `required_items(delta=0.10, discordance=s_plan, rho=rho_plan)` in `stats/power_calc.py`, rounded up to whole issuers of six, gives C. The gate record states `s_hat`, `rho_hat`, `s_plan`, `rho_plan`, C at the planning cell, C at the raw estimates and the commit that produced them.
+4. **No reserve rounding.** C is acquired as computed. There is no 70-issuer or 420-item target: 420 items is a power illustration, not a recruitment quantity.
+
+**Acquisition budget and expansion.** The approved confirmation budget is at most 128 issuers and 768 items, zero dollars, one original annual 10-K per issuer plus its same-accession XBRL, and the SEC fair-access limit of ten requests per second. 768 is the largest requirement inside the planning grid s <= 0.40 and rho <= 0.30; it is not a general ceiling on harder data. If `s_hat` + 0.05 > 0.40, if `rho_hat` + 0.05 > 0.30, if `rho_plan` cannot be assigned, or if C would exceed 768 items, the process stops and the owner must approve a new budget before any confirmation item is acquired. No automatic expansion above 768 items is permitted.
+
+**Recruitment order and stopping rule.** Confirmation issuers are taken in rank order from the position after the last validation issuer, each with six checked slots and the replacement rule below. Acquisition stops at the first of: C items accepted; the ranked eligible list exhausted; 128 issuers attempted; or an evidence-integrity failure. If the list ends before C, no scored run starts. The shortfall C minus accepted is reported with the yield per attempted issuer. No issuer is taken from outside the ranked list, no eligibility rule is relaxed and no slot is downgraded to reach C.
 
 **Period.** One fiscal year per issuer: the latest year that has printed and XBRL agreement, closed at least 12 months before the freeze, and a prior year in the same accession for S6. The same rule applies to all three splits. There is no split-specific year. The twelve-month test is a date comparison against the same calendar date one year before the freeze, with Feb 29 mapping to Feb 28. Only original annual 10-K filings are eligible; an amendment is outside the scored population, and that restricted policy does not resolve amendment authority.
 
@@ -52,8 +65,8 @@ rho is the intra-issuer correlation of d inside one issuer. It is a nuisance pla
 - Six items per issuer, rho 0.15, design effect 1.75.
 - Total discordance s = p10 + p01 = 0.30 for planning.
 - 168 items over 28 issuers (effective 96) detect about **15.1 points** at 80% power.
-- 288 items over 48 issuers (effective 164.6) detect about **11.7 points**.
-- 10 points needs **398.3 items**, that is 66.4 issuers, rounded up to **67 issuers, 402 items**. Recruitment is rounded to 70 issuers, 420 items.
+- 288 items over 48 issuers (effective 164.6) detect about **11.7 points**. This is the confirmation floor, not its size: C is fixed in section 2.
+- 10 points needs **398.3 items**, that is 66.4 issuers, rounded up to **67 issuers, 402 items**. Under the planning alternative, 420 items give 82 per cent power; 420 was printed as a recruitment target in earlier revisions and is not one now, because the size policy in section 2 has no reserve rounding.
 
 The two detectable-effect figures are conditional planning approximations under the convention in section 3.1, not detection thresholds. An observed effect smaller than the figure can occur, and it is reported with its interval. `docs/evaluation/stats/power_calc.py` produces every number in this section; run `python3 docs/evaluation/stats/power_calc.py`.
 
@@ -63,7 +76,7 @@ The two detectable-effect figures are conditional planning approximations under 
 
 **Detectable-effect alternative.** s stays at 0.30 and delta varies, so p10 = (s + delta) / 2, p01 = (s - delta) / 2 and the asymmetry share varies. Then delta = sqrt((z_a + z_b)^2 DE s / (n + (z_a + z_b)^2 DE)). At 168 items this is 15.1 points; at 288 items 11.7 points.
 
-A fixed total discordance and a fixed asymmetry share cannot both hold while delta varies. Revision 0.3 fixed both, which is why its printed figures did not follow from its own model. Revision 0.2 and 0.3 printed 233.1 effective pairs and, by multiplying by 1.75, 407.9 items. No committed code reproduces those estimates; they are recorded as superseded planning estimates, not as mathematically impossible ones under every convention. This calculation gives 227.6 effective pairs and 398.3 items, and 402 is that number rounded up to 67 whole issuers. The 420-item recruitment target covers the reference scenario and that rounding, not the sensitivity range. Revision 0.3's 15.5 and 11.9 points, and revision 0.2's 12 and 9, are retired. Every printed figure is a planning approximation, never a detection threshold. Power is Phi(delta / SE - z), an approximate normal-theory power for the positive alternative; the opposite tail is omitted, which is negligible here but not exact two-sided power.
+A fixed total discordance and a fixed asymmetry share cannot both hold while delta varies. Revision 0.3 fixed both, which is why its printed figures did not follow from its own model. Revision 0.2 and 0.3 printed 233.1 effective pairs and, by multiplying by 1.75, 407.9 items. No committed code reproduces those estimates; they are recorded as superseded planning estimates, not as mathematically impossible ones under every convention. This calculation gives 227.6 effective pairs and 398.3 items, and 402 is that number rounded up to 67 whole issuers. The 420-item illustration covers the reference scenario and that rounding, not the sensitivity range. Revision 0.3's 15.5 and 11.9 points, and revision 0.2's 12 and 9, are retired. Every printed figure is a planning approximation, never a detection threshold. Power is the complete two-sided expression Phi(delta / SE - z) + Phi(-delta / SE - z), an approximate normal-theory calculation. The opposite tail is 6.6e-5 at 420 items under the planning alternative, so both expressions agree to four decimals at the planning point.
 
 ### 3.2 Sensitivity
 
@@ -81,7 +94,7 @@ The script prints this table. Effects are in percentage points. The last three c
 | 0.40 | 0.15 | 1.75 | 17.4 | 13.5 | 306.1 | 540 | 90 |
 | 0.40 | 0.30 | 2.50 | 20.5 | 16.0 | 306.1 | 768 | 128 |
 
-The table is a range, not a guarantee. Three conditions need more than the 420 recruited items: 0.30 with rho 0.30 needs 570, 0.40 with rho 0.15 needs 540, and 0.40 with rho 0.30 needs 768. Only the reference row sits at 402, inside 420.
+The table is a range, not a guarantee. Three conditions need more than 420 items: 0.30 with rho 0.30 needs 570, 0.40 with rho 0.15 needs 540, and 0.40 with rho 0.30 needs 768. The grid ends at s 0.40 and rho 0.30, so 768 is the largest requirement inside the grid and not a general ceiling on harder data. Only the reference row sits at 402, inside 420.
 
 Rule: if the validation split shows more discordance or more ICC than assumed, the confirmation size is recomputed from validation data only, before the run, and the recomputation is recorded.
 
@@ -100,7 +113,7 @@ The 168-item validation split is not reliably powered to detect a true ten-perce
 
 None has happened. Each acquires data or spends human time.
 
-1. **Fetch the validation filings.** 28 issuers, about 112 documents across two years, plus same-accession XBRL. No money; network, storage, SEC User-Agent, ten requests per second. Confirmation later needs 48 more issuers.
+1. **Fetch the validation filings.** 28 issuers, about 112 documents across two years, plus same-accession XBRL. No money; network, storage, SEC User-Agent, ten requests per second. Confirmation later needs C / 6 issuers, from section 2: at least 48 and at most 128.
 2. **Bind the printed cells.** Page, table, row, column and scale for each of 168 items. Time only.
 3. **Run the 40-item human review.** About four hours at six minutes each. No payment. Until it is done, no item is independently human-verified.
 4. **Freeze and publish the manifest hash** before any Atlas run.
