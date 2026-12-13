@@ -1,0 +1,15 @@
+{
+  "identifier": "AAPL",
+  "db": "var/atlas.db",
+  "runs": 5,
+  "split_ms": {
+    "analyse": 2137.1555900000203,
+    "build_claims": 0.33738000001903856,
+    "verify_claims": 1.48299199986468,
+    "integrity_report": 0.040879999914977816,
+    "build_total": 2097.397864999948,
+    "render_markdown": 0.14082999996389844,
+    "save": 1.7087409999021475,
+    "assembly_remainder": 0.0
+  }
+}
