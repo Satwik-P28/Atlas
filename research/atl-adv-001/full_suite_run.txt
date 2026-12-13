@@ -1,0 +1,31 @@
+ATL-ADV-001 full-suite run record
+branch: research/atl-adv-001-certificate-and-refusal-attacks
+head: a13464ef993e8950ead714ca8e3c296430bd5977
+date: 2026-12-13T06:38:18Z
+command: .venv/bin/python -m pytest -o addopts="--strict-markers" --tb=line -p no:cacheprovider
+dependencies: pip install -e '.[dev,terminal,learning,columnar,optimization,open-data]'
+python: Python 3.12.3
+exit_code: 1
+
+== result line ==
+===== 8 failed, 1565 passed, 17 skipped, 328 warnings in 108.03s (0:01:48) =====
+
+== failure locations ==
+FAILED tests/test_atl_adv_001_certificate_attacks.py::test_derived_claim_with_a_relabelled_period_must_not_verify
+FAILED tests/test_atl_adv_001_certificate_attacks.py::test_provisional_factual_claim_with_the_period_label_removed_must_not_verify
+FAILED tests/test_atl_adv_001_certificate_attacks.py::test_an_unsupported_number_must_not_be_presented_as_fully_verified
+FAILED tests/test_atl_adv_001_certificate_attacks.py::test_model_output_value_swap_must_change_verification
+FAILED tests/test_atl_adv_001_certificate_attacks.py::test_the_declared_memo_hash_is_never_checked
+FAILED tests/test_atl_adv_001_certificate_attacks.py::test_the_published_memo_hash_is_recomputable_from_a_real_build
+FAILED tests/test_atl_adv_001_refusal_attacks.py::test_missing_sic_must_be_refused_not_valued
+FAILED tests/test_atl_adv_001_refusal_attacks.py::test_reit_method_must_match_its_contract
+
+== failure messages (one line each) ==
+E   AssertionError: a derived claim whose inputs are stored under a different period is not rejected with period evidence: outcome 'verified', period reasons [{'name': 'input net_income period', 'passed': False, 'detail': 'stored period 2024-03-31 differs from 2023-03-31'}, {'name': 'input revenue period', 'passed': False, 'detail': 'stored period 2024-03-31 differs from 2023-03-31'}], failed checks [{'name': 'input net_income period', 'passed': False, 'detail': 'stored period 2024-03-31 differs from 2023-03-31'}, {'name': 'input revenue period', 'passed': False, 'detail': 'stored period 2024-03-31 differs from 2023-03-31'}]
+E   AssertionError: a period-dependent factual claim with the period label removed verifies without the stored period being compared: outcome 'verified', period reasons []
+E   AssertionError: the memo presents a number that is not the verified value under a fully verified label; verified value '20000000', line '- Net income was 9,999,999,999.00 USD for period 2024-03-31. _[observed_fact, verified]_'
+E   AssertionError: a model-output value is replaced without a correspondence diagnostic: outcome 'verified', diagnostics []
+E   AssertionError: an invalid declared memo hash produces no failed memo check, only no difference: changed keys [], verdict {'content_hash_matches': True, 'memo_hash_present': True, 'schema': 'atlas.research_memo.manifest.v1', 'expected': '298a70f10fff9b840aa679b863c696d3918e1ce343740f90966b331767eee8d7', 'actual': '298a70f10fff9b840aa679b863c696d3918e1ce343740f90966b331767eee8d7'}
+E   AssertionError: the published memo hash cannot be recomputed from the published memo: memo_hash covers manifest.memo_id, which build() writes after the hash
+E   AssertionError: an issuer with no SIC code is not refused: eligibility 'eligible' with business model 'unknown' and method 'unlevered_fcff_dcf'; valuation status 'supported'; per-share value 241.59082981479995
+E   AssertionError: the equity path contradicts the eligibility contract for a REIT: contract state 'unsupported' with method None; equity status 'eligible' with method 'unlevered_fcff_dcf'
