@@ -53,7 +53,8 @@ from test_phase9_3_research_memo import (  # noqa: E402 - shared adversarial fix
 ROOT = Path(__file__).resolve().parents[1]
 FABRICATED = "9,999,999,999.00"
 LABEL = re.compile(r"_\[(?P<claim_type>[a-z_]+), (?P<outcome>[a-z_]+)\]_$")
-NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
+DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+NUMBER = re.compile(r"-?\d[\d,]*(?:\.\d+)?")
 FAILURE_MARKERS = {"mismatch", "mismatched", "fail", "failed", "invalid", "absent", "missing"}
 
 
@@ -101,8 +102,14 @@ def _observed_lines(markdown):
     return found
 
 
-def _numbers(text):
-    return {Decimal(token.replace(",", "")) for token in NUMBER.findall(text)}
+def _financial_numbers(line):
+    """Numbers in a rendered sentence, with date literals removed first.
+
+    Bounded on purpose: this separates ISO dates from financial numbers and keeps a leading
+    minus sign. It is not a general parser, and it does not try to read scaled or rounded
+    forms.
+    """
+    return [Decimal(token.replace(",", "")) for token in NUMBER.findall(DATE.sub(" ", line))]
 
 
 def _period_reason(result):
@@ -182,12 +189,15 @@ def test_provisional_factual_claim_with_the_period_label_removed_must_not_verify
 def test_an_unsupported_number_must_not_be_presented_as_fully_verified(db):
     """Attack 3: put a number the evidence does not hold into a printed sentence.
 
-    Two properties are established together. A valid control claim must still render exactly
-    once, carry the verified value and be labelled exactly ``verified``. An invalid claim
-    must never be presented as fully verified with a number that is not its verified value:
-    refusing to render it, labelling it with any other outcome, or rebuilding the sentence
-    from the verified value all satisfy this. The check compares numbers, so it does not
-    depend on one formatting.
+    Both claims are verified fresh after the mutation and rendered in one memo, so a
+    corrected verifier is exercised. The bounded numerical rule is: a line labelled exactly
+    ``verified`` must carry exactly one financial number, it must equal the claim's verified
+    value (sign kept), and the claim's unit must appear. Dates are removed before the numbers
+    are read.
+
+    A valid control claim must satisfy that rule. An invalid claim satisfies the test if it is
+    refused (no line, or any other label) or rendered with its verified value. Suppressing
+    every financial claim fails the control.
     """
     _seed(db)
     claims = _claims(db)
@@ -195,21 +205,37 @@ def test_an_unsupported_number_must_not_be_presented_as_fully_verified(db):
     invalid = _by_key(claims, "net_income")
     invalid["statement"] = f"Net income was {FABRICATED} USD for period 2024-03-31."
 
-    control_lines = _observed_lines(render_markdown(_memo_with_a_claim_section(db, [control])))
-    assert len(control_lines) == 1, "the valid control claim must render exactly one line"
-    control_label, control_line = control_lines[0]
-    assert control_label == "verified", (
-        f"the valid control claim is labelled {control_label!r}, not 'verified'"
+    fresh_control = claim_contract.verify_claim(db, control)
+    fresh_invalid = claim_contract.verify_claim(db, invalid)
+    memo = _memo_with_a_claim_section(db, [control, invalid])
+    memo["claims"] = [fresh_control, fresh_invalid]
+    rendered = _observed_lines(render_markdown(memo))
+
+    control_lines = [entry for entry in rendered if "Revenue" in entry[1]]
+    assert len(control_lines) == 1, (
+        "the valid control claim must render exactly one line; "
+        f"rendered observed lines: {rendered}"
     )
-    assert Decimal(control["value"]) in _numbers(control_line), (
-        "the rendered control line does not carry the verified value: "
-        f"value {control['value']!r}, line {control_line!r}"
+    control_label, control_line = control_lines[0]
+    control_numbers = _financial_numbers(control_line)
+    assert (
+        control_label == "verified"
+        and control_numbers == [Decimal(control["value"])]
+        and control["unit"] in control_line
+    ), (
+        "the valid control claim is not presented with its verified value: label "
+        f"{control_label!r}, numbers {control_numbers}, value {control['value']!r}, "
+        f"line {control_line!r}"
     )
 
-    invalid_lines = _observed_lines(render_markdown(_memo_with_a_claim_section(db, [invalid])))
+    invalid_lines = [entry for entry in rendered if entry != control_lines[0]]
     presented = [
         (label, line) for label, line in invalid_lines
-        if label == "verified" and Decimal(invalid["value"]) not in _numbers(line)
+        if label == "verified"
+        and not (
+            _financial_numbers(line) == [Decimal(invalid["value"])]
+            and invalid["unit"] in line
+        )
     ]
     assert not presented, (
         "the memo presents a number that is not the verified value under a fully verified "
@@ -247,12 +273,14 @@ def test_model_output_value_swap_must_change_verification(db):
     )
 
 
-def test_the_declared_memo_hash_is_never_checked(db):
-    """Attack 5b: replace the manifest's declared memo hash with zeros.
+def test_provisional_the_declared_memo_hash_is_never_checked(db):
+    """Provisional attack 5b: replace the manifest's declared memo hash with zeros.
 
-    The declared ``memo_content_hash`` is only tested for presence. This test accepts a
-    controlled refusal (``ValidationError``) as a valid outcome; any other exception
-    propagates and fails the test, because an unrelated runtime failure is not a refusal.
+    Provisional because the integrity contract is not defined. Once it is, a controlled
+    refusal may be ``ValidationError``, ``StorageError`` or ``IntegrityViolation``; this test
+    accepts only ``ValidationError`` today and does not widen the catch in advance. Any other
+    exception propagates and fails the test, because an unrelated runtime failure is not a
+    refusal.
 
     Otherwise the verdict must change in a way that reads as a failed check, not as extra
     metadata: a field whose name concerns the memo and whose value is false, absent or a
@@ -319,8 +347,9 @@ def test_a_resealed_export_stays_byte_consistent(db):
     """Characterisation of the bytes only.
 
     An export whose claim was edited and whose digests were recomputed still has content
-    that matches its own digest. This test records that fact. It does not state whether a
-    verifier detects the reseal, and it does not require the current behaviour to continue.
+    that matches its own digest. The check reads the export bytes directly, so it does not
+    call ``verify_export`` at all: a future verifier that refuses a resealed export outright
+    cannot fail this test.
     """
     _seed(db)
     service = ResearchMemoService(db)
@@ -341,8 +370,9 @@ def test_a_resealed_export_stays_byte_consistent(db):
         resealed["content"].encode("utf-8")
     ).hexdigest()
 
-    verdict = verify_export(resealed)
-    assert verdict["actual"] == verdict["expected"]
+    assert hashlib.sha256(resealed["content"].encode("utf-8")).hexdigest() == (
+        resealed["manifest"]["content_hash"]
+    ), "the resealed bytes do not match the digest recorded with them"
 
 
 # ------------------------------------------------------------------------------ controls
