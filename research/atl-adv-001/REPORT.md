@@ -17,8 +17,9 @@ Local, run in the CI dependency set
 
 * `tests/test_atl_adv_001_certificate_attacks.py`: 6 failed, 7 passed.
 * `tests/test_atl_adv_001_refusal_attacks.py`: 2 failed, 2 passed.
-* Full suite: **8 failed, 1564 passed, 17 skipped** in 108.72 s. The eight failures are
-  exactly the defect tests named below; no pre-existing test fails.
+* Full suite: **8 failed, 1564 passed, 17 skipped** in 118.47 s on the pushed head. An
+  earlier run of the same test bytes took 108.72 s; wall time varies, the counts did not.
+  The eight failures are exactly the defect tests named below; no pre-existing test fails.
 
 Hosted CI is a different matter. The reviewer reported that the backend job is red and that
 some audits inside it were skipped. I have not observed hosted CI myself, so this report
