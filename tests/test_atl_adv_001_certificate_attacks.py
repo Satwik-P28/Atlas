@@ -11,9 +11,10 @@ module tests the verifier, not a second copy of the fixtures. One test runs the 
 ``ResearchMemoService.build`` against the committed SEC fixture, because a seal rebuilt in a
 fixture does not exercise the production seal.
 
-Tests that fail are the defect reproductions. Each one demands the specific rejection reason
-the defect is about, so a fix for a different reason does not satisfy it. Tests named
-``..._still_...`` and the characterisation tests are controls that pass today.
+Tests that fail are the defect reproductions. A test named ``provisional_...`` depends on a
+policy the owner has not settled; it records current behaviour and must be re-read when that
+policy is decided. The characterisation tests pass today and record what the code does; they
+do not prescribe a contract.
 
 Run only this file:
 
@@ -27,10 +28,12 @@ import json
 import re
 import subprocess
 import sys
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
+from atlas.core.errors import ValidationError
 from atlas.research import claims as claim_contract
 from atlas.research.memo import (
     ResearchMemoService,
@@ -50,6 +53,8 @@ from test_phase9_3_research_memo import (  # noqa: E402 - shared adversarial fix
 ROOT = Path(__file__).resolve().parents[1]
 FABRICATED = "9,999,999,999.00"
 LABEL = re.compile(r"_\[(?P<claim_type>[a-z_]+), (?P<outcome>[a-z_]+)\]_$")
+NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
+FAILURE_MARKERS = {"mismatch", "mismatched", "fail", "failed", "invalid", "absent", "missing"}
 
 
 @pytest.fixture(scope="module")
@@ -86,6 +91,20 @@ def _memo_with_a_claim_section(db, claims):
     return memo
 
 
+def _observed_lines(markdown):
+    """Rendered claim lines as ``(outcome label, line)`` for observed facts."""
+    found = []
+    for line in markdown.splitlines():
+        match = LABEL.search(line)
+        if match and match.group("claim_type") == "observed_fact":
+            found.append((match.group("outcome"), line))
+    return found
+
+
+def _numbers(text):
+    return {Decimal(token.replace(",", "")) for token in NUMBER.findall(text)}
+
+
 def _period_reason(result):
     """Checks or diagnostics that name the period as the reason for a rejection."""
     verification = result["verification"]
@@ -100,6 +119,13 @@ def _period_reason(result):
     return checks + diagnostics
 
 
+def _is_failure_verdict(value):
+    """A value that reads as a failed check, not as extra metadata."""
+    if value is False or value is None:
+        return True
+    return isinstance(value, str) and value.strip().lower() in FAILURE_MARKERS
+
+
 # ------------------------------------------------------------------ defect reproductions
 def test_derived_claim_with_a_relabelled_period_must_not_verify(db):
     """Attack 1: change one period label on a derived claim, keep both input values.
@@ -109,8 +135,8 @@ def test_derived_claim_with_a_relabelled_period_must_not_verify(db):
     with ``passed: False``, but no diagnostic. The outcome reads only diagnostics and
     arithmetic, so the claim is published as ``verified``.
 
-    The assertion requires a period-specific reason, so a fix that rejects the claim for an
-    unrelated reason does not satisfy it.
+    The assertion requires a non-verified outcome plus period-related diagnostic evidence. It
+    does not establish that the period is the only cause of a future refusal.
     """
     _seed(db)
     margin = _by_key(_claims(db), "net_margin")
@@ -122,20 +148,21 @@ def test_derived_claim_with_a_relabelled_period_must_not_verify(db):
     reasons = _period_reason(result)
     assert outcome != "verified" and reasons, (
         "a derived claim whose inputs are stored under a different period is not rejected "
-        f"for the period: outcome {outcome!r}, period reasons {reasons}, failed checks "
+        f"with period evidence: outcome {outcome!r}, period reasons {reasons}, failed checks "
         f"{[c for c in result['verification']['checks'] if not c['passed']]}"
     )
 
 
-def test_factual_claim_with_the_period_label_removed_must_not_verify(db):
-    """Attack 2: delete the period label and change nothing else.
+def test_provisional_factual_claim_with_the_period_label_removed_must_not_verify(db):
+    """Provisional attack 2: delete the period label and change nothing else.
 
-    The period comparison runs only ``if claim["period"].get("end")``. With the label gone
-    the comparison is skipped, so a claim whose own sentence still names a period verifies
-    without any record for that period being compared.
+    Provisional because the product has no settled rule for a claim with an incomplete
+    temporal identity: ``claims.py:199`` writes "period unknown" into the sentence. If the
+    owner decides such a claim may ship, this expected outcome changes.
 
-    The assertion requires the temporal reason, not just any rejection, and not a change to
-    the rendered text.
+    Today the period comparison runs only ``if claim["period"].get("end")``. With the label
+    gone the comparison is skipped, so a claim whose own sentence still names a period
+    verifies without any record for that period being compared.
     """
     _seed(db)
     revenue = _by_key(_claims(db), "revenue")
@@ -153,35 +180,40 @@ def test_factual_claim_with_the_period_label_removed_must_not_verify(db):
 
 
 def test_an_unsupported_number_must_not_be_presented_as_fully_verified(db):
-    """Attack 3: put a number the evidence does not hold into the printed sentence.
+    """Attack 3: put a number the evidence does not hold into a printed sentence.
 
-    An unsupported numerical statement must not be presented as fully verified. Two
-    corrections satisfy this: rejecting the claim, or rebuilding the sentence from the
-    verified structured value so the fabricated number is not printed. The assertion parses
-    the rendered label exactly, so ``partially_verified`` does not read as ``verified``.
+    Two properties are established together. A valid control claim must still render exactly
+    once, carry the verified value and be labelled exactly ``verified``. An invalid claim
+    must never be presented as fully verified with a number that is not its verified value:
+    refusing to render it, labelling it with any other outcome, or rebuilding the sentence
+    from the verified value all satisfy this. The check compares numbers, so it does not
+    depend on one formatting.
     """
     _seed(db)
-    revenue = _by_key(_claims(db), "revenue")
-    memo = _memo_with_a_claim_section(db, [revenue])
+    claims = _claims(db)
+    control = _by_key(claims, "revenue")
+    invalid = _by_key(claims, "net_income")
+    invalid["statement"] = f"Net income was {FABRICATED} USD for period 2024-03-31."
 
-    revenue["statement"] = f"Revenue was {FABRICATED} USD for period 2024-03-31."
-    fresh = claim_contract.verify_claim(db, revenue)
-    memo["claims"] = [fresh]
-    markdown = render_markdown(memo)
+    control_lines = _observed_lines(render_markdown(_memo_with_a_claim_section(db, [control])))
+    assert len(control_lines) == 1, "the valid control claim must render exactly one line"
+    control_label, control_line = control_lines[0]
+    assert control_label == "verified", (
+        f"the valid control claim is labelled {control_label!r}, not 'verified'"
+    )
+    assert Decimal(control["value"]) in _numbers(control_line), (
+        "the rendered control line does not carry the verified value: "
+        f"value {control['value']!r}, line {control_line!r}"
+    )
 
-    observed = [
-        line for line in markdown.splitlines()
-        if (match := LABEL.search(line)) and match.group("claim_type") == "observed_fact"
+    invalid_lines = _observed_lines(render_markdown(_memo_with_a_claim_section(db, [invalid])))
+    presented = [
+        (label, line) for label, line in invalid_lines
+        if label == "verified" and Decimal(invalid["value"]) not in _numbers(line)
     ]
-    assert observed, "no observed_fact line reached the renderer; the section did not render"
-    fully_verified = [
-        line for line in observed
-        if LABEL.search(line).group("outcome") == "verified"
-    ]
-    presented = [line for line in fully_verified if FABRICATED in line]
     assert not presented, (
-        "the memo prints a number that is not the evidenced one and labels it fully "
-        f"verified; value field {fresh['value']!r}, printed line {presented[0]!r}"
+        "the memo presents a number that is not the verified value under a fully verified "
+        f"label; verified value {invalid['value']!r}, line {presented[0][1]!r}"
     )
 
 
@@ -189,9 +221,12 @@ def test_model_output_value_swap_must_change_verification(db):
     """Attack 4: replace a model output value and keep the audit metadata.
 
     ``model_output`` verification checks the model name, version, compiler, arithmetic flag
-    and assumption list. It never compares ``value`` with a recorded model output. The
-    assertion requires a diagnostic about the value, the recorded output or the fingerprint,
-    so rejecting the claim for an unrelated reason does not satisfy it.
+    and assumption list. It never compares ``value`` with a recorded model output.
+
+    The assertion requires a non-verified outcome plus a diagnostic about the value, the
+    recorded output or the fingerprint. A diagnostic in that category is not proof that the
+    value is bound to an audited output; it is evidence that the failure is reported in the
+    right category.
     """
     _seed(db)
     claim = _by_key(_claims(db), "dcf.value_per_share")
@@ -207,7 +242,7 @@ def test_model_output_value_swap_must_change_verification(db):
         or any(word in item.get("detail", "").lower() for word in ("output", "fingerprint", "value"))
     ]
     assert outcome != "verified" and correspondence, (
-        "a model-output value is replaced without a correspondence failure: outcome "
+        "a model-output value is replaced without a correspondence diagnostic: outcome "
         f"{outcome!r}, diagnostics {result['verification']['diagnostics']}"
     )
 
@@ -215,9 +250,13 @@ def test_model_output_value_swap_must_change_verification(db):
 def test_the_declared_memo_hash_is_never_checked(db):
     """Attack 5b: replace the manifest's declared memo hash with zeros.
 
-    The declared ``memo_content_hash`` is only tested for presence. This assertion does not
-    demand a field name: it requires that the verifier reports a difference that concerns the
-    memo hash. Rejecting the document outright is also accepted.
+    The declared ``memo_content_hash`` is only tested for presence. This test accepts a
+    controlled refusal (``ValidationError``) as a valid outcome; any other exception
+    propagates and fails the test, because an unrelated runtime failure is not a refusal.
+
+    Otherwise the verdict must change in a way that reads as a failed check, not as extra
+    metadata: a field whose name concerns the memo and whose value is false, absent or a
+    failure word. Adding an informational field does not satisfy it.
     """
     _seed(db)
     service = ResearchMemoService(db)
@@ -229,14 +268,17 @@ def test_the_declared_memo_hash_is_never_checked(db):
     zeroed["manifest"]["memo_content_hash"] = "0" * 64
     try:
         altered = verify_export(zeroed)
-    except Exception:  # rejecting an inconsistent document is an acceptable outcome
+    except ValidationError:
         return
-
     changed = {key for key in set(clean) | set(altered) if clean.get(key) != altered.get(key)}
-    memo_related = {key for key in changed if "memo" in key.lower()}
-    assert memo_related, (
-        "an invalid declared memo hash produces no memo-related difference in the verdict; "
-        f"changed keys {sorted(changed)}, verdict {altered}"
+    failures = [
+        key for key in changed
+        if "memo" in key.lower() and _is_failure_verdict(altered.get(key))
+    ]
+    assert failures, (
+        "an invalid declared memo hash produces no failed memo check, only "
+        f"{'informational metadata' if changed else 'no difference'}: changed keys "
+        f"{sorted(changed)}, verdict {altered}"
     )
 
 
@@ -256,25 +298,54 @@ def test_the_published_memo_hash_is_recomputable_from_a_real_build(phase9):
     )
 
 
-# ------------------------------------------------------------------------------ controls
-def test_export_verification_reports_byte_consistency_only(db):
-    """Characterisation, not a defect claim.
+# --------------------------------------------------------------- characterisation tests
+def test_export_verification_reports_byte_consistency_for_an_untouched_export(db):
+    """Characterisation, not a contract.
 
-    This records what ``verify_export`` returns today: byte consistency and the presence of
-    the declared memo hash, and nothing about authenticity. Whether export integrity must go
-    beyond byte consistency is an owner decision, so this test states the current behaviour
-    instead of prescribing a verdict.
+    Records what ``verify_export`` returns for an untouched export today: byte consistency
+    and a presence flag. It makes no claim about whether that is the intended contract, and
+    it does not forbid a future verifier from adding stronger checks.
+    """
+    _seed(db)
+    service = ResearchMemoService(db)
+    saved = service.save(_memo(db))
+    verdict = verify_export(service.export(saved["object_id"], format="json"))
+    assert verdict["content_hash_matches"] is True
+    assert verdict["memo_hash_present"] is True
+    assert verdict["actual"] == verdict["expected"]
+
+
+def test_a_resealed_export_stays_byte_consistent(db):
+    """Characterisation of the bytes only.
+
+    An export whose claim was edited and whose digests were recomputed still has content
+    that matches its own digest. This test records that fact. It does not state whether a
+    verifier detects the reseal, and it does not require the current behaviour to continue.
     """
     _seed(db)
     service = ResearchMemoService(db)
     saved = service.save(_memo(db))
     export = service.export(saved["object_id"], format="json")
-    verdict = verify_export(export)
-    assert verdict["content_hash_matches"] is True
-    assert verdict["memo_hash_present"] is True
-    assert "memo_hash_matches" not in verdict
+    payload = json.loads(export["content"])
+    memo = payload["memo"]
+    altered = next(claim for claim in memo["claims"] if claim["claim_type"] == "observed_fact")
+    altered["value"] = "1"
+    altered["statement"] = "Revenue was 1.00 USD for period 2024-03-31."
+    memo["content_hash"] = memo_hash(memo)
+    memo["manifest"]["content_hash"] = memo["content_hash"]
+
+    resealed = dict(export)
+    resealed["content"] = json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+    resealed["manifest"] = dict(export["manifest"])
+    resealed["manifest"]["content_hash"] = hashlib.sha256(
+        resealed["content"].encode("utf-8")
+    ).hexdigest()
+
+    verdict = verify_export(resealed)
+    assert verdict["actual"] == verdict["expected"]
 
 
+# ------------------------------------------------------------------------------ controls
 def test_a_derived_claim_with_matching_periods_still_verifies(db):
     """Control: the fix for attack 1 must not reject a consistent derived claim."""
     _seed(db)
