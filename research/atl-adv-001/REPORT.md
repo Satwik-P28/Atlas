@@ -8,7 +8,7 @@ Scope: `atlas.research_claim.v1` (`research/claims.py`), the memo hash, seal and
 different object; no result is claimed for it. Tests are offline and use committed fixtures.
 
 Eight tests fail and ten pass. The failing reproductions are D1, D2 (provisional), D3, D4,
-D5b, D5c, D6 and D7. D5a is a decision for the owner, not a defect.
+D5b (provisional), D5c, D6 and D7. D5a is a decision for the owner, not a defect.
 
 ## Results
 
@@ -20,10 +20,10 @@ Local, in the CI dependency set
 * Full suite: **8 failed, 1565 passed, 17 skipped**, recorded in `full_suite_run.txt` with the
   head it ran on and the full list of failures. The log commit adds no test change.
 
-These are local numbers. The reviewer reported hosted CI run 49076799697: source compilation,
-clean-checkout reproducibility, research, market-evidence and rights-integrity checks passed;
-the backend suite was still running at inspection. I have not observed hosted CI myself, so
-this report makes no hosted claim.
+These are local numbers. `full_suite_run.txt` also records the hosted check result for the
+current head, labelled as hosted and independent, or states that the hosted backend was still
+running or unavailable when it was read. The reviewer's earlier hosted report is cited as
+their report, not as my observation.
 
 ## Settled reproductions
 
@@ -36,11 +36,12 @@ this report makes no hosted claim.
 2. **D3 unsupported number presented as fully verified** — `claims.py:612-681`,
    `memo.py:813-818`. Mutation: keep `value` and `evidence_ids`, change only `statement`.
    Observed line: `- Net income was 9,999,999,999.00 USD ... _[observed_fact, verified]_`.
-   The test establishes two properties together: a valid control claim renders exactly once,
-   carries the verified value and is labelled exactly `verified`; and no line labelled
-   exactly `verified` may print a number other than the claim's verified value. The check
-   compares numbers, not one formatting. Refusing to render the invalid claim, labelling it
-   differently, or rebuilding its sentence from the verified value all satisfy it. Test:
+   Both claims are verified fresh after the mutation and rendered in one memo, so a corrected
+   verifier is exercised. The bounded rule: a line labelled exactly `verified` must carry
+   exactly one financial number (ISO dates removed first), it must equal the claim's verified
+   value with its sign, and the claim's unit must appear. A valid control claim must satisfy
+   that rule; an invalid claim passes if it is refused or rendered with its verified value.
+   It is not a general parser and does not check scaled or rounded forms. Test:
    `test_an_unsupported_number_must_not_be_presented_as_fully_verified`.
 3. **D4 model output value unbound** — model branch of `claims.py`. Mutation:
    `dcf.value_per_share` 101.2158 → 999.99 with the audit metadata kept. Observed: `verified`
@@ -67,7 +68,7 @@ this report makes no hosted claim.
    `_hashable` keeps it. Test:
    `test_the_published_memo_hash_is_recomputable_from_a_real_build`.
 
-## Provisional reproduction
+## Provisional reproductions
 
 **D2 period label removed from a factual claim** — `claims.py:612-681`, guard `:626`.
 Provisional because the product has no settled rule for an incomplete temporal identity:
@@ -77,25 +78,26 @@ comparison runs only when a period end exists, so a claim whose sentence names a
 verifies without any record for that period being compared. Test:
 `test_provisional_factual_claim_with_the_period_label_removed_must_not_verify`.
 
-## Export seal: one decision, one gap, one inconsistency
+**D5b declared memo identity is never validated** — `memo.py:733-788`, `memo.py:956-969`.
+Replacing `memo_content_hash` with 64 zeros produces no failed memo check. The acceptance
+expectation is provisional until the integrity contract exists. Today the test accepts only a
+controlled `ValidationError`; once the contract is defined a refusal may also be
+`StorageError` or `IntegrityViolation`, and the test must be re-read then. Any other exception
+fails it, so an unrelated runtime error cannot pass. Otherwise the verdict must change in a
+memo-related field whose value reads as a failure — false, absent or a failure word.
+Informational metadata does not satisfy it. Test:
+`test_provisional_the_declared_memo_hash_is_never_checked`.
 
-`memo.py:733-788` (export manifest), `memo.py:956-969` (`verify_export`), `memo.py:58-76`
-(`_hashable`, `memo_hash`).
+## Export seal: the owner decision
 
-* **D5b — declared memo identity is never validated: confirmed gap, remedy open.** Replacing
-  `memo_content_hash` with 64 zeros produces no failed memo check. The test accepts a
-  controlled `ValidationError`; any other exception fails the test, so an unrelated runtime
-  error cannot pass it. Otherwise the verdict must change in a memo-related field whose value
-  reads as a failure — false, absent or a failure word. Informational metadata does not
-  satisfy it. Which field and which verdict shape are the owner's decision. Test:
-  `test_the_declared_memo_hash_is_never_checked`.
-* **D5a — integrity beyond byte consistency: owner decision.** Earlier in this work an export
-  whose claim was edited and whose digests were recomputed verified like a clean one. That is
-  an observation from earlier evidence, not a contract, and this branch does not re-establish
-  whether such a reseal is detected. Two characterisation tests record only facts about the
-  bytes: an untouched export is byte-consistent, and a resealed export is byte-consistent
-  with its own digest. Neither test requires the absence of stronger checks, so a future
-  verifier may add them.
+`memo.py:733-788` (export manifest), `memo.py:956-969` (`verify_export`). Earlier in this work
+an export whose claim was edited and whose digests were recomputed verified like a clean one.
+That is an observation from earlier evidence, not a contract, and this branch does not
+re-establish whether such a reseal is detected. Two characterisation tests record only facts
+about the bytes: an untouched export is byte-consistent, and a resealed export is
+byte-consistent with its own digest. The resealed check reads the bytes directly and does not
+call `verify_export`, so a future verifier that refuses a resealed export outright cannot
+fail it. Neither test requires the absence of stronger checks.
 
 Established: byte consistency works and is stable. Not established: canonical memo-hash
 validity, research-object identity, authenticity, or the rejection of an invalid identity. A
@@ -110,10 +112,13 @@ economic support. No test here shows a memo published to a user with a wrong val
 
 ## Controls that pass
 
-A consistent derived claim still verifies and still renders with the verified value. A value
-swap, a cited-record swap and a wrong unit are rejected. Reordering two real cited records
-changes nothing. A clean export is byte-stable. These controls do not prove that a fix was
-correct; they only fail if a fix breaks the behaviour they cover.
+Two separate controls. The derived-claim control checks verification only: a consistent
+`net_margin` claim still verifies and all its checks pass. The rendering control is inside
+the D3 test and uses the revenue observation: it must render once, with its verified value
+and unit, labelled exactly `verified`. A value swap, a cited-record swap and a wrong unit are
+rejected. Reordering two real cited records changes nothing. A clean export is byte-stable.
+These controls do not prove that a fix was correct; they fail only if a fix breaks the
+behaviour they cover.
 
 ## Profile (no optimisation)
 
@@ -151,9 +156,10 @@ code was out of scope. `knowledge_claims.py` span verification was not attacked.
 ## Contract questions for the owner
 
 1. **Export integrity:** must an export prove authenticity, or is byte consistency the
-   contract? If authenticity is required, which trusted commitment provides it?
+   contract? If authenticity is required, which trusted commitment provides it, and which
+   error type refuses an invalid declaration?
 2. **Incomplete temporal identity:** may a factual claim ship with no period label, and if
-   so, for which claim types?
+   so, for which claim types? This decides the provisional D2 test.
 3. **Admission and execution:** is refusal enforced in `eligibility`, in the equity path, or
    both, and must the top-level status follow the contract?
 4. **Model-output binding:** what independent record must a model output be compared with?
