@@ -1,9 +1,11 @@
 """ATL-ADV-001: where one realistic local memo build spends its time.
 
-No optimisation is applied. The script measures the phases of ``ResearchMemoService.build``
-against a database the project builds from committed fixtures, then prints a cProfile split.
-The phase timings use the same public functions ``build`` calls; the remainder between the
-sum of the phases and the total build is the memo assembly (sections, manifest, hashing).
+No optimisation is applied. The phases of ``ResearchMemoService.build`` are measured *inside
+one build call* by wrapping the four functions that ``build`` calls, so the phase times and
+the total come from the same run and the remainder is attributable: it is the assembly work
+(building sections, the manifest and the content hash) plus any call the four wrappers do not
+see. ``render_markdown`` and ``save`` are not part of ``build``; they are timed separately and
+are labelled as such.
 
 Usage:
 
@@ -17,74 +19,97 @@ import argparse
 import cProfile
 import io
 import json
+import os
+import platform
 import pstats
 import statistics
 import sys
 import time
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 
 from atlas.research import claims as claim_contract  # noqa: E402
-from atlas.research.memo import ResearchMemoService, integrity_report  # noqa: E402
+from atlas.research import memo as memo_module  # noqa: E402
+from atlas.research.memo import (  # noqa: E402
+    ResearchMemoService,
+    integrity_report,
+    render_markdown,
+)
 from atlas.storage.db import Database  # noqa: E402
 
 PHASES = ("analyse", "build_claims", "verify_claims", "integrity_report")
+EXTERNAL = ("render_markdown", "save")
 
 
 def _median(values: list[float]) -> float:
     return statistics.median(values) if values else 0.0
 
 
+class _Timers:
+    """Accumulate milliseconds per wrapped call inside one measured build."""
+
+    def __init__(self) -> None:
+        self.total: dict[str, float] = {}
+
+    def wrap(self, name: str, function):
+        def wrapper(*args, **kwargs):
+            start = time.perf_counter()
+            try:
+                return function(*args, **kwargs)
+            finally:
+                elapsed = (time.perf_counter() - start) * 1000
+                self.total[name] = self.total.get(name, 0.0) + elapsed
+
+        return wrapper
+
+
 def measure(service: ResearchMemoService, identifier: str, runs: int) -> dict:
-    db = service.db
-    samples: dict[str, list[float]] = {name: [] for name in PHASES}
-    samples["build_total"] = []
-    samples["render_markdown"] = []
-    samples["save"] = []
+    samples: dict[str, list[float]] = {name: [] for name in (*PHASES, "build_total", *EXTERNAL)}
     remainders: list[float] = []
-    for _ in range(runs):
-        start = time.perf_counter()
-        analysis = service.equity.analyse(identifier)
-        samples["analyse"].append((time.perf_counter() - start) * 1000)
+    equity_class = type(service.equity)
+    for index in range(runs):
+        timers = _Timers()
+        with mock.patch.object(
+            equity_class, "analyse", timers.wrap("analyse", equity_class.analyse)
+        ), mock.patch.object(
+            claim_contract, "build_claims", timers.wrap("build_claims", claim_contract.build_claims)
+        ), mock.patch.object(
+            claim_contract, "verify_claims", timers.wrap("verify_claims", claim_contract.verify_claims)
+        ), mock.patch.object(
+            memo_module, "integrity_report",
+            timers.wrap("integrity_report", memo_module.integrity_report),
+        ):
+            start = time.perf_counter()
+            memo = service.build(identifier)
+            total = (time.perf_counter() - start) * 1000
 
-        start = time.perf_counter()
-        issued = claim_contract.build_claims(analysis, cutoff=analysis["workspace"]["as_of"])
-        samples["build_claims"].append((time.perf_counter() - start) * 1000)
-
-        start = time.perf_counter()
-        verified = claim_contract.verify_claims(db, issued)
-        samples["verify_claims"].append((time.perf_counter() - start) * 1000)
-
-        start = time.perf_counter()
-        integrity_report(analysis, verified)
-        samples["integrity_report"].append((time.perf_counter() - start) * 1000)
-
-        start = time.perf_counter()
-        memo = service.build(identifier)
-        samples["build_total"].append((time.perf_counter() - start) * 1000)
-
-        from atlas.research.memo import render_markdown
+        for name in PHASES:
+            samples[name].append(timers.total.get(name, 0.0))
+        samples["build_total"].append(total)
+        remainders.append(total - sum(samples[name][-1] for name in PHASES))
 
         start = time.perf_counter()
         render_markdown(memo)
         samples["render_markdown"].append((time.perf_counter() - start) * 1000)
 
         start = time.perf_counter()
-        service.save(memo, version=f"0.0.{_ + 1}")
+        service.save(memo, version=f"0.0.{index + 1}")
         samples["save"].append((time.perf_counter() - start) * 1000)
-        remainders.append(max(0.0, samples["build_total"][-1]
-                              - sum(samples[name][-1] for name in PHASES)))
-    phases = {name: _median(values) for name, values in samples.items()}
-    # The phases and build_total are separate timed calls, so the difference of their medians
-    # can be negative by noise. Take the median of each run's own remainder instead.
-    phases["assembly_remainder"] = _median(remainders)
-    return phases
+
+    medians = {name: _median(values) for name, values in samples.items()}
+    medians["assembly_remainder"] = _median(remainders)
+    return {
+        "median_ms": medians,
+        "runs_ms": samples,
+        "remainder_ms": remainders,
+    }
 
 
-def profile(service: ResearchMemoService, identifier: str, top: int) -> str:
+def profile(service: ResearchMemoService, identifier: str, top: int) -> tuple[str, dict]:
     profiler = cProfile.Profile()
     profiler.enable()
     service.build(identifier)
@@ -94,14 +119,24 @@ def profile(service: ResearchMemoService, identifier: str, top: int) -> str:
     stats.print_stats(top)
     buffer.write("\n--- by internal time ---\n")
     stats.sort_stats("tottime").print_stats(10)
-    return buffer.getvalue()
+    selected: dict[str, dict] = {}
+    wanted = ("workspace", "as_of", "issuer_metrics", "peers", "validation.run",
+              "from_row", "execute", "fetchall")
+    for (filename, line, name), (cc, nc, tt, ct, _callers) in stats.stats.items():
+        for key in wanted:
+            if key in name or (key == "validation.run" and filename.endswith("validation.py")):
+                entry = selected.setdefault(key, {"cumulative_s": 0.0, "calls": 0})
+                entry["cumulative_s"] += ct
+                entry["calls"] += nc
+                break
+    return buffer.getvalue(), selected
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db", default="var/atlas.db")
     parser.add_argument("--identifier", default="AAPL")
-    parser.add_argument("--runs", type=int, default=3)
+    parser.add_argument("--runs", type=int, default=5)
     parser.add_argument("--top", type=int, default=15)
     parser.add_argument("--json", default=None, help="write the measured split here")
     args = parser.parse_args()
@@ -110,25 +145,38 @@ def main() -> int:
     service = ResearchMemoService(db)
     service.build(args.identifier)  # warm-up: page cache, compiled model, source rows
 
-    split = measure(service, args.identifier, args.runs)
+    measured = measure(service, args.identifier, args.runs)
+    medians = measured["median_ms"]
     print(f"memo build split for {args.identifier} on {args.db} "
-          f"({args.runs} runs, median ms)")
-    for name, value in split.items():
-        print(f"  {name:<24} {value:9.2f}")
+          f"({args.runs} runs, median ms, phases measured inside one build call)")
+    for name in (*PHASES, "assembly_remainder", "build_total", *EXTERNAL):
+        print(f"  {name:<24} {medians[name]:9.2f}")
+    print(f"  {'sum of phases':<24} "
+          f"{sum(medians[name] for name in PHASES):9.2f}")
+    print("\nper-run remainders (ms): "
+          + ", ".join(f"{value:.2f}" for value in measured["remainder_ms"]))
 
-    total = split["build_total"] or 1.0
-    print("\nshare of build_total (separate timed calls; shares can exceed 100% by noise)")
-    for name in (*PHASES, "assembly_remainder"):
-        print(f"  {name:<24} {100.0 * split[name] / total:8.1f}%")
-
+    report, selected = profile(service, args.identifier, args.top)
     print("\ncProfile of one build (cumulative)")
-    print(profile(service, args.identifier, args.top))
+    print(report)
 
     if args.json:
-        Path(args.json).write_text(json.dumps({"identifier": args.identifier,
-                                               "db": args.db,
-                                               "runs": args.runs,
-                                               "split_ms": split}, indent=2) + "\n")
+        document = {
+            "script": "research/atl-adv-001/profile_memo.py",
+            "identifier": args.identifier,
+            "db": args.db,
+            "runs": args.runs,
+            "method": "phases wrapped with unittest.mock inside one build() call; "
+                      "remainder = build_total - sum(phases) of the same run",
+            "python": platform.python_version(),
+            "platform": platform.platform(),
+            "cpu_count": os.cpu_count(),
+            "median_ms": medians,
+            "runs_ms": measured["runs_ms"],
+            "remainder_ms": measured["remainder_ms"],
+            "cprofile_selected": selected,
+        }
+        Path(args.json).write_text(json.dumps(document, indent=2) + "\n")
     db.close()
     return 0
 
