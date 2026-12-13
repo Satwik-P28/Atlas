@@ -6,9 +6,10 @@ returns ``method: None`` when the SIC code cannot be classified or names a model
 implemented method, and ``build_contract`` returns ``unsupported`` for both. The equity
 path must agree with that contract.
 
-Scope: these two tests assert the **eligibility verdict** only. They do not claim that a
-published memo contained a wrong per-share value, and they do not test the arithmetic of a
-valuation that does run. See ``research/atl-adv-001/REPORT.md`` for the split between
+Scope: D6 runs the analysis path and requires that no supported per-share value is published
+for an unclassifiable issuer. D7 asserts the eligibility verdict and the method it returns,
+at the helper level; it does not run a REIT valuation. Neither test claims that a user has
+received a wrong report. See ``research/atl-adv-001/REPORT.md`` for the split between
 eligibility, execution, arithmetic validity and economic support.
 
 Run only this file:
@@ -52,16 +53,17 @@ def phase9(tmp_path_factory):
 
 
 # ------------------------------------------------------------------ defect reproductions
-def test_missing_sic_makes_an_unclassifiable_issuer_eligible_for_a_dcf(phase9):
+def test_missing_sic_must_be_refused_not_valued(phase9):
     """Adversarial metadata: the SIC code is blank.
 
     ``classify_business_model(None)`` returns ``business_model: "unknown"`` and
-    ``method: None``, so ``build_contract`` reports ``unsupported``. The equity service's
-    own eligibility function instead takes the operating-company fall-back and returns
-    ``eligible`` with ``unlevered_fcff_dcf``.
+    ``method: None``, so ``build_contract`` reports ``unsupported``. The equity service
+    instead takes the operating-company fall-back and returns ``eligible`` with
+    ``unlevered_fcff_dcf``.
 
-    This test asserts the eligibility verdict. The analysis status and any per-share value
-    are reported in the failure message, not asserted.
+    The assertion requires the refusal to reach the valuation: an eligibility verdict alone
+    is not enough, because the top-level status can differ from the verdict. Any supported
+    per-share value for an unclassifiable issuer fails the test.
     """
     issuer = phase9.query_one("SELECT * FROM issuer WHERE cik='0000320193'")
     assert issuer is not None
@@ -69,30 +71,31 @@ def test_missing_sic_makes_an_unclassifiable_issuer_eligible_for_a_dcf(phase9):
     assert baseline["valuation"]["status"] == "supported", "fixture must value AAPL first"
 
     phase9.execute("UPDATE issuer SET sic=NULL WHERE issuer_id=?", (issuer["issuer_id"],))
-    analysis = EquityResearchService(phase9).analyse("AAPL")
-    valuation = analysis["valuation"]
+    valuation = EquityResearchService(phase9).analyse("AAPL")["valuation"]
     eligibility = valuation["eligibility"]
     per_share = (valuation.get("dcf") or {}).get("outputs", {}).get("value_per_share")
 
-    assert eligibility["status"] != "eligible", (
-        "an issuer with no SIC code is reported as DCF-eligible; the business model is "
-        f"{eligibility.get('business_model')!r} and the method {eligibility.get('method')!r}. "
-        f"For context only (not asserted): analysis status {valuation.get('status')!r}, "
-        f"per-share value {per_share!r}"
+    refused = valuation.get("status") != "supported" and per_share is None
+    assert eligibility["status"] != "eligible" and refused, (
+        "an issuer with no SIC code is not refused: eligibility "
+        f"{eligibility['status']!r} with business model {eligibility.get('business_model')!r} "
+        f"and method {eligibility.get('method')!r}; valuation status "
+        f"{valuation.get('status')!r}; per-share value {per_share!r}"
     )
 
 
-def test_reit_is_eligible_for_a_method_its_contract_reports_unsupported():
+def test_reit_method_must_match_its_contract():
     """A declared-unsupported business model must not become DCF-eligible.
 
     SIC 6798 (REIT) has no implemented method: ``classify_business_model`` says so and
     ``build_contract`` stops at ``unsupported``. The equity eligibility function returns
-    ``eligible`` with a DCF because it intercepts only the two institution methods. Two
-    public entry points disagree about the same issuer, and the permissive one is the one
-    that gates valuation.
+    ``eligible`` with ``unlevered_fcff_dcf``, so the method it assigns contradicts the
+    contract that declares no method at all.
 
-    This test asserts the eligibility verdict at the helper level. It does not run a REIT
-    valuation and makes no claim about a published memo.
+    The assertion requires both facts: the method equals the contract's method (``None``),
+    and the issuer is not eligible. Changing only the status does not satisfy it.
+
+    Scope: eligibility only. No REIT valuation is executed and no memo is inspected.
     """
     contract = build_contract(
         issuer={"issuer_id": "ISS-REIT", "cik": "0000000001", "legal_name": "Test REIT",
@@ -101,13 +104,15 @@ def test_reit_is_eligible_for_a_method_its_contract_reports_unsupported():
         coverage={"ticker": "REIT"},
         available=["revenue", "shares_outstanding"],
     )
+    contract_method = classify_business_model("6798")["method"]
     assert contract["state"] == "unsupported"
-    assert classify_business_model("6798")["method"] is None
+    assert contract_method is None
 
     equity_view = _valuation_eligibility({"sic": "6798"}, [], available=[])
-    assert equity_view["status"] != "eligible", (
-        "a REIT is DCF-eligible in the equity path while the eligibility contract reports "
-        f"it as unsupported; method={equity_view.get('method')!r}"
+    assert equity_view.get("method") == contract_method and equity_view["status"] != "eligible", (
+        "the equity path contradicts the eligibility contract for a REIT: contract state "
+        f"{contract['state']!r} with method {contract_method!r}; equity status "
+        f"{equity_view['status']!r} with method {equity_view.get('method')!r}"
     )
 
 
