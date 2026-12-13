@@ -29,3 +29,17 @@ E   AssertionError: an invalid declared memo hash produces no failed memo check,
 E   AssertionError: the published memo hash cannot be recomputed from the published memo: memo_hash covers manifest.memo_id, which build() writes after the hash
 E   AssertionError: an issuer with no SIC code is not refused: eligibility 'eligible' with business model 'unknown' and method 'unlevered_fcff_dcf'; valuation status 'supported'; per-share value 241.59082981479995
 E   AssertionError: the equity path contradicts the eligibility contract for a REIT: contract state 'unsupported' with method None; equity status 'eligible' with method 'unlevered_fcff_dcf'
+
+== hosted result (independent) ==
+source: GitHub Actions, Satwik-P28/Atlas, workflow "CI"
+run: https://github.com/Satwik-P28/Atlas/actions/runs/49078331003
+read: 2026-12-13T06:51Z through the GitHub check-run, job and log APIs
+head under test: 9eeb1935027742d91a7794f09f14c578b98d6bbf, the commit that carried the tests and the local log. The commits after it add this section only and change no test file.
+checkout: the workflow ran on the pull-request merge commit 32640ce7a903c37ebb965f87c9824ad771639f78, which merges 9eeb193 into base 3469525f49ad660493fd9c289dc0d02ff9535d95
+run status: completed, conclusion failure
+backend job: "Backend tests and audits" (job 150967451269), conclusion failure
+failing step: "Run backend suite", exit code 1
+hosted backend result line: 8 failed, 1565 passed, 17 skipped, 328 warnings in 120.12s (0:02:00)
+hosted failure list: the same eight tests, in the same order, with the same assertion messages as the local run above. The only difference is the memo digest inside the D5b message: 56172969e2df97f178c6edb7bc039ef1e1c7f0660d1235e56ccd8309617c8add hosted, 58206b96a1bf09d628e684aa4b72844414923a3966858e155005a2ac16bf4049 local; in both runs the expected digest equals the actual digest, so the verdict is the same.
+other jobs in the same run: success — packaged wheels (ubuntu, windows, macos), open-data clean installation, frontend test/typecheck/build, database migration integrity, research/market-evidence/rights integrity, clean-checkout reproducibility, browser acceptance, certification journeys (chromium, webkit, firefox), release wheel and sdist
+interpretation: the failure conclusion is expected, because eight tests fail by design. The hosted run therefore corroborates the local counts and failure set on an independent machine and dependency install, and does not report a different failure.
