@@ -1,8 +1,8 @@
-# ATL-GT-001 -- Evaluation data plan, part 1: inventory, revision 0.2
+# ATL-GT-001 -- Evaluation data plan, part 1: inventory, revision 0.3
 
 | item | value |
 | --- | --- |
-| Status | Draft plan, revision 0.2. No label produced. No external data downloaded. |
+| Status | Draft plan, revision 0.3. No label produced. No external data downloaded. |
 | Base | `Satwik-P28/Atlas` `main` = `3469525` |
 | Branch | `research/atl-gt-001` |
 | Spend | zero: no paid data, API, compute or annotation |
@@ -12,6 +12,8 @@
 Parts: [sources](ATL-GT-001-SOURCES.md), [mechanical gold](ATL-GT-001-MECHANICAL-GOLD.md), [protocol and splits](ATL-GT-001-PROTOCOL.md), [validation cohort](ATL-GT-001-VALIDATION-COHORT.md), [human review](ATL-GT-001-HUMAN-REVIEW.md), [rights and first step](ATL-GT-001-RIGHTS-AND-FIRST-STEP.md).
 
 Revision 0.2 repairs the GT-B review. The main changes: the snapshot count, the label-origin language, what the 47-item check proves, fact identity, same-accession operands, the independent oracle, one statistical model and one cohort rule.
+
+Revision 0.3 adds section 2, which states the three things a corpus must satisfy to be usable by the period-ordering work, and points to the confirmation dataset's own fixed design instead of repeating it. The same pass checked every statement in this document set that a cost is zero, that timing was not measured, or that a source is gated. Two statements did not hold and are corrected where they stand, with the date and the reason: the validation-cohort authoring step is not zero cost, and the SEC source carries no licence conflict but does carry a licence-or-access-policy doubt. No acquisition decision, estimator, threshold or historical result changed.
 
 ## 0. The problem
 
@@ -40,3 +42,7 @@ Counts are read from the committed files, not from prose.
 - **Human-adjudicated by Atlas:** **none, independently.** There are two adjudication records (A-001 Disney net income, A-002 JPMorgan total assets), both single-author, post-run, both leaving frozen gold unchanged. Two records by one author is not adjudication between annotators.
 
 **Consequence.** No Atlas asset may be described as independently human-verified. Cohort v1 is the strongest Atlas-authored asset that exists, and it is exhausted. FinanceBench is independent annotation, not Atlas gold.
+
+## 2. What the corpus must satisfy for the period-ordering work
+
+The period-ordering work decides which fiscal year a question asks about and which filing answers it. A corpus is usable by that work only when three things hold: every question carries its asked fiscal year as a structured field, not only in words; its gold comes from documents that hold both the printed cell and the same-accession XBRL fact, so a wrong year or a wrong accession can be proved rather than argued; and about two thirds of the questions ask about an older year rather than the latest year, because the older year is the case that fails, since the period rule, the accession choice and the prior-year operand all break there first and the committed snapshot holds only 2024 and 2025. The confirmation dataset has its own fixed design, in [the validation cohort specification](ATL-GT-001-VALIDATION-COHORT.md) section 2, and this section does not repeat it. The acquisition rules, in section 4.2 of the protocol and in that specification, must not diverge from that design.
