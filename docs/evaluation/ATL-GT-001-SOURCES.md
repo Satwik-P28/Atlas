@@ -19,7 +19,10 @@ Where a primary source is silent or contradictory the cell says **unsure**; no c
 ## Three strongest free sources
 
 1. **SEC EDGAR filings + same-accession XBRL.** Public access, no payment, mechanically
-   checkable at scale, and the only option with no licence doubt.
+   checkable at scale, and the only option with no licence conflict. It is not free of
+   licence doubt: corrected 2026-12-14, because part 6 records that whether the SEC
+   sentence is a licence or an access policy stays unsure, and the SEC row above says no
+   licence instrument exists.
 2. **FinQA.** MIT file, 8,281 human questions with programs; arithmetic checkable; licence
    stated two ways.
 3. **FinanceBench, 150 public rows.** Human answers and evidence pages with PDFs, but
