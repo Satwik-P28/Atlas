@@ -22,7 +22,11 @@ the procedure refuses rather than guesses when the authorities disagree or a fac
 ambiguous. That is a method claim. It does not claim accuracy, independence from the author,
 human verification, or coverage beyond the classes in part 3.
 
-**Then, in order:** author the 168-item validation cohort with the frozen rule (zero cost);
+**Then, in order:** author the 168-item validation cohort with the frozen rule (no payment, but
+not zero cost: it fetches 28 issuers' filings and needs owner authorisation, network and
+storage. Corrected 2026-12-14: the earlier text said zero cost, and section 5 of
+[the validation cohort specification](ATL-GT-001-VALIDATION-COHORT.md) lists that fetch as an
+approval the owner has not given);
 run the 40-item human review packet; only then freeze and run the confirmation cohort
 once, at the size fixed by section 2 of the validation specification: at least 288 items,
 recomputed from validation, at most 768 items from at most 128 attempted issuers. The committed
