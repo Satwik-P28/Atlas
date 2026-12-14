@@ -7,6 +7,32 @@ manuscript work. `main` is untouched.
 The record was published here as ordered sections, not as one file, because a single 55 KB API request is
 truncated by the client that writes it. Nothing else changes: the parts are the record.
 
+## Correction r4 — how the result is now described
+
+An independent review of the run returned CHANGES REQUIRED. The result is described only as:
+
+> One run of M1 on 180 generated questions over 90 unseen filings, against a random
+> 10-document order, where every question states the target year, raised `document@1` from
+> 20/180 to 63/180; this is a gain over a random list, not over Atlas or BM25, and it is not
+> independent confirmation.
+
+The baseline order is hash-random, not retrieval. Every question states the year because the
+generator inserts it. 0 broken is structural for this design. `ev@1` and `ev@5` rose, so the
+evidence-harm claim is not confirmed on this set. Do not call the run an improvement over
+retrieval. Read [correction-r4.md](correction-r4.md) for the limits and the changes, and
+[v3-fields.md](v3-fields.md) for the V3 fields, before using any number from the run.
+
+The full sealed output is [sealed-m1-run-full.json](sealed-m1-run-full.json). It replaces the
+6,197-byte `sealed-m1-run.json` as the output of record. The runner is
+[run-sealed-m1.py](run-sealed-m1.py).
+
+| Addendum file | Bytes | Git blob |
+| --- | --- | --- |
+| `correction-r4.md` | 7,585 | `4d29909606eb7206677cdec60ae3e46db7f5264a` |
+| `v3-fields.md` | 2,084 | `92c06e5ed9fc89af546e9242c2271b38aadd4d16` |
+| `sealed-m1-run-full.json` | 8,518 | `5392d31eb7df5d75d6f2f97c305d0682ad2eb24b` |
+| `run-sealed-m1.py` | 9,132 | `f97a39a5838a97877bd030c156dc35e8af1b95e9` |
+
 ## Canonical single file
 
 | Field | Value |
