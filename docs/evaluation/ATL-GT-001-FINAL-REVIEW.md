@@ -290,3 +290,74 @@ total 744 numeric values in 8 files
 This review is committed on branch `review/atl-gt-001-final` off `main` (`3469525f49ad660493fd9c289dc0d02ff9535d95`) and opened as a draft PR against `main`. The author branch `research/atl-gt-001` stays at `88343a7b6f72b6b139d4e2628920776a34fa4905`; PR #86 stays open and draft.
 
 **FAIL** — blocking defect: `docs/evaluation/ATL-GT-001-EVALUATION-DATA-PLAN.md:48` requires `about two thirds of the questions ask about an older year rather than the latest year`, which contradicts the fixed latest-year period rule at `docs/evaluation/ATL-GT-001-VALIDATION-COHORT.md:56` and `docs/evaluation/ATL-GT-001-PROTOCOL.md:108`.
+
+---
+
+## Re-check at `38feae5` — PASS
+
+Re-check of the blocking defect only, requested on 2026-12-15. Points 1, 2, 3, 5, 6 and 7 stand from the review above at `88343a7`. No author file was edited, no merge, no ready mark, no force-push, no history rewrite, and $0 was spent.
+
+New owner head: `38feae544385ded94db97a3c4b042d6a8a447eba`, one commit on top of `88343a7`, subject `docs(plan): scope the period-ordering corpus requirement to development`.
+
+### 1. One-file diff and frozen blobs — PASS
+
+`git diff --stat 88343a7 38feae5` reports one file changed: `docs/evaluation/ATL-GT-001-EVALUATION-DATA-PLAN.md`, 8 insertions and 4 deletions. `git diff --name-status` lists only that file as modified. `git rev-list --count 88343a7..38feae5` is 1, and the commit parent is `88343a7`.
+
+Blob IDs at `88343a7` and `38feae5`:
+
+| File | Blob at `88343a7` | Blob at `38feae5` | Result |
+| --- | --- | --- | --- |
+| `ATL-GT-001-EVALUATION-DATA-PLAN.md` | `d6d73edf1dc59941aefbbc23c850b9c952312d50` | `1afc5b5652798ed78489b12d0e90b090437aaeff` | changed, matches reported `1afc5b56` |
+| `ATL-GT-001-FIRST-STEP.md` | `f4332d1a8f6c5d9c9c9b13ca8848883eadb29430` | `f4332d1a8f6c5d9c9c9b13ca8848883eadb29430` | byte-identical |
+| `ATL-GT-001-SOURCES.md` | `325ed5dee06af08a3da54ef8deaffce723bc99a6` | `325ed5dee06af08a3da54ef8deaffce723bc99a6` | byte-identical |
+| `ATL-GT-001-VALIDATION-COHORT.md` | `93bcbf203ec0eac9d5af9f12edb33809c12f89d6` | `93bcbf203ec0eac9d5af9f12edb33809c12f89d6` | byte-identical |
+| `ATL-GT-001-PROTOCOL.md` | `096d056fd53b18a67740c79e7f359040988c1d87` | `096d056fd53b18a67740c79e7f359040988c1d87` | byte-identical |
+
+### 2. The blocking defect is resolved — PASS
+
+At `38feae5`, plan section 2 starts at `docs/evaluation/ATL-GT-001-EVALUATION-DATA-PLAN.md:48` with the heading `## 2. What the development corpus must satisfy for the period-ordering work`. Line 50 says `This section describes the development corpus only: the development and exploratory work on the committed 2024/2025 snapshot` and states the three conditions for a `development corpus`. Line 52 says the older-year share `applies to the development corpus`, that `The confirmation dataset keeps its own fixed design, in [the validation cohort specification] section 2: one fiscal year per issuer, the latest year with printed and XBRL agreement, closed at least 12 months before the freeze, as section 4.2 item 3 of [the protocol] states. This section does not change that period rule.` Line 52 also says the acquisition rules in protocol section 4.2 and in the validation cohort specification `follow that fixed design and must not diverge from it.`
+
+A reader can no longer take section 2 as a second, conflicting design for the confirmation dataset. It is explicitly scoped to the development corpus, and both the internal reference to cohort specification section 2 and the acquisition-rules sentence now point to the same fixed latest-year design. The protocol reference to section 4.2 item 3 matches `ATL-GT-001-PROTOCOL.md:108`, and cohort specification `ATL-GT-001-VALIDATION-COHORT.md:56` still has the same fixed latest-year period rule. The revision 0.3.1 note at plan line 18 records the correction and states that no frozen design, period rule, estimator, threshold, split or acquisition decision changed.
+
+### 3. No frozen value moved — PASS
+
+The plan diff changes only the title and status line to revision 0.3.1, adds the revision 0.3.1 note at line 18, changes the section 2 heading at line 48, and rewrites section 2 at lines 50 and 52. The spend row at plan line 8 is unchanged. The other three files of revision 0.3, including the cohort specification with the confirmation period rule, are byte-identical by blob ID. The protocol, seed ranking, split sizes, thresholds, estimators, fixtures, manifests and seals are outside the one-file diff and unchanged. PR #86 remains open and draft on base `main` at `3469525f49ad660493fd9c289dc0d02ff9535d95`, head `38feae544385ded94db97a3c4b042d6a8a447eba`; `main` is still `3469525`.
+
+### 4. Development-corpus scope is accepted — PASS
+
+Scoping the requirement to the development corpus leaves the confirmation design frozen. Not opening an unauthorised-change question record is the correct choice and is not a defect.
+
+### Re-check commands and exact results
+
+```text
+$ git fetch --deepen=50 public research/atl-gt-001
+ * branch research/atl-gt-001 -> FETCH_HEAD
+ + 88343a7...38feae5 research/atl-gt-001 -> public/research/atl-gt-001 (forced update)
+$ git rev-list --count 88343a7..38feae5
+1
+$ git diff --stat 88343a7 38feae5
+ docs/evaluation/ATL-GT-001-EVALUATION-DATA-PLAN.md | 12 ++++++++----
+ 1 file changed, 8 insertions(+), 4 deletions(-)
+$ git diff --numstat 88343a7 38feae5
+8	4	docs/evaluation/ATL-GT-001-EVALUATION-DATA-PLAN.md
+$ git diff --name-status 88343a7 38feae5
+M	docs/evaluation/ATL-GT-001-EVALUATION-DATA-PLAN.md
+$ for f in ...; do git rev-parse 88343a7:$f; git rev-parse 38feae5:$f; done
+ATL-GT-001-EVALUATION-DATA-PLAN.md d6d73edf... 1afc5b5652798ed78489b12d0e90b090437aaeff
+ATL-GT-001-FIRST-STEP.md f4332d1a... f4332d1a...
+ATL-GT-001-SOURCES.md 325ed5de... 325ed5de...
+ATL-GT-001-VALIDATION-COHORT.md 93bcbf20... 93bcbf20...
+ATL-GT-001-PROTOCOL.md 096d056f... 096d056f...
+$ /tmp/review-venv/bin/python -m pytest docs/evaluation -o addopts="" -q
+136 passed in 9.99s
+GET /repos/Satwik-P28/Atlas/pulls/86
+{number: 86, state: open, draft: True, merged: False, commits: 107, changed_files: 28, additions: 6052, deletions: 0}
+base main 3469525f49ad660493fd9c289dc0d02ff9535d95
+head research/atl-gt-001 38feae544385ded94db97a3c4b042d6a8a447eba
+$ git ls-remote public refs/heads/main refs/heads/research/atl-gt-001 refs/pull/86/head
+3469525... refs/heads/main
+38feae5... refs/heads/research/atl-gt-001
+38feae5... refs/pull/86/head
+```
+
+**PASS** — the blocking defect at `docs/evaluation/ATL-GT-001-EVALUATION-DATA-PLAN.md:48` is resolved at `38feae544385ded94db97a3c4b042d6a8a447eba`: section 2 is scoped to the development corpus and leaves the confirmation dataset's fixed latest-year period rule unchanged.
