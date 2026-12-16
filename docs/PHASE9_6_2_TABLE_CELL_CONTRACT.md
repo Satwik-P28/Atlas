@@ -31,17 +31,21 @@ Anything else is `unresolved` with a reason: `dash_not_zero`, `empty_cell`, `unp
 * Adjacent columns are never merged into one period; two periods in one header leave the cell
   unresolved.
 * A trailing footnote marker (`(a)`, `(1)`, `*`, `†`) is stripped for parsing but recorded in
-  `footnotes` as a reference; the original raw text (marker included) is never rewritten.
+  `footnotes` as a reference; the original raw text (marker included) is never rewritten. A
+  marker on a row label or column header is associated with the cells in that row or column.
 * Multiple trailing markers (`21,690 (a)(b)`) are all preserved in order. Only the recognised
   short marker grammar is separated: `(unaudited)`, `(1,234)` or trailing junk remain part of
   the text and the cell stays `unparseable` instead of being partially parsed.
 * `footnote_content` carries only definitions whose marker matches this cell; a note attached to
   a different cell is not associated with it. A missing definition leaves
   `footnote_status = unresolved` and `interpretation_supported = false` rather than fabricating
-  text. Qualifiers leave `footnote_status = qualified` and block an unqualified answer in the
-  runtime answer path: scope (include/exclude, except, discontinued or continuing operations,
-  segments versus consolidated, adjustments/reclassifications/policy changes), units and scale
-  (thousands/millions/billions, percentages, basis points, per-share amounts, currencies),
+  text. Contradictory duplicate definitions for one marker also fail closed instead of taking
+  the first by row order. Qualifiers leave `footnote_status = qualified` and block an
+  unqualified answer in the runtime answer path: scope (include/exclude, except, discontinued or
+  continuing operations, segments versus consolidated, adjustments/reclassifications/policy
+  changes), units and scale (thousands/millions/billions, percentages, basis points, per-share
+  amounts, currency codes and symbols, explicit non-monetary units such as units, shares and
+  contracts),
   period (fiscal years, reporting dates, quarters, comparative periods, year-ended references),
   accounting basis (GAAP, non-GAAP, adjusted, restated, as reported), measurement basis
   (nominal, constant currency, inflation-adjusted), and pointer-only notes. A recognised

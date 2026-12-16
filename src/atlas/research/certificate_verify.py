@@ -53,9 +53,11 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from .certificate import SCHEMA, fingerprint
 from .table_cells import (
     assess_footnotes,
+    cell_footnote_markers,
     footnote_definitions,
     footnote_definitions_from_rows,
     parse_number,
+    printed_column_header,
     split_footnote_markers,
 )
 
@@ -292,13 +294,15 @@ def build_source_manifest(db: Any, bindings: list[Any], *,
             raise VerificationError(f"stored cell does not parse: {printed!r}")
         definitions = footnote_definitions(table["footnotes"],
                                            footnote_definitions_from_rows(rows))
-        markers = split_footnote_markers(printed)[1]
-        content, _missing, footnote_status, interpretation_supported, reason = assess_footnotes(
-            markers, definitions, scale=binding.scale, period=binding.period,
-            currency=binding.currency, row_label=str(binding.row_label),
-            entity_scope=getattr(binding, "entity_scope", None), raw=printed)
         row_label = (" ".join(str(rows[row_index][0]).split())
                      if rows[row_index] else str(binding.row_label))
+        stored_column_label = (printed_column_header(rows, row_index, column_index)
+                               or binding.column_label)
+        markers = cell_footnote_markers(printed, row_label, stored_column_label)
+        content, _missing, footnote_status, interpretation_supported, reason = assess_footnotes(
+            markers, definitions, scale=binding.scale, period=binding.period,
+            currency=binding.currency, row_label=row_label,
+            entity_scope=getattr(binding, "entity_scope", None), raw=printed)
         cell_record = {
             "table_sha256": table["sha256"],
             "row": row_index,
@@ -732,24 +736,27 @@ def verify_payload(payload: Mapping[str, Any], *, evidence: TrustedEvidence | No
     lone_footnote_marks = []
     for index, binding in enumerate(bindings):
         raw_text = str(binding.get("raw") or "")
-        _numeric, raw_markers = _split_printed_footnotes(raw_text)
+        associated_markers = cell_footnote_markers(
+            raw_text, str(binding.get("row_label") or ""),
+            str(binding.get("column_label") or ""))
         declared = binding.get("footnotes")
         declared_markers = ([str(marker).lower() for marker in declared]
                             if isinstance(declared, list) else [])
         content = binding.get("footnote_content")
         content_entries = (content if isinstance(content, list)
                            and all(isinstance(item, Mapping) for item in content) else None)
-        if raw_markers:
+        if associated_markers:
             lone_footnote_marks.append(True)
             if not report.add(f"declared_footnote_references_{index}",
-                              declared_markers == raw_markers,
-                              f"printed markers {raw_markers!r}, certificate claims {declared!r}"):
+                              declared_markers == associated_markers,
+                              f"associated markers {associated_markers!r}, "
+                              f"certificate claims {declared!r}"):
                 return report.as_dict()
             content_ok = content_entries is not None
             if content_ok:
                 content_markers = [str(item.get("marker") or "").lower()
                                    for item in content_entries]
-                content_ok = (content_markers == raw_markers and
+                content_ok = (content_markers == associated_markers and
                               all(str(item.get("text") or "").strip()
                                   for item in content_entries))
             if not report.add(f"declared_footnote_content_{index}", content_ok,
@@ -763,7 +770,7 @@ def verify_payload(payload: Mapping[str, Any], *, evidence: TrustedEvidence | No
                     definitions[marker] = text
             _expected, _missing, expected_status, expected_supported, expected_reason = (
                 assess_footnotes(
-                    raw_markers, definitions, scale=binding.get("scale"),
+                    associated_markers, definitions, scale=binding.get("scale"),
                     period=str(binding.get("period") or "") or None,
                     currency=binding.get("currency"),
                     row_label=str(binding.get("row_label") or ""),
@@ -1162,21 +1169,38 @@ def verify_payload(payload: Mapping[str, Any], *, evidence: TrustedEvidence | No
                 f"Source period reconstruction was not determinate for binding {index}; the "
                 f"declared period {binding.get('period')!r} is not independently confirmed.")
 
-        snapshot_binding_markers = _split_printed_footnotes(printed)[1]
+        snapshot_row_label = _normalise(rows[row][0]) if rows[row] else ""
+        snapshot_column_label = (printed_column_header(rows, row, column)
+                                 or str(binding.get("column_label") or ""))
+        snapshot_binding_markers = cell_footnote_markers(
+            printed, snapshot_row_label, snapshot_column_label)
         declared_markers = ([str(marker).lower() for marker in binding.get("footnotes")]
                             if isinstance(binding.get("footnotes"), list) else [])
         if not report.add(f"source_footnote_references_{index}",
                           declared_markers == snapshot_binding_markers,
-                          f"snapshot prints {snapshot_binding_markers!r}, certificate declares "
-                          f"{binding.get('footnotes')!r}"):
+                          f"snapshot associates {snapshot_binding_markers!r}, certificate "
+                          f"declares {binding.get('footnotes')!r}"):
             return report.as_dict()
         if snapshot_binding_markers:
             entries = _snapshot_footnote_entries(units, table_index, rows)
             by_marker: dict[str, dict[str, str]] = {}
+            conflicts: set[str] = set()
             for entry in entries:
                 current = by_marker.get(entry["marker"])
-                if current is None or (not current["text"] and entry["text"]):
+                if current is None:
                     by_marker[entry["marker"]] = entry
+                elif _normalise(current["text"]) == _normalise(entry["text"]):
+                    continue
+                elif not current["text"] or not entry["text"]:
+                    if not current["text"] and entry["text"]:
+                        by_marker[entry["marker"]] = entry
+                else:
+                    conflicts.add(entry["marker"])
+            conflicted = sorted(conflicts & set(snapshot_binding_markers))
+            if conflicted:
+                report.add(f"source_footnote_content_{index}", False,
+                           f"snapshot has conflicting definitions for marker(s) {conflicted}")
+                return report.as_dict()
             declared_content = binding.get("footnote_content")
             if not isinstance(declared_content, list) or not all(
                     isinstance(item, Mapping) for item in declared_content):

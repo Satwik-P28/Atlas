@@ -33,9 +33,11 @@ from .financial_verification import (
 from .table_cells import (
     Cell,
     assess_footnotes,
+    cell_footnote_markers,
     extract_cells,
     footnote_definitions,
     footnote_definitions_from_rows,
+    printed_column_header,
     split_footnote_markers,
 )
 
@@ -230,21 +232,27 @@ class FinancialAnswerEngine:
                 problems.append("period_mismatch")
             # Revalidate footnote references and content from the stored table, not from the
             # binding's own claims. A binding that drops its footnote evidence must not answer.
+            stored_row_label = binding.row_label
+            if 0 <= binding.row < len(rows) and rows[binding.row] and rows[binding.row][0]:
+                stored_row_label = " ".join(str(rows[binding.row][0]).split())
+            stored_column_label = (printed_column_header(rows, binding.row, binding.column)
+                                   or binding.column_label)
             definitions = footnote_definitions(table["footnotes"],
                                                footnote_definitions_from_rows(rows))
-            raw_markers = split_footnote_markers(binding.raw)[1]
+            cell_markers = cell_footnote_markers(binding.raw, stored_row_label,
+                                                 stored_column_label)
             content, _missing, footnote_status, supported, footnote_reason = assess_footnotes(
-                raw_markers, definitions, scale=binding.scale, period=binding.period,
-                currency=binding.currency, row_label=binding.row_label,
+                cell_markers, definitions, scale=binding.scale, period=binding.period,
+                currency=binding.currency, row_label=stored_row_label,
                 entity_scope=getattr(binding, "entity_scope", None), raw=binding.raw)
             binding_refs = list(getattr(binding, "footnotes", ()) or ())
             binding_content = [dict(entry) for entry in
                                (getattr(binding, "footnote_content", ()) or ())]
-            if binding_refs != raw_markers:
+            if binding_refs != cell_markers:
                 problems.append("footnote_references_mismatch")
             if binding_content != content:
                 problems.append("footnote_content_mismatch")
-            if raw_markers:
+            if cell_markers:
                 if footnote_status == "unresolved":
                     problems.append("footnote_unresolved")
                 elif footnote_status == "qualified":

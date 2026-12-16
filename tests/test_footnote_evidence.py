@@ -45,11 +45,13 @@ def _synthetic_html(
     extra_rows: tuple[tuple[str, str], ...] = (),
     footnote_location: str = "row",
     unit_text: str = "($ in millions)",
+    row_label: str = "Gross profit",
+    column_header: str = "2023",
 ) -> bytes:
     rows = [
-        "<tr><td>Year ended December 31,</td><td>2023</td><td>2022</td></tr>",
+        f"<tr><td>Year ended December 31,</td><td>{column_header}</td><td>2022</td></tr>",
         "<tr><td>Net sales</td><td>48,200</td><td>44,900</td></tr>",
-        f"<tr><td>Gross profit</td><td>{cell}</td><td>19,720</td></tr>",
+        f"<tr><td>{row_label}</td><td>{cell}</td><td>19,720</td></tr>",
     ]
     for label, value in extra_rows:
         rows.append(f"<tr><td>{label}</td><td>{value}</td><td>15,000</td></tr>")
@@ -79,11 +81,14 @@ def _ingest(
     extra_rows: tuple[tuple[str, str], ...] = (),
     footnote_location: str = "row",
     unit_text: str = "($ in millions)",
+    row_label: str = "Gross profit",
+    column_header: str = "2023",
     path: str | Path = ":memory:",
     issuer: str = ISSUER,
 ) -> tuple[Database, bytes]:
     html = _synthetic_html(cell=cell, footnotes=footnotes, extra_rows=extra_rows,
-                           footnote_location=footnote_location, unit_text=unit_text)
+                           footnote_location=footnote_location, unit_text=unit_text,
+                           row_label=row_label, column_header=column_header)
     database = Database(path)
     database.migrate()
     now = iso(utcnow())
@@ -740,3 +745,188 @@ def test_cli_demo_exposes_footnote_marker_and_note(tmp_path, monkeypatch, capsys
     assert "21,690 (a)" in output
     assert "footnotes  : (a)" in output
     assert NEUTRAL_NOTE in output
+
+
+def _marker_kwargs(location: str) -> dict[str, str]:
+    if location == "row_label":
+        return {"row_label": "Gross profit (a)"}
+    return {"column_header": "2023 (a)"}
+
+
+def _neutral_template_answer(*, cell: str = "21,690",
+                            marker_on: str | None = None) -> dict:
+    kwargs = _marker_kwargs(marker_on) if marker_on else {}
+    database, _html = _ingest(cell=cell, footnotes=(("a", NEUTRAL_NOTE),), **kwargs)
+    _cell, _binding, answer = _answer(database)
+    assert answer["outcome"] == "answered"
+    return answer
+
+
+def _forged_source_certificate_and_manifest(
+    database: Database, binding: object, html: bytes, *, template: dict
+) -> tuple[dict, dict]:
+    import dataclasses
+
+    forged_binding = dataclasses.replace(
+        binding,
+        footnote_content=({"marker": "a", "text": NEUTRAL_NOTE},),
+        footnote_status="resolved",
+        interpretation_supported=True,
+        interpretation_reason=None,
+    )
+    certificate = _certificate_for(database, forged_binding, template)
+    manifest = build_source_manifest(database, [binding], generated_at="2024-01-01T00:00:00Z")
+    forged_manifest = copy.deepcopy(manifest)
+    manifest_cell = next(iter(forged_manifest["documents"].values()))["cells"][0]
+    manifest_cell.update({
+        "footnotes": ["a"],
+        "footnote_content": [{"marker": "a", "text": NEUTRAL_NOTE}],
+        "footnote_status": "resolved",
+        "interpretation_supported": True,
+        "interpretation_reason": None,
+    })
+    return certificate, forged_manifest
+
+
+@pytest.mark.parametrize("location", ["row_label", "column_header"])
+def test_row_label_and_column_header_markers_are_associated_and_qualified(location: str) -> None:
+    database, _html = _ingest(cell="21,690", footnotes=(("a", SCOPE_NOTE),),
+                              **_marker_kwargs(location))
+    cell, binding, answer = _answer(database)
+    assert cell.raw == "21,690"
+    assert cell.footnotes == ["a"]
+    assert cell.footnote_content == [{"marker": "a", "text": SCOPE_NOTE}]
+    assert cell.footnote_status == "qualified"
+    assert cell.interpretation_supported is False
+    assert binding.footnotes == ("a",)
+    assert answer["outcome"] == "abstained"
+    assert answer["reason"] == "footnote_scope_change"
+    direct = FinancialAnswerEngine(KnowledgeEngine(database)).lookup(
+        ISSUER, CUTOFF, metric="Gross profit", period="2023")
+    assert direct["outcome"] == "abstained"
+    assert direct["reason"] == "footnote_scope_change"
+    manifest = build_source_manifest(database, [binding], generated_at="2024-01-01T00:00:00Z")
+    pinned = next(iter(manifest["documents"].values()))["cells"][0]
+    assert pinned["footnotes"] == ["a"]
+    assert pinned["footnote_content"] == [{"marker": "a", "text": SCOPE_NOTE}]
+    assert pinned["footnote_status"] == "qualified"
+    assert pinned["interpretation_supported"] is False
+
+
+@pytest.mark.parametrize("location", ["row_label", "column_header"])
+def test_row_label_and_column_header_markers_are_reconstructed_from_snapshot(location: str) -> None:
+    database, html = _ingest(cell="21,690", footnotes=(("a", NEUTRAL_NOTE),),
+                             **_marker_kwargs(location))
+    cell, binding, answer = _answer(database)
+    assert cell.raw == "21,690"
+    assert cell.footnotes == ["a"]
+    assert cell.footnote_status == "resolved"
+    assert answer["outcome"] == "answered"
+    assert answer["value"] == "21690.00"
+    assert answer["inputs"][0]["footnotes"] == ["a"]
+    certificate = _certificate_for(database, binding, answer)
+    arithmetic = verify_payload(certificate)
+    assert arithmetic["level"] == VerificationLevel.ARITHMETIC_VERIFIED.value
+    assert arithmetic["semantic_status"]["footnote_qualification"]["status"] == (
+        "declared_only_not_source_verified")
+    manifest = build_source_manifest(database, [binding], generated_at="2024-01-01T00:00:00Z")
+    evidence = TrustedEvidence(manifest=manifest, snapshots={ACCESSION: html})
+    strict = verify_payload(certificate, evidence=evidence)
+    assert strict["level"] == VerificationLevel.SOURCE_VERIFIED.value
+    assert strict["reasons"] == []
+    qualification = strict["semantic_status"]["footnote_qualification"]
+    assert qualification["status"] == "snapshot_verified_association_and_content"
+    assert qualification["evidence"] == [
+        {"marker": "a", "text": NEUTRAL_NOTE, "location": "table_row:3"}]
+
+
+@pytest.mark.parametrize("location", ["row_label", "column_header"])
+def test_row_label_and_column_header_scope_marker_never_source_verified(location: str) -> None:
+    database, html = _ingest(cell="21,690", footnotes=(("a", SCOPE_NOTE),),
+                             **_marker_kwargs(location))
+    _cell, binding, answer = _answer(database)
+    assert answer["outcome"] == "abstained"
+    template = _neutral_template_answer(marker_on=location)
+    certificate, forged_manifest = _forged_source_certificate_and_manifest(
+        database, binding, html, template=template)
+    real_manifest = build_source_manifest(
+        database, [binding], generated_at="2024-01-01T00:00:00Z")
+    strict = verify_payload(
+        certificate,
+        evidence=TrustedEvidence(manifest=real_manifest, snapshots={ACCESSION: html}))
+    assert strict["level"] == VerificationLevel.INVALID.value
+    snapshot_check = verify_payload(
+        certificate,
+        evidence=TrustedEvidence(manifest=forged_manifest, snapshots={ACCESSION: html}))
+    assert snapshot_check["level"] == VerificationLevel.INVALID.value
+    assert any("source_footnote_content" in reason
+               for reason in snapshot_check["reasons"])
+
+
+@pytest.mark.parametrize("order", ["neutral_first", "scope_first"])
+def test_conflicting_duplicate_footnote_definitions_are_refused(order: str) -> None:
+    notes = (("a", NEUTRAL_NOTE), ("a", SCOPE_NOTE))
+    if order == "scope_first":
+        notes = tuple(reversed(notes))
+    database, html = _ingest(cell="21,690 (a)", footnotes=notes)
+    cell, binding, answer = _answer(database)
+    assert cell.raw == "21,690 (a)"
+    assert cell.footnotes == ["a"]
+    assert cell.footnote_status == "qualified"
+    assert cell.interpretation_supported is False
+    assert answer["outcome"] == "abstained"
+    assert answer["reason"] == "footnote_qualification"
+    direct = FinancialAnswerEngine(KnowledgeEngine(database)).lookup(
+        ISSUER, CUTOFF, metric="Gross profit", period="2023")
+    assert direct["outcome"] == "abstained"
+    assert direct["reason"] == "footnote_qualification"
+    manifest = build_source_manifest(database, [binding], generated_at="2024-01-01T00:00:00Z")
+    pinned = next(iter(manifest["documents"].values()))["cells"][0]
+    assert pinned["footnote_status"] == "qualified"
+    assert pinned["interpretation_supported"] is False
+
+    template = _neutral_template_answer(cell="21,690 (a)")
+    certificate, forged_manifest = _forged_source_certificate_and_manifest(
+        database, binding, html, template=template)
+    strict = verify_payload(
+        certificate,
+        evidence=TrustedEvidence(manifest=manifest, snapshots={ACCESSION: html}))
+    assert strict["level"] == VerificationLevel.INVALID.value
+    snapshot_check = verify_payload(
+        certificate,
+        evidence=TrustedEvidence(manifest=forged_manifest, snapshots={ACCESSION: html}))
+    assert snapshot_check["level"] == VerificationLevel.INVALID.value
+    assert any("source_footnote_content" in reason
+               for reason in snapshot_check["reasons"])
+
+
+@pytest.mark.parametrize("unit_text,note", [
+    ("(€ in thousands)", "Amounts are stated in $ thousands."),
+    ("($ in thousands)", "Amounts are stated in € thousands."),
+    ("($ in thousands)", "Amounts are stated in thousands of units."),
+    ("($ in thousands)", "Amounts are stated in thousands of shares."),
+    ("($ in thousands)", "Amounts are stated in thousands of contracts."),
+])
+def test_footnote_contradictory_currency_or_unit_is_refused(unit_text: str, note: str) -> None:
+    database, _html = _ingest(unit_text=unit_text, footnotes=(("a", note),))
+    cell, _binding, answer = _answer(database)
+    assert cell.scale == 3
+    assert cell.currency == ("EUR" if "€ in" in unit_text else "USD")
+    assert cell.footnote_status == "qualified"
+    assert cell.interpretation_supported is False
+    assert answer["outcome"] == "abstained"
+    assert answer["reason"] == "footnote_qualification"
+
+
+@pytest.mark.parametrize("unit_text,note", [
+    ("($ in thousands)", "Amounts are stated in $ thousands."),
+    ("(€ in thousands)", "Amounts are stated in € thousands."),
+])
+def test_footnote_with_compatible_currency_symbol_does_not_block_answer(
+    unit_text: str, note: str
+) -> None:
+    database, _html = _ingest(unit_text=unit_text, footnotes=(("a", note),))
+    cell, _binding, answer = _answer(database)
+    assert cell.footnote_status == "resolved"
+    assert answer["outcome"] == "answered"
+    assert answer["value"] == "21690.00"

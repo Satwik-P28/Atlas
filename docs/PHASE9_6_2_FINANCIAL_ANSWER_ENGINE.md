@@ -34,10 +34,12 @@ Refusals use closed reason codes (`metric_not_found`, `metric_ambiguous`, `missi
 document was not available at the requested cutoff are filtered before matching, so a
 numerically correct answer from future evidence cannot be produced. Recognised trailing footnote
 markers are separated from the number for parsing and verification while the original printed
-text and marker stay in the evidence; a missing, pointer-only, scope-changing, unit/period/basis-
-changing or otherwise unrecognised footnote refuses the answer rather than issuing an unqualified
-one. Footnote compatibility is checked against the cell's own scale, period and currency; the
-classifier is fail-closed and does not claim general semantic understanding of note prose.
+text and marker stay in the evidence; a missing, conflicting, pointer-only, scope-changing,
+unit/period/basis-changing or otherwise unrecognised footnote refuses the answer rather than
+issuing an unqualified one. Markers on a row label or column header are associated with the cells
+in that row or column. Footnote compatibility is checked against the cell's own scale, period
+and currency; the classifier is fail-closed and does not claim general semantic understanding of
+note prose.
 
 ## Not implemented
 

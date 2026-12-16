@@ -33,9 +33,10 @@ not from a caller-supplied binding's declared claims.
 
 Strict certificate verification reconstructs the evidence binding from the trusted snapshot
 instead of trusting declared content: printed cell text, row/column coordinates and row label,
-markers, associated footnote text and printed location, units/scale/currency, reporting period,
-parsed value, and source/table digests. A re-fingerprinted certificate or manifest with a forged
-or qualifying note therefore fails source verification. Arithmetic-only verification (no trusted
+markers on the value, row label or column header, associated footnote text and printed location,
+units/scale/currency, reporting period, parsed value, and source/table digests. Conflicting
+definitions for one marker are refused regardless of order. A re-fingerprinted certificate or
+manifest with a forged, conflicting or qualifying note therefore fails source verification. Arithmetic-only verification (no trusted
 snapshot) checks declared footnote content for internal consistency only and reports it as
 `declared_only_not_source_verified`; it never claims footnote authenticity, association,
 preservation or materiality as verified. Snapshot-verified footnote correspondence is reported as

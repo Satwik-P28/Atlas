@@ -229,11 +229,15 @@ _NOTE_SCALE = re.compile(r"\b(thousands?|000s?|millions?|mm|billions?|bn)\b", re
 _SCALE_POWERS = {"thousand": 3, "thousands": 3, "000": 3, "000s": 3,
                  "million": 6, "millions": 6, "mm": 6,
                  "billion": 9, "billions": 9, "bn": 9}
+_NOTE_CURRENCY_SYMBOLS = {"$": "USD", "€": "EUR", "£": "GBP", "¥": "JPY"}
 _NOTE_CURRENCY = re.compile(
-    r"\b(u\.?s\.?\s+dollars?|united\s+states\s+dollars?|usd|dollars?|euros?|eur|"
-    r"pounds?\s+sterling|gbp|british\s+pounds?|japanese\s+yen|yen|jpy)\b",
+    r"([$€£¥]|\b(?:u\.?s\.?\s+dollars?|united\s+states\s+dollars?|usd|dollars?|euros?|eur|"
+    r"pounds?\s+sterling|gbp|british\s+pounds?|japanese\s+yen|yen|jpy)\b)",
     re.IGNORECASE,
 )
+#: Explicit non-monetary units. "Units of dollars" is a filler phrase, not a unit kind.
+_NOTE_NON_MONETARY_UNIT = re.compile(
+    r"\b(?:units?|shares?|contracts?)\b(?!\s+of\b)", re.IGNORECASE)
 _NOTE_UNSUPPORTED_CURRENCY = re.compile(
     r"\b(?:canadian|australian|hong\s+kong|singapore|new\s+zealand)\s+dollars?\b|"
     r"\b(?:yuan|renminbi|cny|swiss\s+francs?|chf)\b", re.IGNORECASE)
@@ -299,6 +303,66 @@ def split_footnote_markers(raw: str) -> tuple[str, list[str]]:
     if not markers:
         return text, []
     return numeric, markers
+
+
+def combine_footnote_markers(*groups: Iterable[str]) -> list[str]:
+    """Join marker groups in order, dropping duplicates but preserving printed order."""
+    combined: list[str] = []
+    for group in groups:
+        for marker in group:
+            normalised = _normalise_marker(marker)
+            if normalised and normalised not in combined:
+                combined.append(normalised)
+    return combined
+
+
+def cell_footnote_markers(raw: str, row_label: str = "",
+                          column_label: str = "") -> list[str]:
+    """Markers attached to a cell by its value, its row label or its column header."""
+    return combine_footnote_markers(
+        split_footnote_markers(raw)[1],
+        split_footnote_markers(row_label)[1],
+        split_footnote_markers(column_label)[1],
+    )
+
+
+def printed_column_header(rows: list[list[str]], row_index: int,
+                          column_index: int) -> str | None:
+    """Return the printed header cell that governs a column, or None when undecidable."""
+    header: list[str] | None = None
+    best_key = (0, 0)
+    for index in range(0, min(row_index, len(rows))):
+        cells = [_norm(cell) for cell in rows[index]]
+        years = {year for cell in cells for year in _periods(cell)}
+        key = (len(years), len([cell for cell in cells if cell]))
+        if years and key > best_key:
+            header, best_key = cells, key
+    if header is None:
+        return None
+    if column_index < len(header):
+        direct = header[column_index]
+        if _periods(direct) or split_footnote_markers(direct)[1]:
+            return direct
+    header_years: list[str] = []
+    for cell in header:
+        header_years.extend(_periods(cell))
+    numeric_columns: list[int] = []
+    if row_index < len(rows):
+        for column in range(1, len(rows[row_index])):
+            text = _norm(str(rows[row_index][column]))
+            if not text:
+                continue
+            numeric, _markers = split_footnote_markers(text)
+            _value, _sign, reason = parse_number(numeric)
+            if reason in {"parsed", "percent"}:
+                numeric_columns.append(column)
+    if (len(header_years) == len(set(header_years)) == len(numeric_columns)
+            and column_index in numeric_columns):
+        year = header_years[numeric_columns.index(column_index)]
+        for cell in header:
+            if year in _periods(cell):
+                return cell
+    return None
 
 
 def split_footnote(raw: str) -> tuple[str, str | None]:
@@ -368,27 +432,66 @@ def _parse_note_definition(value: Any) -> tuple[str, str] | None:
     return None
 
 
-def footnote_definitions(*sources: Any) -> dict[str, str]:
+class FootnoteDefinitions(dict[str, str]):
+    """Marker -> footnote text, plus markers that have contradictory definitions."""
+
+    def __init__(self, *args: Any, conflicts: Iterable[str] = (),
+                 **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.conflicts: set[str] = {_normalise_marker(marker) for marker in conflicts
+                                   if _normalise_marker(marker)}
+
+
+def _add_definition(definitions: dict[str, str], conflicts: set[str],
+                    marker: Any, text: Any) -> None:
+    normalised_marker = _normalise_marker(marker)
+    if not normalised_marker:
+        return
+    cleaned = _norm(str(text or ""))
+    if normalised_marker in definitions:
+        existing = definitions[normalised_marker]
+        if existing and cleaned and existing != cleaned:
+            conflicts.add(normalised_marker)
+        elif not existing and cleaned:
+            definitions[normalised_marker] = cleaned
+    else:
+        definitions[normalised_marker] = cleaned
+
+
+def footnote_definitions(*sources: Any) -> FootnoteDefinitions:
     """Map marker -> available footnote text from stored notes and table rows.
 
     Anything without a recognisable marker is not attached to any cell: guessing that a
     footnote belongs to a neighbouring value is exactly the incorrect association this module
-    must avoid.
+    must avoid. Duplicate definitions for one marker are retained only when they agree;
+    contradictory definitions are recorded as conflicts and fail closed.
     """
     definitions: dict[str, str] = {}
+    conflicts: set[str] = set()
     for source in sources:
+        if isinstance(source, FootnoteDefinitions):
+            for marker, text in source.items():
+                _add_definition(definitions, conflicts, marker, text)
+            conflicts.update(source.conflicts)
+            continue
+        if isinstance(source, Mapping) and not any(
+                key in source for key in
+                ("marker", "key", "text", "content", "body")):
+            for marker, text in source.items():
+                _add_definition(definitions, conflicts, marker, text)
+            continue
         for item in _footnote_items(source):
             parsed = _parse_note_definition(item)
             if parsed is None:
                 continue
             marker, text = parsed
-            if marker not in definitions or (not definitions[marker] and text):
-                definitions[marker] = text
-    return definitions
+            _add_definition(definitions, conflicts, marker, text)
+    return FootnoteDefinitions(definitions, conflicts=conflicts)
 
 
-def _row_footnote_definitions(rows: list[list[str]]) -> dict[str, str]:
+def _row_footnote_definitions(rows: list[list[str]]) -> FootnoteDefinitions:
     found: dict[str, str] = {}
+    conflicts: set[str] = set()
     for row in rows:
         cells = [_norm(cell) for cell in row if _norm(cell)]
         if not cells:
@@ -398,17 +501,17 @@ def _row_footnote_definitions(rows: list[list[str]]) -> dict[str, str]:
             if re.search(r"[A-Za-z]", content):
                 parsed = _parse_note_definition(f"{cells[0]} {content}")
                 if parsed and parsed[1]:
-                    found.setdefault(parsed[0], parsed[1])
+                    _add_definition(found, conflicts, parsed[0], parsed[1])
             continue
         parsed = _parse_note_definition(cells[0])
         if parsed and parsed[1] and (len(cells) == 1 or not _NOTE_MARKER_ONLY.fullmatch(cells[0])):
             # A single-cell note or a row whose first cell carries "(a) text".
             if parsed[1] not in _NOTE_EMPTY:
-                found.setdefault(parsed[0], parsed[1])
-    return found
+                _add_definition(found, conflicts, parsed[0], parsed[1])
+    return FootnoteDefinitions(found, conflicts=conflicts)
 
 
-def footnote_definitions_from_rows(rows: list[list[str]]) -> dict[str, str]:
+def footnote_definitions_from_rows(rows: list[list[str]]) -> FootnoteDefinitions:
     """Public wrapper for footnote definitions printed inside table rows."""
     return _row_footnote_definitions(rows)
 
@@ -434,7 +537,10 @@ def _unit_clause_compatible(clause: str, *, scale: int | None, currency: str | N
     if currency_hits:
         codes = set()
         for hit in currency_hits:
-            if hit.startswith("u.s") or hit.startswith("united") or hit == "usd" or hit == "dollar" or hit == "dollars":
+            if hit in _NOTE_CURRENCY_SYMBOLS:
+                codes.add(_NOTE_CURRENCY_SYMBOLS[hit])
+            elif hit.startswith("u.s") or hit.startswith("united") or hit in {
+                    "usd", "dollar", "dollars"}:
                 codes.add("USD")
             else:
                 token = hit.split()[-1]
@@ -455,6 +561,9 @@ def _unit_clause_compatible(clause: str, *, scale: int | None, currency: str | N
                          row_label, re.IGNORECASE):
             return False
         residual = _NOTE_PER_SHARE.sub(" ", residual)
+    if _NOTE_NON_MONETARY_UNIT.search(residual):
+        # A monetary table cannot be reconciled with a count of units, shares or contracts.
+        return False
     residual = _UNIT_FILLER.sub(" ", residual)
     return not re.search(r"[A-Za-z0-9]", residual)
 
@@ -496,7 +605,7 @@ def _note_compatible(text: str, *, scale: int | None, period: str | None,
             continue
         if _NOTE_SCALE.search(checked) or _NOTE_CURRENCY.search(checked) \
                 or _NOTE_UNSUPPORTED_CURRENCY.search(checked) or _NOTE_PERCENT.search(checked) \
-                or _NOTE_PER_SHARE.search(checked):
+                or _NOTE_PER_SHARE.search(checked) or _NOTE_NON_MONETARY_UNIT.search(checked):
             if not _unit_clause_compatible(checked, scale=scale, currency=currency,
                                            raw=raw, row_label=row_label):
                 return "qualified", "footnote_qualification"
@@ -529,16 +638,22 @@ def assess_footnotes(markers: Iterable[str], definitions: Mapping[str, str], *,
             refs.append(normalised)
     if not refs:
         return [], [], "none", True, None
+    conflicts = set(getattr(definitions, "conflicts", ()) or ())
     content: list[dict[str, str]] = []
     missing: list[str] = []
+    conflicting: list[str] = []
     for marker in refs:
         text = _norm(str(definitions.get(marker) or ""))
         if not text or text.lower() in _NOTE_EMPTY:
             missing.append(marker)
         else:
             content.append({"marker": marker, "text": text})
+            if marker in conflicts:
+                conflicting.append(marker)
     if missing:
         return content, missing, "unresolved", False, "footnote_unresolved"
+    if conflicting:
+        return content, [], "qualified", False, "footnote_qualification"
     for entry in content:
         status, reason = _note_compatible(
             _norm(entry["text"]), scale=scale, period=period, currency=currency,
@@ -662,12 +777,15 @@ def extract_cells(
         kept = list(range(raw_width))
     width = len(kept)
     headers: list[str] = [""] * width
+    header_markers: list[list[str]] = [[] for _ in range(width)]
     for position, column in enumerate(kept):
         parts = []
         for index in header_rows:
             if column < len(rows[index]):
                 parts.append(_norm(rows[index][column]))
         headers[position] = " · ".join(dict.fromkeys(part for part in parts if part))
+        header_markers[position] = combine_footnote_markers(
+            *(split_footnote_markers(part)[1] for part in parts if part))
     # Periods exactly as printed, left to right, in the header rows.
     printed_periods: list[str] = []
     for index in header_rows:
@@ -692,6 +810,7 @@ def extract_cells(
     for row_index in range(body_start, len(rows)):
         row = rows[row_index]
         label = _norm(row[0]) if row else ""
+        label_markers = combine_footnote_markers(split_footnote_markers(label)[1])
         occurrences[label] = occurrences.get(label, 0) + 1
         numeric_columns: list[int] = []
         for candidate in range(1, width):
@@ -741,8 +860,13 @@ def extract_cells(
             cell_period = periods[0] if len(set(periods)) == 1 else None
             numeric_text, markers = split_footnote_markers(raw)
             value, sign, reason = parse_number(numeric_text)
+            column_markers = list(header_markers[column]) if column < len(header_markers) else []
+            if slot is not None:
+                column_markers = combine_footnote_markers(
+                    column_markers, split_footnote_markers(slot)[1])
+            cell_markers = combine_footnote_markers(markers, label_markers, column_markers)
             footnote_content, footnote_missing, footnote_status, supported, footnote_reason = (
-                assess_footnotes(markers, definitions, scale=scale, period=cell_period,
+                assess_footnotes(cell_markers, definitions, scale=scale, period=cell_period,
                                  currency=currency, row_label=label,
                                  entity_scope=table.get("entity_scope"), raw=raw))
             status, cell_reason = "verified", None
@@ -777,7 +901,7 @@ def extract_cells(
                 period=period, currency=currency, unit="USD" if currency == "USD" else table.get("units"),
                 scale=scale if status == "verified" else None, sign_convention=sign,
                 raw=raw, value=str(value) if status == "verified" and value is not None else None,
-                footnotes=markers, footnote_content=footnote_content,
+                footnotes=cell_markers, footnote_content=footnote_content,
                 footnote_missing=footnote_missing, footnote_status=footnote_status,
                 interpretation_supported=supported, interpretation_reason=footnote_reason,
                 status=status, reason=cell_reason,
@@ -855,8 +979,9 @@ def cell_as_of(cell: Cell, cutoff: str) -> bool:
 
 
 __all__ = [
-    "Cell", "CONTRACT_VERSION", "assess_footnotes", "classify_statement", "classify_table",
+    "Cell", "CONTRACT_VERSION", "FootnoteDefinitions", "assess_footnotes", "cell_as_of",
+    "cell_footnote_markers", "classify_statement", "classify_table", "combine_footnote_markers",
     "detect_scale", "footnote_definitions", "footnote_definitions_from_rows", "parse_number",
-    "extract_cells", "cell_as_of",
+    "printed_column_header", "extract_cells",
     "split_footnote", "split_footnote_markers",
 ]
