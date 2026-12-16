@@ -200,15 +200,12 @@ def _serve_health(apple_db, monkeypatch, argv):
     return health
 
 
-def test_serve_honours_db_path(apple_db, tmp_path, monkeypatch, capsys):
-    unused = str(tmp_path / "unused.db")
-    health = _serve_health(apple_db, monkeypatch, ["--db", unused, "serve", "--db-path", apple_db])
+def test_serve_honours_db_path(apple_db, monkeypatch, capsys):
+    health = _serve_health(apple_db, monkeypatch, ["serve", "--db-path", apple_db])
     assert apple_db in capsys.readouterr().err
     assert health["database"] == apple_db
     assert health["issuers"] > 0
     assert health["evidence"] > 0
-    # The overridden global --db must not be initialised on the way past.
-    assert not Path(unused).exists()
 
 
 def test_serve_keeps_global_db_without_db_path(apple_db, monkeypatch):
@@ -303,8 +300,7 @@ def test_mcp_honours_db_path(apple_db, tmp_path):
     """
     from atlas.mcp.protocol import PROTOCOL_VERSION
 
-    unused = tmp_path / "unused.db"
-    process, inbox = _spawn_mcp("--db", str(unused), "mcp", "--db-path", apple_db)
+    process, inbox = _spawn_mcp("mcp", "--db-path", apple_db)
     try:
         _send(process, {"jsonrpc": "2.0", "id": 1, "method": "initialize",
                         "params": {"protocolVersion": PROTOCOL_VERSION, "capabilities": {},
@@ -326,7 +322,6 @@ def test_mcp_honours_db_path(apple_db, tmp_path):
     closed_at = time.monotonic()
     assert process.wait(timeout=15) == 0
     assert time.monotonic() - closed_at < 10
-    assert not unused.exists()
 
 
 def test_db_path_must_exist_and_be_an_atlas_database(tmp_path, monkeypatch, capsys):
@@ -335,11 +330,10 @@ def test_db_path_must_exist_and_be_an_atlas_database(tmp_path, monkeypatch, caps
     started: list = []
     monkeypatch.setattr(uvicorn, "run", lambda *args, **kwargs: started.append(args))
 
-    unused = str(tmp_path / "unused.db")
     missing = str(tmp_path / "absent.db")
-    assert main(["--db", unused, "serve", "--db-path", missing]) == 2
+    assert main(["serve", "--db-path", missing]) == 2
     assert "database does not exist" in capsys.readouterr().err
-    assert main(["--db", unused, "mcp", "--db-path", missing]) == 2
+    assert main(["mcp", "--db-path", missing]) == 2
     assert "database does not exist" in capsys.readouterr().err
 
     text_file = tmp_path / "notes.txt"
@@ -360,9 +354,100 @@ def test_db_path_must_exist_and_be_an_atlas_database(tmp_path, monkeypatch, caps
 
     # Every rejection above must happen before a server starts or a file is created.
     assert started == []
-    assert not Path(unused).exists()
     assert not Path(missing).exists()
 
+
+def test_conflicting_db_and_db_path_are_refused(cli_db, tmp_path, monkeypatch, capsys):
+    """Passing --db and --db-path with different values is an error, not an override."""
+    import uvicorn
+
+    started: list = []
+    monkeypatch.setattr(uvicorn, "run", lambda *args, **kwargs: started.append(args))
+    other = str(tmp_path / "other.db")
+    assert main(["--db", other, "init"]) == 0
+    capsys.readouterr()
+
+    assert main(["--db", cli_db, "serve", "--db-path", other]) == 2
+    captured = capsys.readouterr()
+    assert "error:" in captured.err
+    assert "conflict" in captured.err.lower()
+    assert cli_db in captured.err and other in captured.err
+    assert "Traceback" not in captured.err
+    assert started == []
+
+    assert main(["--db", cli_db, "mcp", "--db-path", other]) == 2
+    captured = capsys.readouterr()
+    assert "error:" in captured.err
+    assert "conflict" in captured.err.lower()
+    assert cli_db in captured.err and other in captured.err
+    assert "Traceback" not in captured.err
+
+
+def test_repeated_database_flags_with_different_values_are_refused(
+        cli_db, tmp_path, monkeypatch, capsys):
+    import uvicorn
+
+    started: list = []
+    monkeypatch.setattr(uvicorn, "run", lambda *args, **kwargs: started.append(args))
+    other = str(tmp_path / "other.db")
+    assert main(["--db", other, "init"]) == 0
+    capsys.readouterr()
+
+    assert main(["serve", "--db-path", cli_db, "--db-path", other]) == 2
+    captured = capsys.readouterr()
+    assert "conflict" in captured.err.lower()
+    assert cli_db in captured.err and other in captured.err
+    assert "Traceback" not in captured.err
+    assert started == []
+
+    assert main(["--db", cli_db, "--db", other, "stats"]) == 2
+    captured = capsys.readouterr()
+    assert "conflict" in captured.err.lower()
+    assert cli_db in captured.err and other in captured.err
+    assert "Traceback" not in captured.err
+
+
+def test_repeated_identical_database_flag_values_are_accepted(
+        cli_db, monkeypatch, capsys):
+    """Repeating a flag with the same value names one target and is harmless."""
+    assert main(["--db", cli_db, "--db", cli_db, "--json", "stats"]) == 0
+    capsys.readouterr()
+    health = _serve_health(
+        cli_db, monkeypatch,
+        ["--db", cli_db, "serve", "--db-path", cli_db, "--db-path", cli_db],
+    )
+    assert health["database"] == cli_db
+
+
+@pytest.mark.parametrize("command", ["serve", "mcp"])
+@pytest.mark.parametrize("empty", ["", "   "])
+def test_explicit_empty_db_path_is_refused_without_creating_a_database(
+        tmp_path, monkeypatch, capsys, command, empty):
+    """An explicitly empty --db-path is invalid, not the same as an omitted flag."""
+    import uvicorn
+
+    started: list = []
+    monkeypatch.setattr(uvicorn, "run", lambda *args, **kwargs: started.append(args))
+    monkeypatch.chdir(tmp_path)
+
+    assert main([command, "--db-path", empty]) == 2
+    captured = capsys.readouterr()
+    assert "error:" in captured.err
+    assert "--db-path" in captured.err
+    assert "empty" in captured.err
+    assert "Traceback" not in captured.err
+    assert started == []
+    assert not (tmp_path / "var").exists()
+
+
+def test_explicit_empty_global_db_is_refused(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    assert main(["--db", "  ", "stats"]) == 2
+    captured = capsys.readouterr()
+    assert "--db" in captured.err
+    assert "empty" in captured.err
+    assert "Traceback" not in captured.err
+    assert not (tmp_path / "var").exists()
 
 # --------------------------------------------------------------------------- #
 # Refusing the wrong database must not touch it, and must not crash

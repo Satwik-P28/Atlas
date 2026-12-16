@@ -871,6 +871,23 @@ def cmd_doctor(db: Database, args: argparse.Namespace) -> int:
 # --------------------------------------------------------------------------- #
 # Parser
 # --------------------------------------------------------------------------- #
+class _DatabaseOptionAction(argparse.Action):
+    """Record every database-option value so repeated flags can be checked."""
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: Any,
+        option_string: str | None = None,
+    ) -> None:
+        attr = f"_{self.dest}_occurrences"
+        occurrences = list(getattr(namespace, attr, []))
+        occurrences.append(str(values))
+        setattr(namespace, attr, occurrences)
+        setattr(namespace, self.dest, values)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="atlas",
@@ -878,12 +895,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     # No default, so a subcommand can still tell "the operator named a database" from "use
     # the standard one"; main() resolves the fallback.
-    parser.add_argument("--db", default=None, help=f"SQLite database path (default: {DEFAULT_DB})")
+    parser.add_argument("--db", action=_DatabaseOptionAction, default=None,
+                        help=f"SQLite database path (default: {DEFAULT_DB})")
     parser.add_argument("--json", action="store_true", help="emit machine-readable JSON")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     def add_db_path_options(sub: argparse.ArgumentParser) -> None:
-        sub.add_argument("--db-path", default=None, help="database file for this command (overrides --db)")
+        sub.add_argument("--db-path", action=_DatabaseOptionAction, default=None,
+                         help="database file for this command (alternative to --db)")
 
     init = subparsers.add_parser("init", help="create or migrate the database")
     init.set_defaults(func=cmd_init)
@@ -1244,13 +1263,68 @@ _ATLAS_REQUIRED_COLUMNS = {
 }
 
 
+def _database_option_occurrences(args: argparse.Namespace) -> dict[str, list[str]]:
+    """Return each explicitly supplied database flag and its values."""
+    occurrences: dict[str, list[str]] = {}
+    for option, dest in (("--db", "db"), ("--db-path", "db_path")):
+        seen = getattr(args, f"_{dest}_occurrences", None)
+        if seen is not None:
+            occurrences[option] = list(seen)
+            continue
+        value = getattr(args, dest, None)
+        if value is not None:
+            occurrences[option] = [str(value)]
+    return occurrences
+
+
+def _validate_database_options(args: argparse.Namespace) -> None:
+    """Refuse explicit empty paths, repeated differing values and conflicting flags."""
+    occurrences = _database_option_occurrences(args)
+    for option in ("--db", "--db-path"):
+        values = occurrences.get(option, [])
+        if not values:
+            continue
+        for value in values:
+            if not value.strip():
+                raise ValidationError(
+                    f"{option} must not be empty or whitespace-only",
+                    option=option,
+                    value=value,
+                )
+        distinct = list(dict.fromkeys(values))
+        if len(distinct) > 1:
+            rendered = " and ".join(repr(value) for value in distinct)
+            raise ValidationError(
+                f"conflicting {option} values: {rendered}",
+                option=option,
+                values=distinct,
+            )
+    global_values = occurrences.get("--db", [])
+    path_values = occurrences.get("--db-path", [])
+    if global_values and path_values and global_values[0] != path_values[0]:
+        raise ValidationError(
+            f"conflicting database arguments: --db {global_values[0]!r} "
+            f"and --db-path {path_values[0]!r}",
+            db=global_values[0],
+            db_path=path_values[0],
+        )
+
+
 def _resolve_db_path(args: argparse.Namespace) -> str:
-    """Resolve the database path. A command-level ``--db-path`` overrides the global ``--db``."""
+    """Resolve the database path, refusing conflicts and explicitly empty values.
+
+    A command-level ``--db-path`` is accepted as an alternative to the global ``--db``.
+    Passing both with different values, or repeating either flag with different values, is
+    an error rather than a silent override. Repeating a flag with the identical value is
+    accepted because it names the same database and removes no information.
+    """
+    _validate_database_options(args)
     if getattr(args, "command", None) in DB_PATH_COMMANDS:
         override = getattr(args, "db_path", None)
-        if override:
+        if override is not None:
             return str(override)
-    return str(args.db or DEFAULT_DB)
+    global_db = getattr(args, "db", None)
+    return str(global_db if global_db is not None else DEFAULT_DB)
 
 
 def _require_database_file(path: str) -> None:
@@ -1410,6 +1484,11 @@ def _require_atlas_database(path: str) -> None:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    try:
+        _validate_database_options(args)
+    except AtlasError as exc:
+        print(json.dumps(exc.to_dict()) if args.json else f"error: {exc}", file=sys.stderr)
+        return 2
     if getattr(args, "command", None) == "data":
         # The open-data engine is usable without an evidence database, so it dispatches
         # before the database is opened.
@@ -1432,8 +1511,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(json.dumps({"error": str(exc)}) if args.json else f"error: {exc}", file=sys.stderr)
             return 2
     db_arg = _resolve_db_path(args)
-    strict_path = getattr(args, "command", None) in DB_PATH_COMMANDS and bool(
-        getattr(args, "db_path", None)
+    strict_path = getattr(args, "command", None) in DB_PATH_COMMANDS and (
+        getattr(args, "db_path", None) is not None
     )
     try:
         if strict_path:

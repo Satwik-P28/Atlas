@@ -68,9 +68,11 @@ instead of rebuilding it.
 atlas serve --db-path var/atlas.db --port 8000
 ```
 
-`serve` (like `mcp`) takes `--db-path`, which overrides the global `--db`. The command-level
-`--db-path` must name an existing Atlas database: it does not create one. Initialize the file
-first (section 2), then serve it:
+`serve` (like `demo` and `mcp`) takes `--db-path` as an alternative to the global `--db`. Passing both
+flags with different paths, repeating either flag with different values, or giving an empty path
+is refused with exit status `2` and a message naming the values. The command-level `--db-path`
+must name an existing Atlas database: it does not create one. Initialize the file first
+(section 2), then serve it:
 
 ```bash
 atlas --db var/atlas.db init
@@ -93,7 +95,7 @@ proxy; Atlas provides no authentication.
 export ATLAS_SEC_USER_AGENT='YourApp/1.0 you@example.com'
 atlas --db var/atlas.db sec sync --cik 0000320193
 atlas --db var/atlas.db sec filings --cik 0000320193
-atlas --db var/atlas.db --json facts --cik 0000320193 --concept revenue --as-of 2026-11-01
+atlas --db var/atlas.db facts --cik 0000320193 --concept revenue --as-of 2026-11-01 --json
 ```
 
 SEC access requires an identifying user agent and stays within SEC fair-access limits. Point-in-time
@@ -109,9 +111,6 @@ arithmetic and compares bound evidence against pinned bytes:
 atlas verify-certificate --manifest artifacts/focus_source_manifest.json \
   --snapshots var/focus/snapshots --strict certificate.json
 ```
-
-`var/focus/snapshots` is written by `make focus-corpus` (section 7). It does not exist after a
-clean install, and `--snapshots` refuses a missing directory; run `make focus-corpus` first.
 
 The result is one of `SOURCE_VERIFIED`, `ARITHMETIC_VERIFIED`, `SOURCE_UNVERIFIED` or `INVALID`.
 `ARITHMETIC_VERIFIED` means the arithmetic is consistent but the inputs themselves are unproven — a
