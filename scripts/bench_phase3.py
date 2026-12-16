@@ -82,7 +82,7 @@ def synthetic_db(issuers: int) -> Database:
         "revenue": 1000, "net_income": 100, "operating_income": 150, "assets": 2000,
         "liabilities": 800, "equity": 1200, "shares_outstanding": 100,
         "operating_cash_flow": 200, "capex": -50, "cash_and_equivalents": 200,
-        "long_term_debt": 300, "short_term_debt": 100,
+        "long_term_debt_total": 300, "commercial_paper": 100,
     }
     for index in range(issuers):
         issuer = master.register_issuer(
@@ -99,7 +99,7 @@ def synthetic_db(issuers: int) -> Database:
                 entity_id=issuer, entity_kind="issuer", concept=concept,
                 source_id="atlas-synthetic", unit="shares" if concept == "shares_outstanding" else "USD",
                 availability=availability,
-                period=ReportingPeriod(end=end, start=None if concept in {"assets", "liabilities", "equity", "shares_outstanding", "cash_and_equivalents", "long_term_debt", "short_term_debt"} else start,
+                period=ReportingPeriod(end=end, start=None if concept in {"assets", "liabilities", "equity", "shares_outstanding", "cash_and_equivalents", "long_term_debt_total", "commercial_paper"} else start,
                                        fiscal_year=2023, fiscal_period="FY"),
                 value=Decimal(str(value)), accession_number=f"SYN-{index:04d}",
                 form_type="SYNTHETIC", filed_date="2024-02-01", observed_at="2024-02-01T16:00:00Z",

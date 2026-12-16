@@ -18,7 +18,7 @@ Atlas traces financial numbers to their source filings, checks calculations inde
 - **Trace every accepted answer:** inspect the source cell, filing, period, units and calculation.
 - **Research as of a date:** distinguish original reports from subsequent amendments.
 - **Verify independently:** check certificates and arithmetic instead of trusting a generated number.
-- **Connect AI agents:** local, read-only-by-default MCP server with 17 tools.
+- **Connect AI agents:** local, read-only-by-default MCP server with 18 tools.
 - **Run locally:** no paid data provider, AI API key or database server for the offline demo.
 
 ## Try it

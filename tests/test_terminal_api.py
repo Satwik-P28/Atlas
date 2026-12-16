@@ -91,6 +91,11 @@ def terminal(tmp_path):
           available="2024-11-01T16:05:00Z")
     _fact(kernel, "shares_outstanding", "15408406000", end=date(2024, 9, 28), start=None, fy=2024,
           available="2024-11-01T16:05:00Z", unit="shares")
+    # Verified zero debt evidence keeps the fixture's valuation defaults explicit.
+    _fact(kernel, "long_term_debt_total", "0", end=date(2024, 9, 28), start=None, fy=2024,
+          available="2024-11-01T16:05:00Z", accession="0000320193-24-000123")
+    _fact(kernel, "commercial_paper", "0", end=date(2024, 9, 28), start=None, fy=2024,
+          available="2024-11-01T16:05:00Z", accession="0000320193-24-000123")
     _fact(kernel, "operating_cash_flow", "118254000000", **fy24)
     _fact(kernel, "capex", "-9447000000", **fy24)
 
@@ -166,10 +171,10 @@ def test_companies_and_detail(terminal):
     company = companies["items"][0]
     assert company["legal_name"] == "Apple Inc."
     assert company["securities"][0]["tickers"][0]["ticker"] == "AAPL"
-    assert company["evidence_count"] == 15
+    assert company["evidence_count"] == 17
 
     detail = client.get(f"/api/companies/{ISSUER}").json()
-    assert detail["availability"]["exact"] == 15
+    assert detail["availability"]["exact"] == 17
     assert detail["filing_count"] == 2
     assert detail["warnings"]
 

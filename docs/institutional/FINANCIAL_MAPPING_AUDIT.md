@@ -35,11 +35,13 @@ registry-completeness test that fails the build when a registry tag has no decla
 | | `NetIncomeLossAvailableToCommonStockholdersBasic` | exact (own concept) | after preferred dividends |
 | Operating income | `OperatingIncomeLoss` | exact | the only element accepted |
 | | `IncomeLossFromContinuingOperationsBeforeIncomeTaxes…` | not mapped | includes non-operating items |
-| Debt | `LongTermDebtNoncurrent` | exact | non-current only |
-| | `LongTermDebt` | **different** | total long-term incl. current maturities |
-| | `LongTermDebtCurrent` | exact (own concept) | the current portion |
-| | `OtherShortTermBorrowings`, `ShortTermBorrowings` | conditional | overlap with commercial paper varies |
-| | `CommercialPaper` | **different** | a funding instrument, not the debt total |
+| Debt | `LongTermDebtNoncurrent` | exact | non-current only (`long_term_debt`) |
+| | `LongTermDebt` | **different** | total long-term incl. current maturities (`long_term_debt_total`) |
+| | `LongTermDebtCurrent` | exact (own concept) | the current portion (`long_term_debt_current`), already in `LongTermDebt` |
+| | `OtherShortTermBorrowings`, `ShortTermBorrowings` | conditional | overlap with commercial paper varies (`short_term_borrowings`, `other_short_term_borrowings`) |
+| | `CommercialPaper` | **different** | a funding instrument, not the debt total (`commercial_paper`) |
+| | `DebtLongtermAndShorttermCombinedAmount` | conditional | direct aggregate accepted only when declared scope matches gross borrowings excluding leases |
+| | `*And*LeaseObligations`, `FinanceLeaseLiability`, `CapitalLeaseObligations`, `OperatingLeaseLiability` | **different** | lease liabilities excluded from total-debt scope and preserved as excluded evidence |
 | Cash | `CashAndCashEquivalentsAtCarryingValue` | exact | unrestricted cash and equivalents |
 | | `CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents` | **different** | bundles restricted cash |
 | Equity | `StockholdersEquity` | exact | attributable to the parent |
@@ -62,7 +64,7 @@ Silence is not a classification, so they are declared in `UNSUPPORTED_FAMILIES` 
 | Family | Reason (abbreviated) |
 | --- | --- |
 | `noncontrolling_interest` | `MinorityInterest` is a balance-sheet claim between liabilities and parent equity; folding it into either changes the quantity |
-| `total_debt` | no canonical aggregate; the elements overlap differently by filer, so a sum double-counts for some and omits leases or commercial paper for others |
+| `total_debt` | no single canonical XBRL aggregate; resolved only by `atlas.core.debt` with explicit coverage, overlap, missing-zero and lease-liability policies |
 | `restricted_cash` | the combined element mixes restricted and unrestricted balances; a restricted-only balance has no canonical concept |
 | `reit_ffo` | FFO is a NAREIT non-GAAP measure assembled by the filer; Atlas will not derive one silently from net income plus D&A |
 | `bank_net_interest_income` | industry elements (`InterestIncomeExpenseNet`, `InterestAndDividendIncomeOperating`) have no analogue in the industrial set |

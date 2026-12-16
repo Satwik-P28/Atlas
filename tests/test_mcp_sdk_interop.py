@@ -5,7 +5,7 @@ project's assumptions. These tests use the official `mcp` Python SDK as the clie
 with a clear reason when it is not installed (it is deliberately not a project dependency).
 
 What they pin down, and what they found: the SDK negotiates protocol `2024-11-05`, discovers
-14 tools, reads structured content, and surfaces an invalid enum as a JSON-RPC error carrying
+15 base tools, reads structured content, and surfaces an invalid enum as a JSON-RPC error carrying
 the permitted values. A concept that is valid but has no evidence for the period is *not* an
 error: it comes back as a typed `not_found` resolution, which is what a model should see.
 """
@@ -87,7 +87,7 @@ def test_official_sdk_initialises_discovers_and_reads_structured_content(tmp_pat
     assert outcome["protocol"].startswith("20")
     assert outcome["server"] == "atlas"
     assert outcome["tools"] == [
-        "compare_companies", "get_company_financials", "get_evidence",
+        "compare_companies", "get_company_debt", "get_company_financials", "get_evidence",
         "get_research_workspace", "inspect_data_health", "inspect_model",
         "resolve_financial_question", "run_scenario", "run_supported_model",
         "save_research_object", "search_companies", "search_filings",

@@ -320,6 +320,52 @@ def cmd_facts(db: Database, args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_debt(db: Database, args: argparse.Namespace) -> int:
+    from .terminal.debt import debt_summary
+
+    payload = debt_summary(
+        db,
+        args.identifier,
+        period_end=args.period_end,
+        as_of=args.as_of,
+        mode=args.mode,
+        include_certificate=args.certificate,
+    )
+    if args.certificate and payload.get("certificate") is not None:
+        # The certificate is emitted under "certificate"; the resolution stays alongside it.
+        pass
+    table = None
+    if not args.json:
+        if payload["status"] == "resolved":
+            rows = [
+                {
+                    "concept": c["source_concept"],
+                    "value": c["value_exact"],
+                    "unit": c["unit"],
+                    "period_end": c["period_end"],
+                    "role": c.get("aggregation_role"),
+                    "evidence_id": c.get("evidence_id"),
+                }
+                for c in payload.get("components", [])
+            ]
+            text = _render_table(rows, [("concept", "SOURCE CONCEPT"), ("value", "VALUE"),
+                                          ("unit", "UNIT"), ("period_end", "PERIOD END"),
+                                          ("role", "ROLE"), ("evidence_id", "EVIDENCE")])
+            text += (
+                f"\n\ntotal debt ({payload['scope']}): {payload['value_exact']} {payload['unit']}"
+                f"\n{payload['aggregation']['rationale']}"
+            )
+            table = text
+        else:
+            refusal = payload.get("refusal") or {}
+            table = (
+                f"REFUSED total debt: {refusal.get('code')}\n{refusal.get('reason')}\n"
+                f"scope: {payload.get('scope')}"
+            )
+    _emit(args, payload, table=table)
+    return 0
+
+
 def cmd_asof(db: Database, args: argparse.Namespace) -> int:
     return cmd_facts(db, args)
 
@@ -1018,6 +1064,16 @@ def build_parser() -> argparse.ArgumentParser:
     show.add_argument("--security-id", default=None)
     show.add_argument("--as-of", default=None, help="resolve a ticker as of this date")
     show.set_defaults(func=cmd_entity_show)
+
+    debt = subparsers.add_parser("debt", help="resolve evidence-covered total debt")
+    debt.add_argument("--identifier", required=True, help="ticker, CIK or issuer id")
+    debt.add_argument("--period-end", default=None, help="reporting instant (YYYY-MM-DD)")
+    debt.add_argument("--as-of", default=None, help="ISO timestamp or date")
+    debt.add_argument("--mode", default=AsOfMode.PUBLIC_AVAILABLE.value,
+                      choices=[m.value for m in AsOfMode])
+    debt.add_argument("--certificate", action="store_true",
+                      help="include the debt coverage research certificate when resolved")
+    debt.set_defaults(func=cmd_debt)
 
     facts = subparsers.add_parser("facts", help="retrieve financial facts (point-in-time)")
     facts.add_argument("--cik", default=None)

@@ -48,9 +48,9 @@ UNSUPPORTED_FAMILIES: dict[str, str] = {
         "no canonical concept. us-gaap:MinorityInterest is a balance-sheet claim between "
         "liabilities and parent equity; folding it into either is a different quantity."),
     "total_debt": (
-        "no canonical aggregate. LongTermDebt, LongTermDebtNoncurrent and ShortTermBorrowings "
-        "overlap differently by filer, so a sum would double-count for some issuers and omit "
-        "lease or commercial-paper balances for others."),
+        "no single canonical XBRL aggregate. LongTermDebt, LongTermDebtNoncurrent and "
+        "ShortTermBorrowings overlap differently by filer; total_debt is derived only by "
+        "atlas.core.debt with explicit coverage, overlap and lease-liability policies."),
     "restricted_cash": (
         "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents combines restricted and "
         "unrestricted balances; it is declared different from cash_and_equivalents, and a "
@@ -223,15 +223,49 @@ _EQUIVALENCE: dict[str, dict[str, tuple[str, str]]] = {
     "inventory": {"us-gaap:InventoryNet": (Equivalence.EXACT, "")},
     "long_term_debt": {
         "us-gaap:LongTermDebtNoncurrent": (Equivalence.EXACT, ""),
-        "us-gaap:LongTermDebt":
-            (Equivalence.DIFFERENT, "may include current maturities of long-term debt"),
     },
-    "short_term_debt": {
+    "long_term_debt_total": {
+        "us-gaap:LongTermDebt":
+            (Equivalence.DIFFERENT, "includes current maturities of long-term debt"),
+    },
+    "long_term_debt_current": {
         "us-gaap:LongTermDebtCurrent": (Equivalence.EXACT, ""),
-        "us-gaap:OtherShortTermBorrowings": (Equivalence.CONDITIONAL, "other borrowings only"),
+    },
+    "short_term_borrowings": {
         "us-gaap:ShortTermBorrowings":
             (Equivalence.CONDITIONAL, "includes commercial paper where the filer folds it in"),
+    },
+    "other_short_term_borrowings": {
+        "us-gaap:OtherShortTermBorrowings":
+            (Equivalence.CONDITIONAL, "other borrowings only; overlap with ShortTermBorrowings varies by filer"),
+    },
+    "commercial_paper": {
         "us-gaap:CommercialPaper": (Equivalence.DIFFERENT, "commercial paper only"),
+    },
+    "reported_total_debt": {
+        "us-gaap:DebtLongtermAndShorttermCombinedAmount":
+            (Equivalence.CONDITIONAL, "directly reported combined debt; accepted only when its "
+                                       "declared scope matches gross borrowings excluding leases"),
+    },
+    "debt_including_capital_leases": {
+        "us-gaap:DebtAndCapitalLeaseObligations":
+            (Equivalence.DIFFERENT, "includes capital lease obligations"),
+        "us-gaap:LongTermDebtAndCapitalLeaseObligations":
+            (Equivalence.DIFFERENT, "includes capital lease obligations"),
+        "us-gaap:DebtAndFinanceLeaseObligations":
+            (Equivalence.DIFFERENT, "includes finance lease obligations"),
+        "us-gaap:LongTermDebtAndFinanceLeaseObligations":
+            (Equivalence.DIFFERENT, "includes finance lease obligations"),
+    },
+    "finance_lease_liability": {
+        "us-gaap:FinanceLeaseLiability": (Equivalence.EXACT, ""),
+    },
+    "capital_lease_obligation": {
+        "us-gaap:CapitalLeaseObligations":
+            (Equivalence.CONDITIONAL, "legacy capital lease obligation; finance lease equivalent"),
+    },
+    "operating_lease_liability": {
+        "us-gaap:OperatingLeaseLiability": (Equivalence.EXACT, ""),
     },
     "shares_outstanding": {
         "us-gaap:CommonStockSharesOutstanding": (Equivalence.EXACT, ""),

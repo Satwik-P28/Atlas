@@ -173,6 +173,7 @@ def test_share_count_is_never_silently_assumed():
         "revenue": {"value": 100.0},
         "net_income": {"value": 10.0, "evidence_ids": ["EV-NI"], "period_end": "2024-12-31"},
         "eps_diluted": {"value": 2.0, "evidence_ids": ["EV-EPS"], "period_end": "2024-12-31"},
+        "total_debt": {"value": 0.0, "evidence_ids": ["EV-DEBT"], "period_end": "2024-12-31"},
     }})
     assert derived["shares"] == 5.0
     assert derived["provenance"]["shares_outstanding"]["kind"] == "derived_estimate"

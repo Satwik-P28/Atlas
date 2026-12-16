@@ -984,11 +984,72 @@ def verify_payload(payload: Mapping[str, Any], *, evidence: TrustedEvidence | No
                       f"requirement {requirement.get('operator')!r}, computation "
                       f"{computation.get('operator')!r}, resolved {operator!r}"):
         return report.as_dict()
-    if not report.add("requirement_concept",
-                      _normalise(requirement.get("concept")) ==
-                      _normalise(bindings[0].get("concept")),
-                      f"requirement {requirement.get('concept')!r}, input "
-                      f"{bindings[0].get('concept')!r}"):
+    aggregation = computation.get("aggregation")
+    is_aggregation = isinstance(aggregation, Mapping)
+    if is_aggregation:
+        included_components = aggregation.get("included_components")
+        aggregation_ok = (
+            isinstance(included_components, list)
+            and len(included_components) == len(bindings)
+            and bool(aggregation.get("rationale"))
+            and isinstance(aggregation.get("policies"), Mapping)
+            and bool(aggregation.get("policies"))
+            and _normalise(aggregation.get("metric")) == _normalise(requirement.get("concept"))
+        )
+        if aggregation_ok:
+            for binding, component in zip(bindings, included_components):
+                if not isinstance(component, Mapping):
+                    aggregation_ok = False
+                    break
+                if (
+                    _normalise(binding.get("concept")) != _normalise(component.get("concept"))
+                    or _normalise(binding.get("source_concept"))
+                    != _normalise(component.get("source_concept"))
+                    or str(binding.get("value_exact") or binding.get("raw"))
+                    != str(component.get("value_exact") or component.get("value"))
+                    or str(binding.get("period_end") or "")
+                    != str(component.get("period_end") or "")
+                    or _normalise(binding.get("currency"))
+                    != _normalise(component.get("unit") or component.get("currency"))
+                    or str(binding.get("rationale") or "")
+                    != str(component.get("rationale") or "")
+                ):
+                    aggregation_ok = False
+                    break
+        if not report.add(
+            "debt_aggregation_preserved",
+            aggregation_ok,
+            "typed_computation.aggregation must preserve included components, scope, policies and rationale",
+        ):
+            return report.as_dict()
+        if not report.add(
+            "debt_aggregation_period",
+            _normalise(result.get("period_end"))
+            == _normalise(aggregation.get("period_end"))
+            and all(
+                _normalise(binding.get("period_end"))
+                == _normalise(aggregation.get("period_end"))
+                for binding in bindings
+            ),
+            f"aggregation period_end {aggregation.get('period_end')!r}, result "
+            f"{result.get('period_end')!r}",
+        ):
+            return report.as_dict()
+        concept_ok = (
+            _normalise(requirement.get("concept")) == _normalise(aggregation.get("metric"))
+            and all(
+                _normalise(binding.get("concept")) == _normalise(component.get("concept"))
+                for binding, component in zip(bindings, included_components)
+                if isinstance(component, Mapping)
+            )
+        )
+    else:
+        concept_ok = _normalise(requirement.get("concept")) == _normalise(
+            bindings[0].get("concept")
+        )
+    if not report.add("requirement_concept", concept_ok,
+                      f"requirement {requirement.get('concept')!r}, inputs "
+                      f"{[binding.get('concept') for binding in bindings]!r}"):
         return report.as_dict()
     if not report.add("requirement_period",
                       _normalise(requirement.get("period")) == _normalise(periods[0]),

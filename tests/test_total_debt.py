@@ -1,0 +1,779 @@
+"""ATL-FIX-003 regressions: evidence-covered total debt and downstream EV."""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from atlas.cli import main as cli_main
+from atlas.core.debt import DEBT_SCOPE, resolve_total_debt
+from atlas.core.errors import MissingDataError
+from atlas.core.temporal import ReportingPeriod, availability_from_instant
+from atlas.entities.master import SecurityMaster
+from atlas.evidence.kernel import EvidenceKernel
+from atlas.evidence.model import EvidenceRecord
+from atlas.fec.valuation import defaults_from_metrics
+from atlas.ingestion.sec_sync import (
+    SecIngestor,
+    load_fixture_payloads,
+    register_fixture_documents,
+)
+from atlas.market.bars import Bar, BarStore
+from atlas.mcp.server import AtlasMCPServer, MCPServerConfig
+from atlas.research.certificate_verify import verify_payload
+from atlas.storage.db import Database
+from atlas.storage.sources import SourceRegistry, ensure_default_sources
+from atlas.terminal.api import create_app
+from atlas.terminal.metric_store import get_issuer_metrics
+
+ROOT = Path(__file__).resolve().parents[1]
+GOOGL_CIK = "0001652044"
+GOOGL_ISSUER = "ISS-CIK0001652044"
+GOOGL_CUTOFF = "2021-06-30T00:00:00Z"
+GOOGL_PERIOD = "2020-12-31"
+
+
+def _fact(
+    concept: str,
+    value: str,
+    *,
+    period_end: str = "2020-12-31",
+    unit: str = "USD",
+    accession: str = "ACC-2020",
+    evidence_id: str | None = None,
+    source_concept: str | None = None,
+    availability: str = "2021-02-03T16:00:00Z",
+) -> dict:
+    return {
+        "concept": concept,
+        "source_concept": source_concept or f"us-gaap:{concept}",
+        "value": value,
+        "unit": unit,
+        "period_end": period_end,
+        "period_start": None,
+        "fiscal_year": int(period_end[:4]),
+        "fiscal_period": "FY",
+        "evidence_id": evidence_id or f"EV-{concept}-{period_end}",
+        "accession_number": accession,
+        "form_type": "10-K",
+        "availability_time": availability,
+        "availability_precision": "exact",
+        "quality": "verified",
+        "quality_flags": [],
+    }
+
+
+def _components(resolution: dict) -> list[tuple[str, str, str]]:
+    return [
+        (component["concept"], component["source_concept"], component["value_exact"])
+        for component in resolution["components"]
+    ]
+
+
+def test_reported_total_that_already_includes_current_maturities_is_not_double_counted() -> None:
+    facts = [
+        _fact("long_term_debt_total", "15319000000", source_concept="us-gaap:LongTermDebt"),
+        _fact(
+            "long_term_debt_current",
+            "999000000",
+            source_concept="us-gaap:LongTermDebtCurrent",
+        ),
+        _fact("commercial_paper", "0", source_concept="us-gaap:CommercialPaper"),
+    ]
+    resolution = resolve_total_debt(facts)
+    assert resolution["status"] == "resolved"
+    assert resolution["value_exact"] == "15319000000"
+    assert resolution["value"] == 15319000000.0
+    assert resolution["value"] != 16318000000.0
+    assert [item["concept"] for item in resolution["components"]] == [
+        "long_term_debt_total",
+        "commercial_paper",
+    ]
+    excluded = {item["concept"]: item for item in resolution["excluded"]}
+    assert "long_term_debt_current" in excluded
+    assert excluded["long_term_debt_current"]["value_exact"] == "999000000"
+    assert excluded["long_term_debt_current"]["reason_code"] == (
+        "already_included_in_reported_long_term_debt"
+    )
+    # The reported total already includes current maturities; adding them again is the defect.
+    assert all(item["concept"] != "long_term_debt_current" for item in resolution["components"])
+
+
+def test_separate_non_overlapping_current_and_noncurrent_components_are_aggregated() -> None:
+    facts = [
+        _fact("long_term_debt", "100000000", source_concept="us-gaap:LongTermDebtNoncurrent"),
+        _fact(
+            "long_term_debt_current",
+            "20000000",
+            source_concept="us-gaap:LongTermDebtCurrent",
+        ),
+        _fact("short_term_borrowings", "5000000", source_concept="us-gaap:ShortTermBorrowings"),
+    ]
+    resolution = resolve_total_debt(facts)
+    assert resolution["status"] == "resolved"
+    assert resolution["value_exact"] == "125000000"
+    assert _components(resolution) == [
+        ("long_term_debt", "us-gaap:LongTermDebtNoncurrent", "100000000"),
+        ("long_term_debt_current", "us-gaap:LongTermDebtCurrent", "20000000"),
+        ("short_term_borrowings", "us-gaap:ShortTermBorrowings", "5000000"),
+    ]
+    assert all(
+        item.get("reason_code") != "already_included_in_reported_long_term_debt"
+        for item in resolution["excluded"]
+    )
+
+
+def test_independently_reported_short_term_borrowings_are_included_once() -> None:
+    facts = [
+        _fact("long_term_debt_total", "100000000", source_concept="us-gaap:LongTermDebt"),
+        _fact("short_term_borrowings", "30000000", source_concept="us-gaap:ShortTermBorrowings"),
+    ]
+    resolution = resolve_total_debt(facts)
+    assert resolution["status"] == "resolved"
+    assert resolution["value_exact"] == "130000000"
+    assert _components(resolution) == [
+        ("long_term_debt_total", "us-gaap:LongTermDebt", "100000000"),
+        ("short_term_borrowings", "us-gaap:ShortTermBorrowings", "30000000"),
+    ]
+    assert resolution["evidence_ids"] == [
+        "EV-long_term_debt_total-2020-12-31",
+        "EV-short_term_borrowings-2020-12-31",
+    ]
+
+    overlapping = resolve_total_debt(
+        facts
+        + [
+            _fact(
+                "commercial_paper",
+                "5000000",
+                source_concept="us-gaap:CommercialPaper",
+            )
+        ]
+    )
+    assert overlapping["status"] == "refused"
+    assert overlapping["refusal"]["code"] == "definitional_ambiguity"
+    assert overlapping["value"] is None
+
+
+def test_missing_component_is_refused_while_explicitly_reported_zero_is_accepted() -> None:
+    missing = resolve_total_debt(
+        [_fact("long_term_debt_total", "100000000", source_concept="us-gaap:LongTermDebt")]
+    )
+    assert missing["status"] == "refused"
+    assert missing["refusal"]["code"] == "missing_input"
+    assert missing["refusal"]["context"]["missing_role"] == "short_term_borrowings"
+    assert missing["value"] is None
+
+    explicit_zero = resolve_total_debt(
+        [
+            _fact("long_term_debt_total", "100000000", source_concept="us-gaap:LongTermDebt"),
+            _fact(
+                "commercial_paper",
+                "0",
+                source_concept="us-gaap:CommercialPaper",
+                evidence_id="EV-CP-ZERO",
+            ),
+        ]
+    )
+    assert explicit_zero["status"] == "resolved"
+    assert explicit_zero["value_exact"] == "100000000"
+    assert [c["evidence_id"] for c in explicit_zero["components"]] == [
+        "EV-long_term_debt_total-2020-12-31",
+        "EV-CP-ZERO",
+    ]
+    assert explicit_zero["components"][1]["value_exact"] == "0"
+
+    # Downstream valuation refuses instead of reading a missing debt component as zero.
+    with pytest.raises(MissingDataError) as caught:
+        defaults_from_metrics(
+            {
+                "metrics": {
+                    "revenue": {"value": 500.0},
+                    "cash_and_equivalents": {"value": 50.0},
+                    "shares_outstanding": {"value": 10.0},
+                },
+                "debt": missing,
+            }
+        )
+    assert caught.value.code == "missing_input"
+    assert caught.value.context["refusal_code"] == "missing_input"
+
+
+def test_ambiguous_lease_liability_coverage_is_refused_or_excluded_by_policy() -> None:
+    policies = resolve_total_debt(
+        [
+            _fact("long_term_debt_total", "100", source_concept="us-gaap:LongTermDebt"),
+            _fact("commercial_paper", "0", source_concept="us-gaap:CommercialPaper"),
+        ]
+    )["aggregation"]["policies"]
+    assert {
+        "short_term_borrowings",
+        "current_maturities",
+        "long_term_borrowings",
+        "lease_liabilities",
+    } <= set(policies)
+
+    ambiguous = resolve_total_debt(
+        [
+            _fact(
+                "debt_including_capital_leases",
+                "100000000",
+                source_concept="us-gaap:LongTermDebtAndCapitalLeaseObligations",
+            ),
+            _fact(
+                "finance_lease_liability",
+                "10000000",
+                source_concept="us-gaap:FinanceLeaseLiability",
+            ),
+        ]
+    )
+    assert ambiguous["status"] == "refused"
+    assert ambiguous["refusal"]["code"] == "definitional_ambiguity"
+    assert "lease" in ambiguous["refusal"]["reason"].lower()
+
+    lease_only = resolve_total_debt(
+        [
+            _fact(
+                "operating_lease_liability",
+                "50000000",
+                source_concept="us-gaap:OperatingLeaseLiability",
+            )
+        ]
+    )
+    assert lease_only["status"] == "refused"
+    assert lease_only["refusal"]["code"] == "definitional_ambiguity"
+
+    # Lease liabilities are excluded by explicit policy when borrowings themselves resolve.
+    resolved = resolve_total_debt(
+        [
+            _fact("long_term_debt_total", "100000000", source_concept="us-gaap:LongTermDebt"),
+            _fact("commercial_paper", "0", source_concept="us-gaap:CommercialPaper"),
+            _fact(
+                "finance_lease_liability",
+                "10000000",
+                source_concept="us-gaap:FinanceLeaseLiability",
+            ),
+            _fact(
+                "operating_lease_liability",
+                "50000000",
+                source_concept="us-gaap:OperatingLeaseLiability",
+            ),
+        ]
+    )
+    assert resolved["status"] == "resolved"
+    assert resolved["value_exact"] == "100000000"
+    lease_excluded = {
+        item["concept"]: item for item in resolved["excluded"] if "lease" in item["concept"]
+    }
+    assert lease_excluded["finance_lease_liability"]["reason_code"] == (
+        "lease_liabilities_excluded_from_total_debt_scope"
+    )
+    assert lease_excluded["operating_lease_liability"]["included"] is False
+
+
+def test_conflicting_reported_aggregates_are_refused() -> None:
+    facts = [
+        _fact(
+            "reported_total_debt",
+            "100000000",
+            source_concept="us-gaap:DebtLongtermAndShorttermCombinedAmount",
+        ),
+        _fact("long_term_debt_total", "80000000", source_concept="us-gaap:LongTermDebt"),
+        _fact("commercial_paper", "0", source_concept="us-gaap:CommercialPaper"),
+    ]
+    resolution = resolve_total_debt(facts)
+    assert resolution["status"] == "refused"
+    assert resolution["refusal"]["code"] == "vintage_conflict"
+    context = resolution["refusal"]["context"]
+    assert context["reported_total"] == "100000000"
+    assert context["derived_component_total"] == "80000000"
+    assert resolution["value"] is None
+
+    duplicate = resolve_total_debt(
+        [
+            _fact(
+                "long_term_debt_total",
+                "100000000",
+                source_concept="us-gaap:LongTermDebt",
+                evidence_id="EV-LT-1",
+            ),
+            _fact(
+                "long_term_debt_total",
+                "90000000",
+                source_concept="us-gaap:LongTermDebt",
+                evidence_id="EV-LT-2",
+            ),
+            _fact("commercial_paper", "0", source_concept="us-gaap:CommercialPaper"),
+        ]
+    )
+    assert duplicate["status"] == "refused"
+    assert duplicate["refusal"]["code"] == "vintage_conflict"
+
+
+def test_incompatible_reporting_periods_or_units_are_refused() -> None:
+    period_mismatch = resolve_total_debt(
+        [
+            _fact("long_term_debt_total", "100000000", period_end="2020-12-31"),
+            _fact("commercial_paper", "0", period_end="2019-12-31"),
+        ],
+        period_end="2020-12-31",
+    )
+    assert period_mismatch["status"] == "refused"
+    assert period_mismatch["refusal"]["code"] == "period_mismatch"
+
+    unit_mismatch = resolve_total_debt(
+        [
+            _fact("long_term_debt_total", "100000000", unit="USD"),
+            _fact("commercial_paper", "0", unit="EUR"),
+        ]
+    )
+    assert unit_mismatch["status"] == "refused"
+    assert unit_mismatch["refusal"]["code"] == "unit_mismatch"
+    assert unit_mismatch["refusal"]["context"]["units"] == ["EUR", "USD"]
+
+
+def test_directly_reported_complete_debt_aggregate_without_breakdown_is_accepted() -> None:
+    resolution = resolve_total_debt(
+        [
+            _fact(
+                "reported_total_debt",
+                "250000000",
+                source_concept="us-gaap:DebtLongtermAndShorttermCombinedAmount",
+                evidence_id="EV-DIRECT-TOTAL",
+            )
+        ]
+    )
+    assert resolution["status"] == "resolved"
+    assert resolution["value_exact"] == "250000000"
+    assert resolution["scope"] == DEBT_SCOPE
+    assert len(resolution["components"]) == 1
+    component = resolution["components"][0]
+    assert component["concept"] == "reported_total_debt"
+    assert component["source_concept"] == "us-gaap:DebtLongtermAndShorttermCombinedAmount"
+    assert component["evidence_id"] == "EV-DIRECT-TOTAL"
+    assert "Directly reported" in resolution["aggregation"]["rationale"]
+
+    scope_mismatch = resolve_total_debt(
+        [
+            _fact(
+                "debt_including_capital_leases",
+                "250000000",
+                source_concept="us-gaap:LongTermDebtAndCapitalLeaseObligations",
+            )
+        ]
+    )
+    assert scope_mismatch["status"] == "refused"
+    assert scope_mismatch["refusal"]["code"] == "scope_mismatch"
+
+
+@pytest.fixture(scope="module")
+def googl_db(tmp_path_factory) -> Path:
+    path = tmp_path_factory.mktemp("atl-fix-003") / "phase9-googl.db"
+    fixture = ROOT / "fixtures" / "phase9"
+    manifest = json.loads((fixture / "sec_manifest.json").read_text(encoding="utf-8"))
+    item = next(
+        document for document in manifest["documents"] if document["ticker"] == "GOOGL"
+    )
+    db = Database(path)
+    db.migrate()
+    ensure_default_sources(db)
+    identity_source = SourceRegistry(db).ensure_custom(
+        "Atlas Phase 9 coverage manifest",
+        kind="catalog",
+        licence="Apache-2.0 (selection metadata)",
+        redistribution="public_domain",
+        notes="Curated CIK-to-ticker/exchange mapping for the Phase 9 fixture.",
+        source_id="phase9-coverage",
+    )
+    folder = fixture / "sec" / item["ticker"]
+    submissions, facts, _, _ = load_fixture_payloads(folder, item["cik"])
+    facts_body = json.dumps(facts, separators=(",", ":"), sort_keys=True).encode()
+    submissions_doc, facts_doc = register_fixture_documents(
+        db, folder, item["cik"], companyfacts_body=facts_body
+    )
+    report = SecIngestor(db).sync_payloads(
+        item["cik"],
+        submissions_payload=submissions,
+        companyfacts_payload=facts,
+        submissions_doc_id=submissions_doc,
+        companyfacts_doc_id=facts_doc,
+        observed_at=manifest["retrieved_at"],
+    )
+    assert report.issuer_id == GOOGL_ISSUER
+    db.execute(
+        "UPDATE ticker_assignment SET confidence = MAX(confidence, 0.6), evidence_note = ? "
+        "WHERE ticker = ? AND valid_to IS NULL AND listing_id IN ("
+        "SELECT listing_id FROM listing WHERE security_id IN ("
+        "SELECT security_id FROM security WHERE issuer_id = ?))",
+        (
+            "primary ticker declared by the Phase 9 coverage manifest; SEC submissions "
+            "lists multiple unaffiliated instruments and does not map share classes",
+            item["ticker"],
+            report.issuer_id,
+        ),
+    )
+    security_id = db.scalar(
+        "SELECT security_id FROM security WHERE issuer_id = ? LIMIT 1",
+        (GOOGL_ISSUER,),
+        "",
+    )
+    BarStore(db).ingest(
+        [
+            Bar(
+                security_id=security_id,
+                mic="XNAS",
+                ts_utc="2021-06-30T20:00:00Z",
+                open=Decimal("99"),
+                high=Decimal("102"),
+                low=Decimal("98"),
+                close=Decimal("100"),
+                volume=Decimal("1000000"),
+                currency="USD",
+                source_id="atlas-synthetic",
+                observed_at="2021-06-30T21:00:00Z",
+            )
+        ]
+    )
+    db.close()
+    return path
+
+
+def _seed_unresolved_issuer(path: Path) -> str:
+    db = Database(path)
+    ensure_default_sources(db)
+    master = SecurityMaster(db)
+    issuer = master.register_issuer(
+        legal_name="Unresolved Debt Co",
+        cik="0000000777",
+        entity_type="corporation",
+        sic="3571",
+        fiscal_year_end="1231",
+        source_id="sec-edgar",
+    )
+    master.ensure_venue("XNAS", "Nasdaq Global Select Market", country="US")
+    security = master.ensure_security(issuer, class_designation="common stock", currency="USD")
+    listing = master.ensure_listing(security, "XNAS", valid_from="2020-01-01", is_primary=True)
+    master.assign_ticker(
+        listing,
+        "UNRES",
+        valid_from="2020-01-01",
+        confidence=1.0,
+        status="confirmed",
+        source_id="sec-edgar",
+    )
+    kernel = EvidenceKernel(db)
+    availability = availability_from_instant("2021-02-03T16:00:00Z", "test.acceptance")
+
+    def ingest(
+        concept: str,
+        value: str,
+        *,
+        start: date | None,
+        end: date,
+        source_concept: str,
+        unit: str = "USD",
+    ) -> None:
+        kernel.ingest(
+            EvidenceRecord.build(
+                entity_id=issuer,
+                entity_kind="issuer",
+                concept=concept,
+                source_id="sec-edgar",
+                unit=unit,
+                availability=availability,
+                period=ReportingPeriod(
+                    start=start, end=end, fiscal_year=2020, fiscal_period="FY"
+                ),
+                value=Decimal(value),
+                accession_number="0000000777-21-000001",
+                form_type="10-K",
+                filed_date="2021-02-03",
+                observed_at="2021-02-03T16:00:00Z",
+                quality="verified",
+                verification="source_primary",
+                source_dataset="sec_companyfacts",
+                taxonomy="us-gaap",
+                source_concept=f"us-gaap:{source_concept}",
+            )
+        )
+
+    # Long-term debt is reported at the requested period, but short-term borrowings are
+    # absent: coverage is unresolved rather than zero.
+    ingest(
+        "long_term_debt_total",
+        "1000000000",
+        start=None,
+        end=date(2020, 12, 31),
+        source_concept="LongTermDebt",
+    )
+    ingest(
+        "revenue",
+        "5000000000",
+        start=date(2020, 1, 1),
+        end=date(2020, 12, 31),
+        source_concept="Revenues",
+    )
+    ingest(
+        "cash_and_equivalents",
+        "100000000",
+        start=None,
+        end=date(2020, 12, 31),
+        source_concept="CashAndCashEquivalentsAtCarryingValue",
+    )
+    ingest(
+        "shares_outstanding",
+        "100000000",
+        start=None,
+        end=date(2020, 12, 31),
+        source_concept="CommonStockSharesOutstanding",
+        unit="shares",
+    )
+    db.close()
+    return issuer
+
+
+def test_googl_fy2020_corrected_total_debt_and_downstream_enterprise_value(googl_db: Path) -> None:
+    db = Database(googl_db)
+    try:
+        metrics = get_issuer_metrics(db, GOOGL_ISSUER, as_of=GOOGL_CUTOFF)
+    finally:
+        db.close()
+    assert metrics["period_end"] == GOOGL_PERIOD
+    debt = metrics["debt"]
+    assert debt["status"] == "resolved"
+    assert debt["value"] == 15319000000.0
+    assert debt["value_exact"] == "15319000000"
+    assert debt["scope"] == DEBT_SCOPE
+    assert _components(debt) == [
+        (
+            "long_term_debt_total",
+            "us-gaap:LongTermDebt",
+            "15319000000",
+        ),
+        (
+            "commercial_paper",
+            "us-gaap:CommercialPaper",
+            "0",
+        ),
+    ]
+    excluded = {item["source_concept"]: item for item in debt["excluded"]}
+    assert excluded["us-gaap:LongTermDebtCurrent"]["value_exact"] == "999000000"
+    assert excluded["us-gaap:LongTermDebtCurrent"]["reason_code"] == (
+        "already_included_in_reported_long_term_debt"
+    )
+    assert all("LongTermDebtCurrent" not in c["source_concept"] for c in debt["components"])
+
+    total_debt = metrics["metrics"]["total_debt"]
+    assert total_debt["value"] == 15319000000.0
+    assert total_debt["debt_coverage"]["value_exact"] == "15319000000"
+    assert metrics["metrics"]["total_debt"]["value"] != 16318000000.0
+
+    # Downstream EV must use the corrected debt.
+    market_cap = metrics["metrics"]["market_cap"]["value"]
+    cash = metrics["metrics"]["cash_and_equivalents"]["value"]
+    assert metrics["price"] == 100.0
+    ev = metrics["metrics"]["ev"]
+    assert ev["value"] == pytest.approx(market_cap + 15319000000.0 - cash, abs=1e-6)
+    assert ev["value"] != pytest.approx(market_cap + 16318000000.0 - cash, abs=1e-6)
+    assert set(total_debt["evidence_ids"]) <= set(ev["evidence_ids"])
+
+    defaults = defaults_from_metrics(metrics)
+    assert defaults["debt"] == 15319000000.0
+    provenance = defaults["provenance"]["total_debt"]
+    assert provenance["debt_coverage"]["scope"] == DEBT_SCOPE
+    assert "us-gaap:LongTermDebt" in provenance["debt_coverage"]["aggregation"]["rationale"]
+
+
+def _cli_json(arguments: list[str]) -> tuple[int, dict]:
+    buffer = io.StringIO()
+    with contextlib.redirect_stdout(buffer):
+        code = cli_main(arguments)
+    return code, json.loads(buffer.getvalue())
+
+
+def _mcp_call(path: Path, name: str, arguments: dict) -> dict:
+    server = AtlasMCPServer(MCPServerConfig(db_path=str(path)))
+    response = server.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {"name": name, "arguments": arguments},
+        }
+    )
+    assert response is not None and "result" in response
+    return response["result"]
+
+
+def test_consistent_debt_answers_and_refusals_across_cli_http_mcp_and_certificate(
+    googl_db: Path, tmp_path: Path
+) -> None:
+    path = googl_db
+    _seed_unresolved_issuer(path)
+    app = create_app(path)
+    client = TestClient(app)
+
+    # --- resolved answer: CLI, HTTP, MCP and certificate agree on the value and sources.
+    cli_code, cli_resolved = _cli_json(
+        [
+            "--db",
+            str(path),
+            "--json",
+            "debt",
+            "--identifier",
+            "GOOGL",
+            "--period-end",
+            GOOGL_PERIOD,
+            "--as-of",
+            GOOGL_CUTOFF,
+        ]
+    )
+    assert cli_code == 0
+    assert cli_resolved["status"] == "resolved"
+    assert cli_resolved["value_exact"] == "15319000000"
+    assert cli_resolved["refusal"] is None
+
+    http_resolved = client.get(
+        "/api/companies/GOOGL/debt",
+        params={"period_end": GOOGL_PERIOD, "as_of": GOOGL_CUTOFF},
+    )
+    assert http_resolved.status_code == 200
+    http_payload = http_resolved.json()
+    assert http_payload["status"] == "resolved"
+    assert http_payload["value_exact"] == cli_resolved["value_exact"]
+    assert http_payload["evidence_ids"] == cli_resolved["evidence_ids"]
+
+    mcp_result = _mcp_call(
+        path,
+        "get_company_debt",
+        {"identifier": "GOOGL", "period_end": GOOGL_PERIOD, "as_of": GOOGL_CUTOFF},
+    )
+    assert mcp_result["isError"] is False
+    mcp_payload = mcp_result["structuredContent"]
+    assert mcp_payload["status"] == "resolved"
+    assert mcp_payload["value_exact"] == "15319000000"
+    assert mcp_payload["components"] == cli_resolved["components"]
+
+    cert_response = client.post(
+        "/api/debt/certificate",
+        json={"identifier": "GOOGL", "period_end": GOOGL_PERIOD, "as_of": GOOGL_CUTOFF},
+    )
+    assert cert_response.status_code == 200, cert_response.text
+    certificate = cert_response.json()
+    assert certificate["result"]["value_exact"] == "15319000000"
+    assert certificate["result"]["period_end"] == GOOGL_PERIOD
+    assert certificate["result"]["unit"] == {"kind": "USD", "scale": 0}
+    assert certificate["normalized_requirement"]["concept"] == "total_debt"
+    bindings = certificate["input_bindings"]
+    assert [(b["concept"], b["source_concept"], b["value_exact"]) for b in bindings] == [
+        ("long_term_debt_total", "us-gaap:LongTermDebt", "15319000000"),
+        ("commercial_paper", "us-gaap:CommercialPaper", "0"),
+    ]
+    assert all(b["period_end"] == GOOGL_PERIOD and b["period"] == "2020" for b in bindings)
+    assert all(b["unit"] == "USD" and b["scale"] == 0 for b in bindings)
+    aggregation = certificate["typed_computation"]["aggregation"]
+    assert aggregation["metric"] == "total_debt"
+    assert aggregation["scope"] == DEBT_SCOPE
+    assert aggregation["rationale"]
+    assert aggregation["policies"]["lease_liabilities"]
+    assert {
+        "long_term_debt_total",
+        "commercial_paper",
+    } == {component["concept"] for component in aggregation["included_components"]}
+    assert any(
+        component["source_concept"] == "us-gaap:LongTermDebtCurrent"
+        for component in aggregation["excluded_components"]
+    )
+    verified = verify_payload(certificate)
+    assert verified["level"] == "ARITHMETIC_VERIFIED"
+    assert not [check for check in verified["checks"] if not check.get("passed")]
+
+    # Certificate verification through the CLI verifies the same artifact.
+    cert_path = tmp_path / "googl-debt-certificate.json"
+    cert_path.write_text(json.dumps(certificate), encoding="utf-8")
+    buffer = io.StringIO()
+    with contextlib.redirect_stdout(buffer):
+        verify_code = cli_main(["verify-certificate", str(cert_path)])
+    assert verify_code == 0
+    assert json.loads(buffer.getvalue())["level"] == "ARITHMETIC_VERIFIED"
+
+    # --- refused answer: all interfaces preserve the same refusal code and no value.
+    cli_refused_code, cli_refused = _cli_json(
+        [
+            "--db",
+            str(path),
+            "--json",
+            "debt",
+            "--identifier",
+            "UNRES",
+            "--period-end",
+            GOOGL_PERIOD,
+            "--as-of",
+            GOOGL_CUTOFF,
+            "--certificate",
+        ]
+    )
+    assert cli_refused_code == 0
+    assert cli_refused["status"] == "refused"
+    assert cli_refused["value"] is None
+    assert cli_refused["certificate"] is None
+    refusal_code = cli_refused["refusal"]["code"]
+    assert refusal_code == "missing_input"
+
+    http_refused = client.get(
+        "/api/companies/UNRES/debt",
+        params={"period_end": GOOGL_PERIOD, "as_of": GOOGL_CUTOFF, "certificate": "true"},
+    )
+    assert http_refused.status_code == 200
+    http_refused_payload = http_refused.json()
+    assert http_refused_payload["status"] == "refused"
+    assert http_refused_payload["value"] is None
+    assert http_refused_payload["certificate"] is None
+    assert http_refused_payload["refusal"]["code"] == refusal_code
+
+    mcp_refused_result = _mcp_call(
+        path,
+        "get_company_debt",
+        {
+            "identifier": "UNRES",
+            "period_end": GOOGL_PERIOD,
+            "as_of": GOOGL_CUTOFF,
+            "certificate": True,
+        },
+    )
+    assert mcp_refused_result["isError"] is False
+    mcp_refused = mcp_refused_result["structuredContent"]
+    assert mcp_refused["status"] == "refused"
+    assert mcp_refused["value"] is None
+    assert mcp_refused["certificate"] is None
+    assert mcp_refused["refusal"]["code"] == refusal_code
+
+    cert_refused = client.post(
+        "/api/debt/certificate",
+        json={"identifier": "UNRES", "period_end": GOOGL_PERIOD, "as_of": GOOGL_CUTOFF},
+    )
+    assert cert_refused.status_code == 422
+    assert cert_refused.json()["error"]["code"] == refusal_code
+
+    # Downstream valuation refuses consistently through HTTP and MCP when coverage is unresolved.
+    valuation_http = client.post(
+        "/api/valuation/dcf",
+        json={"issuer": "UNRES", "as_of": GOOGL_CUTOFF},
+    )
+    assert valuation_http.status_code == 422
+    assert valuation_http.json()["error"]["code"] == refusal_code
+
+    valuation_mcp = _mcp_call(
+        path,
+        "run_scenario",
+        {"identifier": "UNRES", "assumptions": {}, "as_of": GOOGL_CUTOFF},
+    )
+    assert valuation_mcp["isError"] is True
+    assert valuation_mcp["structuredContent"]["error"]["code"] == refusal_code

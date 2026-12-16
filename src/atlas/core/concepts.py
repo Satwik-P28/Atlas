@@ -346,28 +346,128 @@ _CONCEPTS: tuple[ConceptDef, ...] = (
     _c(
         "long_term_debt",
         Statement.BALANCE,
-        "Long-term debt",
+        "Long-term debt, noncurrent",
         UnitKind.MONETARY,
         "instant",
-        [("us-gaap", "LongTermDebtNoncurrent"), ("us-gaap", "LongTermDebt")],
+        [("us-gaap", "LongTermDebtNoncurrent")],
         note=(
-            "LongTermDebtNoncurrent excludes current maturities; LongTermDebt may be total. "
-            "Debt is the least comparable balance-sheet concept across issuers - see "
-            "docs/CONCEPTS.md."
+            "Noncurrent long-term borrowings only; excludes current maturities. The reported "
+            "LongTermDebt element is kept separately under long_term_debt_total because it "
+            "already includes current maturities."
         ),
     ),
     _c(
-        "short_term_debt",
+        "long_term_debt_total",
         Statement.BALANCE,
-        "Short-term debt",
+        "Long-term debt including current maturities",
+        UnitKind.MONETARY,
+        "instant",
+        [("us-gaap", "LongTermDebt")],
+        note=(
+            "The reported LongTermDebt aggregate includes current maturities; current "
+            "maturities are never added to it again. See atlas.core.debt for the coverage policy."
+        ),
+    ),
+    _c(
+        "long_term_debt_current",
+        Statement.BALANCE,
+        "Current maturities of long-term debt",
+        UnitKind.MONETARY,
+        "instant",
+        [("us-gaap", "LongTermDebtCurrent")],
+        note=(
+            "The current portion of long-term debt; non-overlapping with LongTermDebtNoncurrent "
+            "and already included in LongTermDebt."
+        ),
+    ),
+    _c(
+        "short_term_borrowings",
+        Statement.BALANCE,
+        "Short-term borrowings",
+        UnitKind.MONETARY,
+        "instant",
+        [("us-gaap", "ShortTermBorrowings")],
+        note=(
+            "May include commercial paper where the filer folds it in; the debt resolver refuses "
+            "a non-zero commercial-paper or other-borrowing overlap that cannot be established."
+        ),
+    ),
+    _c(
+        "other_short_term_borrowings",
+        Statement.BALANCE,
+        "Other short-term borrowings",
+        UnitKind.MONETARY,
+        "instant",
+        [("us-gaap", "OtherShortTermBorrowings")],
+        note="Other short-term borrowings only; overlap with ShortTermBorrowings varies by filer.",
+    ),
+    _c(
+        "commercial_paper",
+        Statement.BALANCE,
+        "Commercial paper",
+        UnitKind.MONETARY,
+        "instant",
+        [("us-gaap", "CommercialPaper")],
+        note=(
+            "Commercial paper only; a short-term borrowing component, not a total-debt aggregate. "
+            "An explicitly reported zero is a verified zero component."
+        ),
+    ),
+    _c(
+        "reported_total_debt",
+        Statement.BALANCE,
+        "Reported total debt (long-term and short-term combined)",
+        UnitKind.MONETARY,
+        "instant",
+        [("us-gaap", "DebtLongtermAndShorttermCombinedAmount")],
+        note=(
+            "Directly reported combined long-term and short-term debt. Accepted as total debt only "
+            "when its declared scope matches gross borrowings excluding lease liabilities."
+        ),
+    ),
+    _c(
+        "debt_including_capital_leases",
+        Statement.BALANCE,
+        "Reported debt including capital or finance lease obligations",
         UnitKind.MONETARY,
         "instant",
         [
-            ("us-gaap", "LongTermDebtCurrent"),
-            ("us-gaap", "OtherShortTermBorrowings"),
-            ("us-gaap", "ShortTermBorrowings"),
-            ("us-gaap", "CommercialPaper"),
+            ("us-gaap", "DebtAndCapitalLeaseObligations"),
+            ("us-gaap", "LongTermDebtAndCapitalLeaseObligations"),
+            ("us-gaap", "DebtAndFinanceLeaseObligations"),
+            ("us-gaap", "LongTermDebtAndFinanceLeaseObligations"),
         ],
+        note=(
+            "Scope includes lease obligations. It does not match the documented borrowings-only "
+            "total-debt scope and is never substituted for it."
+        ),
+    ),
+    _c(
+        "finance_lease_liability",
+        Statement.BALANCE,
+        "Finance lease liability",
+        UnitKind.MONETARY,
+        "instant",
+        [("us-gaap", "FinanceLeaseLiability")],
+        note="Finance lease liability; excluded from the documented gross-borrowings debt scope.",
+    ),
+    _c(
+        "capital_lease_obligation",
+        Statement.BALANCE,
+        "Capital lease obligation",
+        UnitKind.MONETARY,
+        "instant",
+        [("us-gaap", "CapitalLeaseObligations")],
+        note="Legacy capital lease obligation; finance lease equivalent excluded from total debt.",
+    ),
+    _c(
+        "operating_lease_liability",
+        Statement.BALANCE,
+        "Operating lease liability",
+        UnitKind.MONETARY,
+        "instant",
+        [("us-gaap", "OperatingLeaseLiability")],
+        note="Operating lease liability; excluded from the documented gross-borrowings debt scope.",
     ),
     _c(
         "shares_outstanding",
@@ -488,12 +588,22 @@ DERIVATIONS: dict[str, DerivationDef] = {
         statement=Statement.BALANCE,
         label="Total debt (derived)",
         rule_id="atlas.derived.total_debt.v1",
-        requires=("long_term_debt", "short_term_debt"),
+        requires=(
+            "long_term_debt",
+            "long_term_debt_total",
+            "long_term_debt_current",
+            "short_term_borrowings",
+            "other_short_term_borrowings",
+            "commercial_paper",
+            "reported_total_debt",
+        ),
         unit_kind=UnitKind.MONETARY,
         period_type="instant",
         description=(
-            "long_term_debt + short_term_debt. Both components must be present at the same "
-            "instant; a partial sum is reported as such rather than as total debt."
+            "Evidence-covered gross borrowings resolved by atlas.core.debt: current maturities "
+            "are counted once, short-term borrowings are included once, missing components are "
+            "never zero, lease liabilities are excluded by policy, and a direct aggregate is "
+            "accepted only when its scope matches."
         ),
     ),
     "free_cash_flow": DerivationDef(

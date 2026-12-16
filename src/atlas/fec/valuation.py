@@ -213,6 +213,23 @@ def defaults_from_metrics(metrics: dict[str, Any]) -> dict[str, Any]:
     capex = values.get("capex", {}).get("value")
     cash = values.get("cash_and_equivalents", {}).get("value")
     debt = values.get("total_debt", {}).get("value")
+    if debt is None:
+        from ..core.debt import refusal_error
+
+        debt_resolution = metrics.get("debt")
+        if isinstance(debt_resolution, dict):
+            raise refusal_error(
+                debt_resolution,
+                issuer=metrics.get("issuer", {}).get("issuer_id"),
+            )
+        from ..core.errors import MissingDataError
+
+        error = MissingDataError(
+            "total debt evidence is missing; valuation refuses rather than assume zero debt",
+            refusal_code="missing_input",
+        )
+        error.code = "missing_input"
+        raise error
     shares = values.get("shares_outstanding", {}).get("value")
     shares_provenance: dict[str, Any] | None = None
     if shares:
@@ -273,7 +290,7 @@ def defaults_from_metrics(metrics: dict[str, Any]) -> dict[str, Any]:
         "operating_margin": float(margin) if margin is not None else 0.15,
         "capex_pct_revenue": abs(float(capex) / float(revenue)) if capex and revenue else 0.05,
         "cash": float(cash or 0),
-        "debt": float(debt or 0),
+        "debt": float(debt),
         "shares": float(shares),
     })
     base["revenue"] = float(revenue)
@@ -284,11 +301,25 @@ def defaults_from_metrics(metrics: dict[str, Any]) -> dict[str, Any]:
             "evidence_ids": values[key].get("evidence_ids", []),
             "formula": values[key].get("formula"),
             "period_end": values[key].get("period_end"),
+            **({"debt_coverage": values[key]["debt_coverage"]}
+               if isinstance(values[key].get("debt_coverage"), dict) else {}),
         }
         for key in ("revenue", "operating_margin", "revenue_growth", "capex",
                     "cash_and_equivalents", "total_debt", "shares_outstanding")
         if key in values
     }
+    if isinstance(metrics.get("debt"), dict) and metrics["debt"].get("status") == "resolved":
+        base["provenance"].setdefault(
+            "total_debt",
+            {
+                "value": values.get("total_debt", {}).get("value"),
+                "kind": values.get("total_debt", {}).get("kind"),
+                "evidence_ids": values.get("total_debt", {}).get("evidence_ids", []),
+                "formula": values.get("total_debt", {}).get("formula"),
+                "period_end": values.get("total_debt", {}).get("period_end"),
+                "debt_coverage": metrics["debt"],
+            },
+        )
     if shares_provenance is not None:
         base["provenance"]["shares_outstanding"] = shares_provenance
     return base

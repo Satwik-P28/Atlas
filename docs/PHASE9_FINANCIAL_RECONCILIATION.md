@@ -45,7 +45,12 @@ For AAPL, GOOGL, XOM, NVDA, CAT, JPM and GS the script:
   period-end count exists it is used for the per-share denominator; the weighted average is
   used only as a labelled fallback, and a net-income/EPS derivation only when neither is
   reported.
-- Debt: total debt is compared with the sum of the reported long- and short-term components.
+- Debt: total debt is resolved with the explicit coverage policy in `atlas.core.debt`.
+  Current maturities are never added to `LongTermDebt` that already includes them, a
+  missing component is refused rather than zero, lease liabilities are excluded by policy,
+  and a directly reported aggregate is accepted only when its scope matches. For GOOGL
+  FY2020 the resolved total is $15,319,000,000 (`LongTermDebt`) with $999,000,000 current
+  maturities excluded as already included and commercial paper evidenced at zero.
 - Prices: zero market observations; no market cap, P/E or market-implied value is produced.
 - Package: deterministic, installs into a clean database, executes with `reproduced` status
   and identical outputs, and the embedded report hash matches the manifest.

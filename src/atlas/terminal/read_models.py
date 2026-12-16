@@ -21,6 +21,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any, Iterable, Sequence
 
 from ..core.concepts import concept_metadata
+from ..core.debt import DEBT_CONCEPT_KEYS, resolve_total_debt
 from ..core.errors import UnknownEntity, ValidationError
 from ..core.temporal import AsOfMode, iso, iso_date, parse_date, utcnow
 from ..entities.master import SecurityMaster
@@ -44,7 +45,7 @@ DERIVED_FORMULAS = {
     "revenue_growth": "revenue_t / revenue_{t-1} - 1 (same fiscal period type, duration within 10 days)",
     "liabilities_to_assets": "liabilities / assets",
     "roe": "net_income / equity",
-    "total_debt": "long_term_debt + short_term_debt",
+    "total_debt": "resolved gross borrowings (current maturities counted once; lease liabilities excluded)",
     "free_cash_flow": "operating_cash_flow - abs(capex)",
     "market_cap": "last_close * shares_outstanding",
     "pe": "market_cap / net_income",
@@ -656,8 +657,17 @@ def issuer_metrics(
         ("equity", "Shareholders' equity"),
         ("preferred_stock", "Preferred stock"),
         ("cash_and_equivalents", "Cash and equivalents"),
-        ("long_term_debt", "Long-term debt"),
-        ("short_term_debt", "Short-term debt"),
+        ("long_term_debt", "Long-term debt, noncurrent"),
+        ("long_term_debt_total", "Long-term debt including current maturities"),
+        ("long_term_debt_current", "Current maturities of long-term debt"),
+        ("short_term_borrowings", "Short-term borrowings"),
+        ("other_short_term_borrowings", "Other short-term borrowings"),
+        ("commercial_paper", "Commercial paper"),
+        ("reported_total_debt", "Reported total debt"),
+        ("debt_including_capital_leases", "Reported debt including capital leases"),
+        ("finance_lease_liability", "Finance lease liability"),
+        ("capital_lease_obligation", "Capital lease obligation"),
+        ("operating_lease_liability", "Operating lease liability"),
         ("shares_outstanding", "Shares outstanding"),
         ("weighted_average_shares_diluted", "Weighted average diluted shares"),
         ("eps_diluted", "Diluted EPS"),
@@ -736,26 +746,26 @@ def issuer_metrics(
     if "net_income" in metrics and "equity" in metrics and metrics["equity"]["value"]:
         derived("roe", "Return on equity", "net_income", "equity")
 
-    # Total debt and free cash flow are additive combinations, not ratios.
-    if "long_term_debt" in metrics or "short_term_debt" in metrics:
-        total_debt = Decimal(str(metrics.get("long_term_debt", {}).get("value") or 0)) + Decimal(
-            str(metrics.get("short_term_debt", {}).get("value") or 0)
-        )
+    # Total debt is resolved with explicit coverage, overlap and lease policies. A refused
+    # resolution never produces a total_debt or EV metric.
+    debt_resolution = resolve_total_debt(
+        facts, period_end=reference_end, contradictions=result.contradictions
+    )
+    if debt_resolution["status"] == "resolved":
+        total_debt = Decimal(str(debt_resolution["value_exact"]))
         metrics["total_debt"] = {
             "key": "total_debt",
             "label": "Total debt",
             "value": float(total_debt),
             "text": f"{total_debt:.2f}",
-            "unit": "USD",
+            "unit": debt_resolution["unit"],
             "kind": "derived_sum",
             "formula": DERIVED_FORMULAS["total_debt"],
             "period_end": reference_end,
-            "evidence_ids": [
-                eid
-                for name in ("long_term_debt", "short_term_debt")
-                for eid in metrics.get(name, {}).get("evidence_ids", [])
-            ],
-            "note": "components reported; a missing component is treated as zero only when the other is present",
+            "evidence_ids": debt_resolution["evidence_ids"],
+            "inputs": [component["concept"] for component in debt_resolution["components"]],
+            "note": debt_resolution["aggregation"]["rationale"],
+            "debt_coverage": debt_resolution,
         }
     if "operating_cash_flow" in metrics and "capex" in metrics:
         fcf = Decimal(str(metrics["operating_cash_flow"]["value"])) - abs(Decimal(str(metrics["capex"]["value"])))
@@ -911,6 +921,7 @@ def issuer_metrics(
         "market_cutoff": market_cutoff,
         "completeness": result.completeness,
         "metrics": metrics,
+        "debt": debt_resolution,
         "missing": [
             key
             for key in ("revenue", "net_income", "gross_profit", "operating_income", "assets", "liabilities", "equity")

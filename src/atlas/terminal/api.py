@@ -127,6 +127,14 @@ class ResearchObjectCreate(BaseModel):
     document: dict[str, Any]
 
 
+class DebtCertificateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    identifier: str = Field(min_length=1, max_length=120)
+    period_end: str | None = None
+    as_of: str | None = None
+    mode: str | None = None
+
+
 class ModelCompileRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     spec: dict[str, Any]
@@ -825,6 +833,52 @@ def create_app(db_path: str | Path | None = None, *, web_dist: str | Path | None
         from .metric_store import get_issuer_metrics
 
         return get_issuer_metrics(db, issuer["issuer_id"], as_of=as_of, mode=mode)
+
+    @app.get("/api/companies/{identifier}/debt", tags=["companies"])
+    def company_debt(
+        identifier: str,
+        period_end: str | None = None,
+        as_of: str | None = None,
+        mode: str | None = None,
+        certificate: bool = False,
+        db: Database = Depends(get_db),
+    ) -> dict[str, Any]:
+        from .debt import debt_summary
+
+        return debt_summary(
+            db,
+            identifier,
+            period_end=period_end,
+            as_of=as_of,
+            mode=mode,
+            include_certificate=certificate,
+        )
+
+    @app.post("/api/debt/certificate", tags=["companies"])
+    def debt_certificate(body: "DebtCertificateRequest", db: Database = Depends(get_db)) -> dict[str, Any]:
+        from ..research.debt_certificate import build_debt_certificate
+        from .debt import debt_summary
+
+        summary = debt_summary(
+            db,
+            body.identifier,
+            period_end=body.period_end,
+            as_of=body.as_of,
+            mode=body.mode,
+        )
+        if summary["status"] != "resolved":
+            from ..core.debt import refusal_error
+
+            raise refusal_error(summary, issuer=summary.get("issuer", {}).get("issuer_id"))
+        return build_debt_certificate(
+            db,
+            body.identifier,
+            period_end=summary.get("period_end"),
+            as_of=summary.get("as_of"),
+            mode=summary.get("mode"),
+            resolution=summary,
+            issuer=summary.get("issuer"),
+        )
 
     @app.get("/api/companies/{identifier}/filings", tags=["companies"])
     def filings(

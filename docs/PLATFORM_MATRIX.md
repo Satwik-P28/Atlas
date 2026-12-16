@@ -5,7 +5,7 @@ means the configuration was not run. Artifacts are the `v0.3.0-beta.1` build fro
 `f27baf5fc958f05ace0d963f37068b83fe031a18`: wheel
 `atlas_quant-0.3.0b1-py3-none-any.whl` (sha256 `d2c9a3bb…`, 1,598,747 bytes) and sdist
 `atlas_quant-0.3.0b1.tar.gz` (sha256 `fba3f73c…`, 1,730,093 bytes). Schema version is 17 and the
-MCP server exposes 17 tools.
+MCP server exposes 18 tools.
 
 ## Python runtime and packaging
 
@@ -43,7 +43,7 @@ Chromium only.
 | Browser UI | 21-step certification journey on Chromium, Firefox and WebKit (hosted) |
 | HTTP API | Real-filing acceptance (45 steps) and offline acceptance (30 steps) |
 | CLI | `atlas init`, `doctor`, `demo`, `sec sync`, `serve`, `verify-certificate`, `mcp --db-path` |
-| MCP (stdio) | Official `mcp` Python SDK: 17 tools, structured content, typed refusals, read-only enforcement; certified from a base install with no extras |
+| MCP (stdio) | Official `mcp` Python SDK: 18 tools, structured content, typed refusals, read-only enforcement; certified from a base install with no extras |
 | Exports | PDF (text and vector tables, text extracted and reconciled) and JSON claims export |
 | Python imports | `atlas` and its base dependencies in the wheel; `fastapi`/`uvicorn` in the `terminal` extra; `duckdb`, `pyarrow` and `zstandard` in the `open-data` extra; `pyarrow` alone in `columnar` — each installed in a fresh virtualenv during release verification |
 

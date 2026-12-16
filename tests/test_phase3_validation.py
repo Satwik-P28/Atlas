@@ -67,6 +67,11 @@ def valuation_client(tmp_path):
     _fact(kernel, "capex", "-5000000000", **fy24)
     _fact(kernel, "shares_outstanding", "1000000000", end=date(2024, 12, 31),
           start=date(2024, 1, 1), available="2025-02-15T16:05:00Z", unit="shares")
+    # Verified zero debt evidence keeps the valuation defaults explicit.
+    _fact(kernel, "long_term_debt_total", "0", end=date(2024, 12, 31), start=None,
+          available="2025-02-15T16:05:00Z")
+    _fact(kernel, "commercial_paper", "0", end=date(2024, 12, 31), start=None,
+          available="2025-02-15T16:05:00Z")
     db.close()
     return {"client": TestClient(create_app(path), raise_server_exceptions=False), "path": path}
 

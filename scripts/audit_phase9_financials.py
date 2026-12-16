@@ -64,11 +64,18 @@ CONCEPT_TAGS: dict[str, list[tuple[str, str]]] = {
         ("us-gaap", "PaymentsToAcquirePropertyPlantAndEquipment"),
         ("us-gaap", "PaymentsToAcquireProductiveAssets"),
     ],
-    "long_term_debt": [("us-gaap", "LongTermDebtNoncurrent"), ("us-gaap", "LongTermDebt")],
-    "short_term_debt": [
-        ("us-gaap", "LongTermDebtCurrent"),
-        ("us-gaap", "ShortTermBorrowings"),
-        ("us-gaap", "OtherShortTermBorrowings"),
+    "long_term_debt": [("us-gaap", "LongTermDebtNoncurrent")],
+    "long_term_debt_total": [("us-gaap", "LongTermDebt")],
+    "long_term_debt_current": [("us-gaap", "LongTermDebtCurrent")],
+    "short_term_borrowings": [("us-gaap", "ShortTermBorrowings")],
+    "other_short_term_borrowings": [("us-gaap", "OtherShortTermBorrowings")],
+    "commercial_paper": [("us-gaap", "CommercialPaper")],
+    "reported_total_debt": [("us-gaap", "DebtLongtermAndShorttermCombinedAmount")],
+    "debt_including_capital_leases": [
+        ("us-gaap", "DebtAndCapitalLeaseObligations"),
+        ("us-gaap", "LongTermDebtAndCapitalLeaseObligations"),
+        ("us-gaap", "DebtAndFinanceLeaseObligations"),
+        ("us-gaap", "LongTermDebtAndFinanceLeaseObligations"),
     ],
     "shares_outstanding": [
         ("us-gaap", "CommonStockSharesOutstanding"),
@@ -261,7 +268,10 @@ def audit_issuer(db: Database, ticker: str, raw: dict[str, Any]) -> dict[str, An
     for concept in ("net_income", "operating_cash_flow", "capex", "shares_outstanding",
                     "weighted_average_shares_diluted"):
         expected = _resolve_by_tag(raw, CONCEPT_TAGS[concept], period_end) if concept not in {
-            "shares_outstanding", "weighted_average_shares_diluted"
+            "shares_outstanding", "weighted_average_shares_diluted",
+            "long_term_debt", "long_term_debt_total", "long_term_debt_current",
+            "short_term_borrowings", "other_short_term_borrowings", "commercial_paper",
+            "reported_total_debt", "debt_including_capital_leases",
         } else _instant(raw, CONCEPT_TAGS[concept], period_end)
         fact = _db_fact(db, issuer_id, concept, period_end)
         checks.append(_compare(
@@ -273,26 +283,30 @@ def audit_issuer(db: Database, ticker: str, raw: dict[str, Any]) -> dict[str, An
             magnitude=concept == "capex",
         ))
 
-    long_term = _instant(raw, CONCEPT_TAGS["long_term_debt"], period_end)
-    short_term = _instant(raw, CONCEPT_TAGS["short_term_debt"], period_end)
-    if long_term is not None or short_term is not None:
-        total = (long_term[0] if long_term else 0.0) + (short_term[0] if short_term else 0.0)
-        # Atlas derives total_debt from the two reported components; it is not a stored fact.
-        parts = [
-            _db_fact(db, issuer_id, concept, period_end)
-            for concept in ("long_term_debt", "short_term_debt")
-        ]
-        parts = [part for part in parts if part and part["value_numeric"] is not None]
-        atlas_total = sum(float(part["value_numeric"]) for part in parts) if parts else None
+    from atlas.terminal.debt import debt_summary
+
+    resolution = debt_summary(db, ticker, period_end=period_end)
+    if resolution["status"] == "resolved":
         checks.append(_compare(
-            "total_debt", (total, {
-                "tags": [item[1]["tag"] for item in (long_term, short_term) if item],
-                "components": [item[0] for item in (long_term, short_term) if item],
+            "total_debt",
+            (float(resolution["value"]), {
+                "scope": resolution["scope"],
+                "components": [component["source_concept"]
+                               for component in resolution["components"]],
             }),
-            atlas_total,
-            {"evidence_ids": [part["evidence_id"] for part in parts],
-             "formula": "sum of reported long-term and short-term debt evidence"}
-            if parts else None,
+            float(resolution["value"]),
+            {"evidence_ids": resolution["evidence_ids"],
+             "formula": resolution["aggregation"]["rationale"],
+             "excluded": [component["source_concept"]
+                          for component in resolution.get("excluded", [])]},
+        ))
+    else:
+        checks.append(_compare(
+            "total_debt",
+            (None, {"scope": resolution["scope"],
+                    "refusal": resolution["refusal"]["code"]}),
+            None,
+            {"refusal": resolution["refusal"]},
         ))
 
     return {

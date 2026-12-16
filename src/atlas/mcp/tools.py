@@ -543,6 +543,24 @@ def run_supported_model(context: ToolContext, arguments: dict[str, Any]) -> dict
     })
 
 
+def get_company_debt(context: ToolContext, arguments: dict[str, Any]) -> dict[str, Any]:
+    from ..terminal.debt import debt_summary
+
+    db = _open(context)
+    try:
+        payload = debt_summary(
+            db,
+            arguments["identifier"],
+            period_end=arguments.get("period_end"),
+            as_of=arguments.get("as_of"),
+            mode=arguments.get("mode", "public_available"),
+            include_certificate=bool(arguments.get("certificate", False)),
+        )
+    finally:
+        db.close()
+    return _bound(payload)
+
+
 def run_scenario(context: ToolContext, arguments: dict[str, Any]) -> dict[str, Any]:
     assumptions = _document(arguments.get("assumptions", {}), "assumptions")
     db = _open(context)
@@ -793,6 +811,18 @@ TOOLS: dict[str, ToolSpec] = {
                  "assumptions": {"type": "object"}, "as_of": _AS_OF, "mode": _MODE},
                 ["identifier"]),
         run_scenario,
+    ),
+    "get_company_debt": ToolSpec(
+        "get_company_debt", "Resolve total debt with evidence coverage",
+        "Resolve total debt for one issuer period under explicit coverage, overlap and "
+        "lease-liability policies. Returns the included and excluded evidence components or a "
+        "typed refusal when coverage is unresolved.",
+        _object({"identifier": {"type": "string", "minLength": 1, "maxLength": 120},
+                 "period_end": {"type": "string", "minLength": 8, "maxLength": 40},
+                 "as_of": _AS_OF, "mode": _MODE,
+                 "certificate": {"type": "boolean"}},
+                ["identifier"]),
+        get_company_debt,
     ),
     "get_research_workspace": ToolSpec(
         "get_research_workspace", "Read a saved research object",

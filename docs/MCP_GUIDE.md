@@ -1,7 +1,7 @@
 # MCP: connecting an external assistant to Atlas
 
 Atlas ships a real Model Context Protocol server (`atlas mcp`). It speaks JSON-RPC 2.0 over
-stdio, exposes seventeen tools, and is **read-only by default**. It is a local process: it
+stdio, exposes eighteen tools, and is **read-only by default**. It is a local process: it
 binds no port, opens no network connection of its own, and cannot be reached from another
 host.
 
@@ -26,6 +26,7 @@ subcommand form takes `--db-path`.) Protocol versions
 | `query_columnar_evidence` | Point-in-time selections from the columnar mirror with the same availability semantics as the SQLite path. |
 | `screen_columnar` | Cross-sectional screening over the mirror; every row still carries its evidence id. |
 | `get_company_financials` | Point-in-time statements; every cell carries an evidence id, availability time and precision. |
+| `get_company_debt` | Evidence-covered total debt with included/excluded components, policies or a typed refusal; optionally includes its certificate. |
 | `search_filings` | Archived documents, or passages for a query at a cutoff. |
 | `get_evidence` | Full provenance for one observation, including its revision chain. |
 | `resolve_financial_question` | Exactly one verified consolidated cell for a concept and period, or a refusal with candidates. |

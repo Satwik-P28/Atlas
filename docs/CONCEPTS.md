@@ -73,8 +73,17 @@ Apple reports `NetIncomeLoss`, which maps to `net_income`; Atlas does not substi
 | `short_term_investments` | monetary | instant | `ShortTermInvestments`, `MarketableSecuritiesCurrent`, `AvailableForSaleSecuritiesDebtSecuritiesCurrent` |
 | `receivables` | monetary | instant | `AccountsReceivableNetCurrent`, `ReceivablesNetCurrent` |
 | `inventory` | monetary | instant | `InventoryNet` |
-| `long_term_debt` | monetary | instant | `LongTermDebtNoncurrent`, `LongTermDebt` |
-| `short_term_debt` | monetary | instant | `LongTermDebtCurrent`, `OtherShortTermBorrowings`, `ShortTermBorrowings`, `CommercialPaper` |
+| `long_term_debt` | monetary | instant | `LongTermDebtNoncurrent` |
+| `long_term_debt_total` | monetary | instant | `LongTermDebt` (includes current maturities) |
+| `long_term_debt_current` | monetary | instant | `LongTermDebtCurrent` |
+| `short_term_borrowings` | monetary | instant | `ShortTermBorrowings` |
+| `other_short_term_borrowings` | monetary | instant | `OtherShortTermBorrowings` |
+| `commercial_paper` | monetary | instant | `CommercialPaper` |
+| `reported_total_debt` | monetary | instant | `DebtLongtermAndShorttermCombinedAmount` |
+| `debt_including_capital_leases` | monetary | instant | `DebtAndCapitalLeaseObligations`, `LongTermDebtAndCapitalLeaseObligations`, `DebtAndFinanceLeaseObligations`, `LongTermDebtAndFinanceLeaseObligations` |
+| `finance_lease_liability` | monetary | instant | `FinanceLeaseLiability` |
+| `capital_lease_obligation` | monetary | instant | `CapitalLeaseObligations` |
+| `operating_lease_liability` | monetary | instant | `OperatingLeaseLiability` |
 | `shares_outstanding` | shares | instant | `dei:EntityCommonStockSharesOutstanding` |
 
 ### Cash flow statement
@@ -101,7 +110,7 @@ Apple reports `NetIncomeLoss`, which maps to `net_income`; Atlas does not substi
 | Concept | Rule id | Inputs | Definition |
 |---|---|---|---|
 | `gross_profit` | `atlas.derived.gross_profit.v1` | `revenue`, `cost_of_revenue` | `revenue − cost_of_revenue`, same unit and period only |
-| `total_debt` | `atlas.derived.total_debt.v1` | `long_term_debt`, `short_term_debt` | sum at the same instant; a partial sum is never labelled total debt |
+| `total_debt` | `atlas.derived.total_debt.v1` | debt coverage components | Evidence-covered gross borrowings resolved by `atlas.core.debt`: current maturities counted once, short-term borrowings included once, missing components refused, lease liabilities excluded by policy, and direct aggregates accepted only when scope matches |
 | `free_cash_flow` | `atlas.derived.free_cash_flow.v1` | `operating_cash_flow`, `capex` | `operating_cash_flow − capex` (simple definition, not universal) |
 
 Derived values carry `derivation_kind = derived_calculation`, the rule id, and the input
@@ -123,8 +132,11 @@ period always outranks them.
   includes them. `assets = liabilities + equity` holds only for the matching variant.
 * **Cash** — the fallback element includes restricted cash.
 * **Debt** — the least comparable balance-sheet concept. `LongTermDebtNoncurrent`
-  excludes current maturities; `LongTermDebt` may be total. Short-term components are
-  heterogeneous (`LongTermDebtCurrent`, `OtherShortTermBorrowings`, `CommercialPaper`).
+  excludes current maturities while `LongTermDebt` already includes them, so they are
+  separate concepts and are never added together. Short-term components are heterogeneous
+  (`ShortTermBorrowings`, `OtherShortTermBorrowings`, `CommercialPaper`); missing components
+  are refused rather than read as zero, and lease liabilities are excluded by explicit
+  policy. See `atlas.core.debt` and the ATL-FIX-003 regression suite.
 * **Shares outstanding** — `dei:` cover-page figure dated at the filing date, not a
   balance-sheet share count.
 

@@ -98,8 +98,10 @@ Four distinct times are stored, never conflated:
 32 canonical concepts across income statement, balance sheet and cash flow, each with
 an ordered list of acceptable XBRL tags, an expected unit kind, a period type and a
 declared sign policy. Three derivations (`gross_profit`, `total_debt`, `free_cash_flow`)
-with explicit rule ids. Resolution is a pure function of (concept, available tags,
-issuer overrides) — no fuzzy matching, and a missing concept returns `None`.
+with explicit rule ids. Total debt is resolved by `atlas.core.debt` with documented
+coverage, double-counting, missing-versus-zero and lease-liability policies. Resolution is
+a pure function of (concept, available tags, issuer overrides) — no fuzzy matching, and a
+missing concept returns `None`.
 
 See [CONCEPTS.md](CONCEPTS.md) for the full table and coverage measured against Apple.
 

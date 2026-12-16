@@ -2,8 +2,8 @@
   "companies": [
     {
       "cik": "0000320193",
-      "concepts": 31,
-      "evidence": 1543,
+      "concepts": 34,
+      "evidence": 1605,
       "filings": 35,
       "identity_note": "primary ticker declared by coverage manifest (SEC lists multiple instruments)",
       "issuer_id": "ISS-CIK0000320193",
@@ -12,8 +12,8 @@
     },
     {
       "cik": "0001652044",
-      "concepts": 29,
-      "evidence": 1253,
+      "concepts": 31,
+      "evidence": 1290,
       "filings": 13,
       "identity_note": "primary ticker declared by coverage manifest (SEC lists multiple instruments)",
       "issuer_id": "ISS-CIK0001652044",
@@ -22,8 +22,8 @@
     },
     {
       "cik": "0001018724",
-      "concepts": 25,
-      "evidence": 1595,
+      "concepts": 27,
+      "evidence": 1662,
       "filings": 24,
       "identity_note": "primary ticker declared by coverage manifest (SEC lists multiple instruments)",
       "issuer_id": "ISS-CIK0001018724",
@@ -42,8 +42,8 @@
     },
     {
       "cik": "0000886982",
-      "concepts": 22,
-      "evidence": 1021,
+      "concepts": 24,
+      "evidence": 1067,
       "filings": 4,
       "identity_note": "primary ticker declared by coverage manifest (SEC lists multiple instruments)",
       "issuer_id": "ISS-CIK0000886982",
@@ -52,7 +52,7 @@
     }
   ],
   "coverage_note": "Retained SEC facts begin in 2018; all annual/10-K observations and the 24 most recent sub-annual observations per unit are kept. Filing metadata is retained only for accessions that support those facts; pre-2018 filing archive files are not included. Market prices are absent. Ticker/exchange metadata in this manifest is a curated CIK-to-listing map; it is not a market feed, and SEC submissions remain the financial-fact source. This is a documented research window, not a claim of complete SEC history.",
-  "evidence": 6504,
+  "evidence": 6725,
   "filings": 80,
   "issuers": 5,
   "price_coverage": "none",

@@ -83,11 +83,28 @@ def validate_ratios(metrics: dict[str, Any]) -> list[dict[str, Any]]:
                              actual=m["roe"]["value"], tolerance=RATIO,
                              evidence_ids=evidence("net_income", "equity")))
 
-    debt_lt, debt_st = value("long_term_debt") or Decimal(0), value("short_term_debt") or Decimal(0)
-    if "total_debt" in m and (debt_lt or debt_st):
-        checks.append(_check("total debt = long-term + short-term", expected=debt_lt + debt_st,
-                             actual=m["total_debt"]["value"], tolerance=EXACT,
-                             evidence_ids=evidence("long_term_debt", "short_term_debt")))
+    debt_coverage = metrics.get("debt")
+    if isinstance(debt_coverage, dict) and debt_coverage.get("status") == "resolved" and "total_debt" in m:
+        included_total = sum(
+            Decimal(str(component["value_exact"]))
+            for component in debt_coverage.get("components", [])
+            if component.get("included", True)
+        )
+        coverage_ids = list(debt_coverage.get("evidence_ids") or [])
+        checks.append(_check(
+            "total debt = sum of evidence-covered included components",
+            expected=included_total,
+            actual=m["total_debt"]["value"],
+            tolerance=EXACT,
+            evidence_ids=coverage_ids,
+            note="; ".join(
+                f"{component['source_concept']}={component['value_exact']}"
+                for component in debt_coverage.get("components", [])
+            ),
+        ))
+    elif isinstance(debt_coverage, dict) and debt_coverage.get("status") == "refused":
+        # A refused debt resolution is reported separately; no debt or EV value exists in m.
+        pass
 
     ocf, capex = value("operating_cash_flow"), value("capex")
     if ocf is not None and capex is not None and "free_cash_flow" in m:
