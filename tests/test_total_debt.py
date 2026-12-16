@@ -17,7 +17,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from atlas.cli import main as cli_main
-from atlas.core.debt import DEBT_SCOPE, resolve_total_debt
+from atlas.core.debt import (
+    DEBT_POLICIES,
+    DEBT_RULE_ID,
+    DEBT_SCOPE,
+    DEBT_SCOPE_DESCRIPTION,
+    resolve_total_debt,
+)
 from atlas.core.errors import MissingDataError
 from atlas.core.temporal import ReportingPeriod, availability_from_instant
 from atlas.entities.master import SecurityMaster
@@ -1592,6 +1598,14 @@ def test_debt_certificate_verifier_rejects_role_scope_and_excluded_tampering(
     )
 
 
+_EXCLUDED_CONSISTENCY_FAILURE = (
+    "Debt aggregation consistency could not be established: excluded evidence is "
+    "contradictory, incompatible, or has an unestablished containment relationship."
+)
+_MATRIX_PERIOD = "2020-12-31"
+_MATRIX_ACCESSION = "0000000001-21-000001"
+
+
 def _excluded_debt_component(
     concept: str,
     source_concept: str,
@@ -1629,34 +1643,783 @@ def _googl_certificate(googl_db: Path) -> dict:
     return response.json()
 
 
-def test_debt_certificate_verifier_bounds_excluded_components_and_lease_aggregates(
+def _assert_excluded_invalid(
+    report: dict,
+    reason_fragment: str,
+    excluded_ref: str,
+    included_refs: tuple[str, ...] | list[str] = (),
+) -> None:
+    assert report["level"] == "INVALID"
+    failed = {
+        check["check"]: check for check in report["checks"] if not check.get("passed")
+    }
+    assert "debt_aggregation_excluded_consistency" in failed
+    detail = str(failed["debt_aggregation_excluded_consistency"].get("detail") or "")
+    assert detail.startswith(_EXCLUDED_CONSISTENCY_FAILURE)
+    assert reason_fragment in detail
+    assert excluded_ref in detail
+    if included_refs:
+        assert any(ref in detail for ref in included_refs)
+    assert any(
+        reason.startswith("debt_aggregation_excluded_consistency:")
+        for reason in report["reasons"]
+    )
+
+
+def _assert_accepted_verification(report: dict) -> None:
+    assert report["level"] == "ARITHMETIC_VERIFIED"
+    assert not [check for check in report["checks"] if not check.get("passed")]
+    excluded_check = next(
+        check
+        for check in report["checks"]
+        if check["check"] == "debt_aggregation_excluded_consistency"
+    )
+    assert excluded_check["passed"] is True
+
+
+def _synthetic_debt_component(
+    concept: str,
+    source_concept: str,
+    role: str,
+    value: str,
+    evidence_id: str,
+) -> dict:
+    return {
+        "concept": concept,
+        "source_concept": source_concept,
+        "value": value,
+        "value_exact": value,
+        "unit": "USD",
+        "currency": "USD",
+        "scale": 0,
+        "period_end": _MATRIX_PERIOD,
+        "fiscal_year": "2020",
+        "evidence_id": evidence_id,
+        "accession_number": _MATRIX_ACCESSION,
+        "form_type": "10-K",
+        "availability_time": "2021-02-03T16:00:00Z",
+        "availability_precision": "exact",
+        "quality": "verified",
+        "aggregation_role": role,
+        "included": True,
+        "rationale": f"Synthetic {role} component for the reconciliation matrix.",
+    }
+
+
+_MATRIX_BASES: dict[str, dict] = {
+    "direct_total": {
+        "components": [
+            (
+                "reported_total_debt",
+                "us-gaap:DebtLongtermAndShorttermCombinedAmount",
+                "reported_total_debt",
+                "1000",
+                "EV-INC-DIRECT",
+            )
+        ],
+        "total": "1000",
+    },
+    "long_term_aggregate": {
+        "components": [
+            (
+                "long_term_debt_total",
+                "us-gaap:LongTermDebt",
+                "long_term_debt_including_current",
+                "800",
+                "EV-INC-LT-AGG",
+            ),
+            (
+                "commercial_paper",
+                "us-gaap:CommercialPaper",
+                "commercial_paper",
+                "0",
+                "EV-INC-CP",
+            ),
+        ],
+        "total": "800",
+    },
+    "long_term_split": {
+        "components": [
+            (
+                "long_term_debt",
+                "us-gaap:LongTermDebtNoncurrent",
+                "long_term_debt_noncurrent",
+                "600",
+                "EV-INC-LTNC",
+            ),
+            (
+                "long_term_debt_current",
+                "us-gaap:LongTermDebtCurrent",
+                "current_maturities",
+                "200",
+                "EV-INC-LTC",
+            ),
+            (
+                "commercial_paper",
+                "us-gaap:CommercialPaper",
+                "commercial_paper",
+                "0",
+                "EV-INC-CP",
+            ),
+        ],
+        "total": "800",
+    },
+    "short_term_aggregate": {
+        "components": [
+            (
+                "short_term_borrowings",
+                "us-gaap:ShortTermBorrowings",
+                "short_term_borrowings_aggregate",
+                "100",
+                "EV-INC-ST-AGG",
+            )
+        ],
+        "total": "100",
+    },
+    "short_term_split": {
+        "components": [
+            (
+                "commercial_paper",
+                "us-gaap:CommercialPaper",
+                "commercial_paper",
+                "60",
+                "EV-INC-CP",
+            ),
+            (
+                "other_short_term_borrowings",
+                "us-gaap:OtherShortTermBorrowings",
+                "other_short_term_borrowings",
+                "40",
+                "EV-INC-OTHER-ST",
+            ),
+        ],
+        "total": "100",
+    },
+    "individual_component": {
+        "components": [
+            (
+                "long_term_debt",
+                "us-gaap:LongTermDebtNoncurrent",
+                "long_term_debt_noncurrent",
+                "600",
+                "EV-INC-LTNC",
+            )
+        ],
+        "total": "600",
+    },
+}
+
+_MATRIX_ROLE_SPECS: dict[str, tuple[str, str]] = {
+    "reported_total_debt": (
+        "reported_total_debt",
+        "us-gaap:DebtLongtermAndShorttermCombinedAmount",
+    ),
+    "long_term_debt_including_current": ("long_term_debt_total", "us-gaap:LongTermDebt"),
+    "long_term_debt_noncurrent": ("long_term_debt", "us-gaap:LongTermDebtNoncurrent"),
+    "current_maturities": ("long_term_debt_current", "us-gaap:LongTermDebtCurrent"),
+    "short_term_borrowings_aggregate": (
+        "short_term_borrowings",
+        "us-gaap:ShortTermBorrowings",
+    ),
+    "other_short_term_borrowings": (
+        "other_short_term_borrowings",
+        "us-gaap:OtherShortTermBorrowings",
+    ),
+    "commercial_paper": ("commercial_paper", "us-gaap:CommercialPaper"),
+    "aggregate_including_leases": (
+        "debt_including_capital_leases",
+        "us-gaap:DebtAndCapitalLeaseObligations",
+    ),
+    "finance_lease_liability": ("finance_lease_liability", "us-gaap:FinanceLeaseLiability"),
+    "capital_lease_obligation": (
+        "capital_lease_obligation",
+        "us-gaap:CapitalLeaseObligations",
+    ),
+    "operating_lease_liability": (
+        "operating_lease_liability",
+        "us-gaap:OperatingLeaseLiability",
+    ),
+}
+
+
+def _matrix_excluded(
+    role: str,
+    value: str,
+    *,
+    evidence_id: str,
+    source_concept: str | None = None,
+    **updates: object,
+) -> dict:
+    concept, default_source = _MATRIX_ROLE_SPECS[role]
+    component = _excluded_debt_component(
+        concept,
+        source_concept if source_concept is not None else default_source,
+        role,
+        value,
+        evidence_id=evidence_id,
+        period_end=_MATRIX_PERIOD,
+        accession=_MATRIX_ACCESSION,
+    )
+    component.update(updates)
+    return component
+
+
+def _matrix_certificate(basis_key: str, excluded_components: list[dict]) -> dict:
+    basis = _MATRIX_BASES[basis_key]
+    included = [
+        _synthetic_debt_component(concept, source, role, value, evidence_id)
+        for concept, source, role, value, evidence_id in basis["components"]
+    ]
+    resolution = {
+        "status": "resolved",
+        "value_exact": basis["total"],
+        "unit": "USD",
+        "period_end": _MATRIX_PERIOD,
+        "scope": DEBT_SCOPE,
+        "scope_description": DEBT_SCOPE_DESCRIPTION,
+        "rule_id": DEBT_RULE_ID,
+        "components": included,
+        "excluded": [dict(component) for component in excluded_components],
+        "aggregation": {
+            "rationale": "Synthetic reconciliation matrix test aggregation.",
+            "formula": "sum(included debt components)",
+            "policies": dict(DEBT_POLICIES),
+        },
+        "evidence_ids": [component["evidence_id"] for component in included],
+        "limitations": ["Synthetic reconciliation matrix test."],
+    }
+    return build_debt_certificate(
+        None,  # type: ignore[arg-type] - resolution and issuer are supplied directly
+        "ISS-SYNTHETIC",
+        resolution=resolution,
+        issuer={
+            "issuer_id": "ISS-SYNTHETIC",
+            "legal_name": "Synthetic Reconciliation Co",
+            "cik": "0000000001",
+        },
+        as_of="2021-06-30T00:00:00Z",
+    )
+
+
+def _row(
+    role: str,
+    *,
+    pos: str | None,
+    neg: str | None = None,
+    reason: str | None = None,
+    source: str | None = None,
+    neg_updates: dict | None = None,
+) -> dict:
+    return {
+        "role": role,
+        "pos": pos,
+        "neg": neg,
+        "reason": reason,
+        "source": source,
+        "neg_updates": neg_updates,
+    }
+
+
+_LONG_TERM_LEASE_SOURCE = "us-gaap:LongTermDebtAndCapitalLeaseObligations"
+_MATRIX_CASES: dict[str, list[dict]] = {
+    "direct_total": [
+        _row("reported_total_debt", pos="1000", neg="1001", reason="contradicts included reported_total_debt"),
+        _row("long_term_debt_including_current", pos="800", neg="1001", reason="exceeds included reported total-debt aggregate"),
+        _row("long_term_debt_noncurrent", pos="600", neg="1001", reason="exceeds included reported total-debt aggregate"),
+        _row("current_maturities", pos="200", neg="1001", reason="exceeds included reported total-debt aggregate"),
+        _row("short_term_borrowings_aggregate", pos="100", neg="1001", reason="exceeds included reported total-debt aggregate"),
+        _row("other_short_term_borrowings", pos="40", neg="1001", reason="exceeds included reported total-debt aggregate"),
+        _row("commercial_paper", pos="60", neg="1001", reason="exceeds included reported total-debt aggregate"),
+        _row("aggregate_including_leases", pos="1200", neg="999", reason="is smaller than included borrowings-only total"),
+        _row("aggregate_including_leases", pos=None, neg="900", reason="unestablished containment relationship", source=_LONG_TERM_LEASE_SOURCE),
+        _row("finance_lease_liability", pos="500", reason="cannot be compared with included", neg_updates={"period_end": "2019-12-31"}),
+        _row("capital_lease_obligation", pos="500", reason="cannot be compared with included", neg_updates={"unit": "EUR", "currency": "EUR"}),
+        _row("operating_lease_liability", pos="500", reason="cannot be compared with included", neg_updates={"entity_scope": "parent_only"}),
+    ],
+    "long_term_aggregate": [
+        _row("reported_total_debt", pos="800", neg="900", reason="contradicts included borrowings-only total"),
+        _row("long_term_debt_including_current", pos="800", neg="801", reason="contradicts included long_term_debt_including_current"),
+        _row("long_term_debt_noncurrent", pos="600", neg="801", reason="exceeds included long-term debt aggregate"),
+        _row("current_maturities", pos="200", neg="801", reason="exceeds included long-term debt aggregate"),
+        _row("short_term_borrowings_aggregate", pos="100", neg="-1", reason="is smaller than included commercial paper component"),
+        _row("other_short_term_borrowings", pos="40", reason="cannot be compared with included", neg_updates={"period_end": "2019-12-31"}),
+        _row("commercial_paper", pos="0", neg="60", reason="contradicts included commercial_paper"),
+        _row("aggregate_including_leases", pos="1200", neg="799", reason="is smaller than included borrowings-only total"),
+        _row("aggregate_including_leases", pos="1200", neg="799", reason="is smaller than included long-term borrowings", source=_LONG_TERM_LEASE_SOURCE),
+        _row("finance_lease_liability", pos="500", reason="cannot be compared with included", neg_updates={"period_end": "2019-12-31"}),
+        _row("capital_lease_obligation", pos="500", reason="cannot be compared with included", neg_updates={"unit": "EUR", "currency": "EUR"}),
+        _row("operating_lease_liability", pos="500", reason="cannot be compared with included", neg_updates={"entity_scope": "parent_only"}),
+    ],
+    "long_term_split": [
+        _row("reported_total_debt", pos="800", neg="900", reason="contradicts included borrowings-only total"),
+        _row("long_term_debt_including_current", pos="800", neg="900", reason="contradicts included complete long-term split"),
+        _row("long_term_debt_noncurrent", pos="600", neg="601", reason="contradicts included long_term_debt_noncurrent"),
+        _row("current_maturities", pos="200", neg="201", reason="contradicts included current_maturities"),
+        _row("short_term_borrowings_aggregate", pos="100", neg="-1", reason="is smaller than included commercial paper component"),
+        _row("other_short_term_borrowings", pos="40", reason="cannot be compared with included", neg_updates={"period_end": "2019-12-31"}),
+        _row("commercial_paper", pos="0", neg="60", reason="contradicts included commercial_paper"),
+        _row("aggregate_including_leases", pos="1200", neg="799", reason="is smaller than included borrowings-only total"),
+        _row("aggregate_including_leases", pos="1200", neg="799", reason="is smaller than included long-term borrowings", source=_LONG_TERM_LEASE_SOURCE),
+        _row("finance_lease_liability", pos="500", reason="cannot be compared with included", neg_updates={"period_end": "2019-12-31"}),
+        _row("capital_lease_obligation", pos="500", reason="cannot be compared with included", neg_updates={"unit": "EUR", "currency": "EUR"}),
+        _row("operating_lease_liability", pos="500", reason="cannot be compared with included", neg_updates={"entity_scope": "parent_only"}),
+    ],
+    "short_term_aggregate": [
+        _row("reported_total_debt", pos="100", neg="150", reason="contradicts included borrowings-only total"),
+        _row("long_term_debt_including_current", pos="800", reason="cannot be compared with included", neg_updates={"period_end": "2019-12-31"}),
+        _row("long_term_debt_noncurrent", pos="600", reason="cannot be compared with included", neg_updates={"unit": "EUR", "currency": "EUR"}),
+        _row("current_maturities", pos="200", reason="cannot be compared with included", neg_updates={"entity_scope": "parent_only"}),
+        _row("short_term_borrowings_aggregate", pos="100", neg="150", reason="contradicts included short_term_borrowings_aggregate"),
+        _row("other_short_term_borrowings", pos="40", neg="101", reason="exceeds included short-term borrowings aggregate"),
+        _row("commercial_paper", pos="60", neg="101", reason="exceeds included short-term borrowings aggregate"),
+        _row("aggregate_including_leases", pos="500", neg="50", reason="is smaller than included borrowings-only total"),
+        _row("aggregate_including_leases", pos=None, neg="900", reason="unestablished containment relationship", source=_LONG_TERM_LEASE_SOURCE),
+        _row("finance_lease_liability", pos="500", reason="cannot be compared with included", neg_updates={"period_end": "2019-12-31"}),
+        _row("capital_lease_obligation", pos="500", reason="cannot be compared with included", neg_updates={"unit": "EUR", "currency": "EUR"}),
+        _row("operating_lease_liability", pos="500", reason="cannot be compared with included", neg_updates={"entity_scope": "parent_only"}),
+    ],
+    "short_term_split": [
+        _row("reported_total_debt", pos="100", neg="150", reason="contradicts included borrowings-only total"),
+        _row("long_term_debt_including_current", pos="800", reason="cannot be compared with included", neg_updates={"period_end": "2019-12-31"}),
+        _row("long_term_debt_noncurrent", pos="600", reason="cannot be compared with included", neg_updates={"unit": "EUR", "currency": "EUR"}),
+        _row("current_maturities", pos="200", reason="cannot be compared with included", neg_updates={"entity_scope": "parent_only"}),
+        _row("short_term_borrowings_aggregate", pos="100", neg="150", reason="contradicts included complete short-term split"),
+        _row("other_short_term_borrowings", pos="40", neg="50", reason="contradicts included other_short_term_borrowings"),
+        _row("commercial_paper", pos="60", neg="70", reason="contradicts included commercial_paper"),
+        _row("aggregate_including_leases", pos="500", neg="50", reason="is smaller than included borrowings-only total"),
+        _row("aggregate_including_leases", pos=None, neg="900", reason="unestablished containment relationship", source=_LONG_TERM_LEASE_SOURCE),
+        _row("finance_lease_liability", pos="500", reason="cannot be compared with included", neg_updates={"period_end": "2019-12-31"}),
+        _row("capital_lease_obligation", pos="500", reason="cannot be compared with included", neg_updates={"unit": "EUR", "currency": "EUR"}),
+        _row("operating_lease_liability", pos="500", reason="cannot be compared with included", neg_updates={"entity_scope": "parent_only"}),
+    ],
+    "individual_component": [
+        _row("reported_total_debt", pos="600", neg="700", reason="contradicts included borrowings-only total"),
+        _row("long_term_debt_including_current", pos="800", neg="500", reason="is smaller than included long-term noncurrent component"),
+        _row("long_term_debt_noncurrent", pos="600", neg="601", reason="contradicts included long_term_debt_noncurrent"),
+        _row("current_maturities", pos="200", reason="cannot be compared with included", neg_updates={"period_end": "2019-12-31"}),
+        _row("short_term_borrowings_aggregate", pos="100", reason="cannot be compared with included", neg_updates={"unit": "EUR", "currency": "EUR"}),
+        _row("other_short_term_borrowings", pos="40", reason="cannot be compared with included", neg_updates={"entity_scope": "parent_only"}),
+        _row("commercial_paper", pos="60", reason="cannot be compared with included", neg_updates={"accession_number": "0000000002-21-000001"}),
+        _row("aggregate_including_leases", pos="800", neg="599", reason="is smaller than included borrowings-only total"),
+        _row("aggregate_including_leases", pos="800", neg="599", reason="is smaller than included long-term borrowings", source=_LONG_TERM_LEASE_SOURCE),
+        _row("finance_lease_liability", pos="500", reason="cannot be compared with included", neg_updates={"period_end": "2019-12-31"}),
+        _row("capital_lease_obligation", pos="500", reason="cannot be compared with included", neg_updates={"unit": "EUR", "currency": "EUR"}),
+        _row("operating_lease_liability", pos="500", reason="cannot be compared with included", neg_updates={"entity_scope": "parent_only"}),
+    ],
+}
+
+
+def _matrix_test_cases() -> list:
+    cases = []
+    for basis_key, rows in _MATRIX_CASES.items():
+        for index, row in enumerate(rows):
+            kind = "long-term" if row["source"] == _LONG_TERM_LEASE_SOURCE else "default"
+            cases.append(
+                pytest.param(
+                    basis_key,
+                    row,
+                    index,
+                    id=f"{basis_key}-{row['role']}-{kind}-{index}",
+                )
+            )
+    return cases
+
+
+def test_reconciliation_matrix_covers_every_included_basis_and_excluded_role() -> None:
+    from atlas.research import certificate_verify as verifier
+
+    assert set(verifier._DEBT_ROLE_BASIS) == set(_MATRIX_ROLE_SPECS)
+    for aggregate, contained in verifier._DEBT_CONTAINMENT.items():
+        assert aggregate in verifier._DEBT_ROLE_BASIS
+        assert contained <= set(verifier._DEBT_ROLE_BASIS)
+    for aggregate, split in verifier._DEBT_COMPLETE_SPLITS.items():
+        assert aggregate in verifier._DEBT_ROLE_BASIS
+        assert set(split) <= set(verifier._DEBT_ROLE_BASIS)
+    for basis_key, rows in _MATRIX_CASES.items():
+        assert basis_key in _MATRIX_BASES
+        assert {row["role"] for row in rows} == set(_MATRIX_ROLE_SPECS)
+        for row in rows:
+            if "aggregate_including_leases" == row["role"] and row["source"] is None:
+                assert row["pos"] is not None
+                assert row["neg"] is not None
+
+
+@pytest.mark.parametrize("basis_key,row,index", _matrix_test_cases())
+def test_debt_certificate_verifier_reconciliation_matrix(
+    basis_key: str, row: dict, index: int
+) -> None:
+    role = row["role"]
+    source = row["source"]
+    baseline = _matrix_certificate(basis_key, [])
+    _assert_accepted_verification(verify_payload(baseline))
+    included_refs = [
+        component["evidence_id"]
+        for component in baseline["typed_computation"]["aggregation"]["included_components"]
+    ]
+    if row["pos"] is not None:
+        positive = _matrix_excluded(
+            role,
+            row["pos"],
+            evidence_id=f"EV-MATRIX-POS-{basis_key}-{index}",
+            source_concept=source,
+        )
+        report = verify_payload(_matrix_certificate(basis_key, [positive]))
+        _assert_accepted_verification(report)
+    if row["neg"] is not None or row["neg_updates"]:
+        negative_value = row["neg"] if row["neg"] is not None else row["pos"]
+        assert negative_value is not None
+        negative = _matrix_excluded(
+            role,
+            negative_value,
+            evidence_id=f"EV-MATRIX-NEG-{basis_key}-{index}",
+            source_concept=source,
+        )
+        if row["neg_updates"]:
+            negative.update(row["neg_updates"])
+        report = verify_payload(_matrix_certificate(basis_key, [negative]))
+        _assert_excluded_invalid(
+            report,
+            row["reason"],
+            f"EV-MATRIX-NEG-{basis_key}-{index}",
+            included_refs,
+        )
+
+
+def test_debt_certificate_verifier_rejects_split_included_component_bounds() -> None:
+    # Round BQ finding 1: a split-included certificate must bound excluded current and
+    # noncurrent components against the split, not bypass them.
+    included = [
+        _synthetic_debt_component(
+            "long_term_debt",
+            "us-gaap:LongTermDebtNoncurrent",
+            "long_term_debt_noncurrent",
+            "14320000000",
+            "EV-INC-LTNC",
+        ),
+        _synthetic_debt_component(
+            "long_term_debt_current",
+            "us-gaap:LongTermDebtCurrent",
+            "current_maturities",
+            "999000000",
+            "EV-INC-LTC",
+        ),
+        _synthetic_debt_component(
+            "commercial_paper",
+            "us-gaap:CommercialPaper",
+            "commercial_paper",
+            "0",
+            "EV-INC-CP",
+        ),
+    ]
+    basis = {
+        "components": [
+            (
+                component["concept"],
+                component["source_concept"],
+                component["aggregation_role"],
+                component["value_exact"],
+                component["evidence_id"],
+            )
+            for component in included
+        ],
+        "total": "15319000000",
+    }
+    _MATRIX_BASES["finding_one_split"] = basis
+    try:
+        baseline = _matrix_certificate("finding_one_split", [])
+        _assert_accepted_verification(verify_payload(baseline))
+        for role, concept, source_concept in (
+            ("current_maturities", "long_term_debt_current", "us-gaap:LongTermDebtCurrent"),
+            (
+                "long_term_debt_noncurrent",
+                "long_term_debt",
+                "us-gaap:LongTermDebtNoncurrent",
+            ),
+        ):
+            excluded = _matrix_excluded(
+                role,
+                "20000000000",
+                evidence_id=f"EV-FINDING1-{role}",
+                source_concept=source_concept,
+            )
+            report = verify_payload(_matrix_certificate("finding_one_split", [excluded]))
+            _assert_excluded_invalid(
+                report,
+                "contradicts included",
+                f"EV-FINDING1-{role}",
+                ("EV-INC-LTNC", "EV-INC-LTC"),
+            )
+        # An excluded component not above the split total remains reconciled.
+        compatible = _matrix_excluded(
+            "long_term_debt_including_current",
+            "15319000000",
+            evidence_id="EV-FINDING1-LT-AGG-FIT",
+        )
+        _assert_accepted_verification(
+            verify_payload(_matrix_certificate("finding_one_split", [compatible]))
+        )
+    finally:
+        _MATRIX_BASES.pop("finding_one_split", None)
+
+
+def test_debt_certificate_verifier_rejects_incompatible_metadata_and_unknown_containment(
+    googl_db: Path,
+) -> None:
+    # Round BQ finding 2: incompatible metadata must not skip comparisons and pass.
+    certificate = _googl_certificate(googl_db)
+    _assert_accepted_verification(verify_payload(certificate))
+    aggregation = certificate["typed_computation"]["aggregation"]
+    included = aggregation["included_components"]
+    included_refs = [component["evidence_id"] for component in included]
+    baseline_current = next(
+        component
+        for component in aggregation["excluded_components"]
+        if component["source_concept"] == "us-gaap:LongTermDebtCurrent"
+    )
+    current_ref = baseline_current["evidence_id"]
+    incompatible_fields = (
+        ({"period_end": "2019-12-31"}, "incompatible"),
+        ({"unit": "EUR", "currency": "EUR"}, "incompatible"),
+        ({"entity_scope": "parent_only"}, "incompatible"),
+        ({"accession_number": "0001652044-20-000001"}, "incompatible"),
+    )
+
+    def verify_mutated(mutate) -> dict:
+        payload = copy.deepcopy(certificate)
+        mutate(payload)
+        return verify_payload(_refingerprint(payload))
+
+    for updates, reason_fragment in incompatible_fields:
+        def incompatible_current(payload: dict, field_updates=updates) -> None:
+            components = payload["typed_computation"]["aggregation"]["excluded_components"]
+            current = next(
+                component
+                for component in components
+                if component["source_concept"] == "us-gaap:LongTermDebtCurrent"
+            )
+            current["value"] = "20000000000"
+            current["value_exact"] = "20000000000"
+            current.update(field_updates)
+
+        report = verify_mutated(incompatible_current)
+        _assert_excluded_invalid(
+            report, reason_fragment, current_ref, included_refs
+        )
+
+        def incompatible_lease(payload: dict, field_updates=updates) -> None:
+            components = payload["typed_computation"]["aggregation"]["excluded_components"]
+            component = _excluded_debt_component(
+                "debt_including_capital_leases",
+                "us-gaap:DebtAndCapitalLeaseObligations",
+                "aggregate_including_leases",
+                "10000000000",
+                evidence_id=f"EV-INCOMPATIBLE-LEASE-{len(components)}",
+            )
+            component.update(field_updates)
+            components.append(component)
+
+        lease_ref = f"EV-INCOMPATIBLE-LEASE-{len(aggregation['excluded_components'])}"
+        report = verify_mutated(incompatible_lease)
+        _assert_excluded_invalid(report, reason_fragment, lease_ref, included_refs)
+
+    # A lease-inclusive aggregate with a missing source_concept has unknown containment.
+    def missing_source_concept(payload: dict) -> None:
+        components = payload["typed_computation"]["aggregation"]["excluded_components"]
+        component = _excluded_debt_component(
+            "debt_including_capital_leases",
+            "",
+            "aggregate_including_leases",
+            "10000000000",
+            evidence_id="EV-LEASE-NO-SOURCE",
+        )
+        component.pop("source_concept", None)
+        components.append(component)
+
+    report = verify_mutated(missing_source_concept)
+    _assert_excluded_invalid(
+        report, "unestablished containment relationship", "EV-LEASE-NO-SOURCE", included_refs
+    )
+
+    # The same unknown containment fails against an included reported total aggregate.
+    excluded = _matrix_excluded(
+        "aggregate_including_leases",
+        "900",
+        evidence_id="EV-DIRECT-LEASE-NO-SOURCE",
+        source_concept="",
+    )
+    excluded.pop("source_concept", None)
+    included_cert = _matrix_certificate("direct_total", [])
+    report = verify_payload(_matrix_certificate("direct_total", [excluded]))
+    _assert_excluded_invalid(
+        report,
+        "unestablished containment relationship",
+        "EV-DIRECT-LEASE-NO-SOURCE",
+        [c["evidence_id"] for c in included_cert["typed_computation"]["aggregation"]["included_components"]],
+    )
+
+
+def test_debt_certificate_verifier_reconciles_equivalent_representations() -> None:
+    # Aggregate and complete-split representations of the same debt reconcile exactly.
+    def verify_excluded(basis: str, excluded_list: list[dict]) -> dict:
+        return verify_payload(_matrix_certificate(basis, excluded_list))
+
+    # Direct total aggregate vs excluded complete decomposition through LT aggregate + ST aggregate.
+    complete_aggregate = [
+        _matrix_excluded(
+            "long_term_debt_including_current", "800", evidence_id="EV-EQ-LT"
+        ),
+        _matrix_excluded(
+            "short_term_borrowings_aggregate", "200", evidence_id="EV-EQ-ST"
+        ),
+    ]
+    _assert_accepted_verification(verify_excluded("direct_total", complete_aggregate))
+    mismatched_aggregate = copy.deepcopy(complete_aggregate)
+    mismatched_aggregate[1]["value"] = "201"
+    mismatched_aggregate[1]["value_exact"] = "201"
+    _assert_excluded_invalid(
+        verify_excluded("direct_total", mismatched_aggregate),
+        "contradicts excluded components total",
+        "EV-EQ-ST",
+        ("EV-INC-DIRECT",),
+    )
+
+    # Direct total aggregate vs excluded LT split + CP split decomposition.
+    complete_split = [
+        _matrix_excluded("long_term_debt_noncurrent", "600", evidence_id="EV-EQ-NC"),
+        _matrix_excluded("current_maturities", "200", evidence_id="EV-EQ-CUR"),
+        _matrix_excluded("commercial_paper", "200", evidence_id="EV-EQ-CP"),
+    ]
+    _assert_accepted_verification(verify_excluded("direct_total", complete_split))
+    mismatched_split = copy.deepcopy(complete_split)
+    mismatched_split[2]["value"] = "201"
+    mismatched_split[2]["value_exact"] = "201"
+    _assert_excluded_invalid(
+        verify_excluded("direct_total", mismatched_split),
+        "contradicts excluded components total",
+        "EV-EQ-CP",
+        ("EV-INC-DIRECT",),
+    )
+
+    # Included LT aggregate vs excluded complete LT split, and excluded ST split.
+    lt_split = [
+        _matrix_excluded("long_term_debt_noncurrent", "600", evidence_id="EV-EQ-LTNC"),
+        _matrix_excluded("current_maturities", "200", evidence_id="EV-EQ-LTC"),
+    ]
+    _assert_accepted_verification(verify_excluded("long_term_aggregate", lt_split))
+    bad_lt_split = copy.deepcopy(lt_split)
+    bad_lt_split[0]["value"] = "601"
+    bad_lt_split[0]["value_exact"] = "601"
+    _assert_excluded_invalid(
+        verify_excluded("long_term_aggregate", bad_lt_split),
+        "contradicts excluded complete split",
+        "EV-EQ-LTNC",
+        ("EV-INC-LT-AGG",),
+    )
+    st_split = [
+        _matrix_excluded("commercial_paper", "40", evidence_id="EV-EQ-CP2"),
+        _matrix_excluded("other_short_term_borrowings", "60", evidence_id="EV-EQ-OST"),
+    ]
+    _assert_accepted_verification(verify_excluded("short_term_aggregate", st_split))
+    bad_st_split = copy.deepcopy(st_split)
+    bad_st_split[0]["value"] = "41"
+    bad_st_split[0]["value_exact"] = "41"
+    _assert_excluded_invalid(
+        verify_excluded("short_term_aggregate", bad_st_split),
+        "contradicts excluded complete split",
+        "EV-EQ-CP2",
+        ("EV-INC-ST-AGG",),
+    )
+
+    # Included ST split vs excluded ST aggregate, both exact and contradictory.
+    st_aggregate = _matrix_excluded(
+        "short_term_borrowings_aggregate", "100", evidence_id="EV-EQ-ST-AGG"
+    )
+    _assert_accepted_verification(verify_excluded("short_term_split", [st_aggregate]))
+    bad_st_aggregate = copy.deepcopy(st_aggregate)
+    bad_st_aggregate["value"] = "99"
+    bad_st_aggregate["value_exact"] = "99"
+    _assert_excluded_invalid(
+        verify_excluded("short_term_split", [bad_st_aggregate]),
+        "contradicts included complete short-term split",
+        "EV-EQ-ST-AGG",
+        ("EV-INC-CP", "EV-INC-OTHER-ST"),
+    )
+
+
+def test_debt_certificate_verifier_enforces_exact_decimal_and_lease_boundaries() -> None:
+    # Exact Decimal equality, no tolerance: source-precision normalization is preserved.
+    included = _matrix_certificate("long_term_aggregate", [])
+    included_refs = [
+        component["evidence_id"]
+        for component in included["typed_computation"]["aggregation"]["included_components"]
+    ]
+    exact_current = _matrix_excluded(
+        "current_maturities", "800.00", evidence_id="EV-EXACT-CURRENT"
+    )
+    _assert_accepted_verification(
+        verify_payload(_matrix_certificate("long_term_aggregate", [exact_current]))
+    )
+    over_tiny = _matrix_excluded(
+        "current_maturities", "800.0000000001", evidence_id="EV-OVER-TINY"
+    )
+    _assert_excluded_invalid(
+        verify_payload(_matrix_certificate("long_term_aggregate", [over_tiny])),
+        "exceeds included long-term debt aggregate",
+        "EV-OVER-TINY",
+        included_refs,
+    )
+    for role, source, label in (
+        ("aggregate_including_leases", None, "total"),
+        ("aggregate_including_leases", _LONG_TERM_LEASE_SOURCE, "long-term"),
+    ):
+        exact_lease = _matrix_excluded(
+            role,
+            "800.00",
+            evidence_id=f"EV-LEASE-EXACT-{label}",
+            source_concept=source,
+        )
+        _assert_accepted_verification(
+            verify_payload(_matrix_certificate("long_term_aggregate", [exact_lease]))
+        )
+        below_lease = _matrix_excluded(
+            role,
+            "799.9999999999",
+            evidence_id=f"EV-LEASE-BELOW-{label}",
+            source_concept=source,
+        )
+        _assert_excluded_invalid(
+            verify_payload(_matrix_certificate("long_term_aggregate", [below_lease])),
+            "smaller than included",
+            f"EV-LEASE-BELOW-{label}",
+            included_refs,
+        )
+
+
+def test_debt_certificate_verifier_googl_excluded_reconciliation_regressions(
     googl_db: Path,
 ) -> None:
     certificate = _googl_certificate(googl_db)
     baseline = verify_payload(certificate)
-    assert baseline["level"] == "ARITHMETIC_VERIFIED"
-    assert not [check for check in baseline["checks"] if not check.get("passed")]
-    baseline_excluded = certificate["typed_computation"]["aggregation"]["excluded_components"]
-    assert any(
-        component["source_concept"] == "us-gaap:LongTermDebtCurrent"
-        and component["value_exact"] == "999000000"
+    _assert_accepted_verification(baseline)
+    aggregation = certificate["typed_computation"]["aggregation"]
+    baseline_excluded = aggregation["excluded_components"]
+    current_ref = next(
+        component["evidence_id"]
         for component in baseline_excluded
+        if component["source_concept"] == "us-gaap:LongTermDebtCurrent"
     )
+    included_refs = [component["evidence_id"] for component in aggregation["included_components"]]
 
-    def assert_excluded_rejected(mutate) -> None:
+    def assert_excluded_rejected(mutate, reason: str, excluded_ref: str) -> None:
         payload = copy.deepcopy(certificate)
         mutate(payload)
         report = verify_payload(_refingerprint(payload))
-        assert report["level"] == "INVALID"
-        failed = {check["check"] for check in report["checks"] if not check.get("passed")}
-        assert "debt_aggregation_excluded_consistency" in failed
+        _assert_excluded_invalid(report, reason, excluded_ref, included_refs)
 
     def assert_accepted(mutate) -> None:
         payload = copy.deepcopy(certificate)
         mutate(payload)
-        report = verify_payload(_refingerprint(payload))
-        assert report["level"] == "ARITHMETIC_VERIFIED"
-        assert not [check for check in report["checks"] if not check.get("passed")]
+        _assert_accepted_verification(verify_payload(_refingerprint(payload)))
 
     # A lone excluded current-maturities component above the included LongTermDebt
     # aggregate is an arithmetic contradiction.
@@ -1674,7 +2437,9 @@ def test_debt_certificate_verifier_bounds_excluded_components_and_lease_aggregat
             for component in components
         )
 
-    assert_excluded_rejected(lone_current_above)
+    assert_excluded_rejected(
+        lone_current_above, "exceeds included long-term debt aggregate", current_ref
+    )
 
     # A lone excluded noncurrent component above the included aggregate is rejected.
     def lone_noncurrent_above(payload: dict) -> None:
@@ -1695,10 +2460,14 @@ def test_debt_certificate_verifier_bounds_excluded_components_and_lease_aggregat
             )
         )
 
-    assert_excluded_rejected(lone_noncurrent_above)
+    assert_excluded_rejected(
+        lone_noncurrent_above,
+        "exceeds included long-term debt aggregate",
+        "EV-LONE-NONCURRENT-ABOVE",
+    )
 
     # A complete current/noncurrent split that does not reconcile with the included
-    # aggregate is rejected.
+    # aggregate is rejected; an exact split remains accepted.
     def complete_split_mismatch(payload: dict) -> None:
         components = payload["typed_computation"]["aggregation"]["excluded_components"]
         components.append(
@@ -1711,10 +2480,22 @@ def test_debt_certificate_verifier_bounds_excluded_components_and_lease_aggregat
             )
         )
 
-    assert_excluded_rejected(complete_split_mismatch)
+    assert_excluded_rejected(
+        complete_split_mismatch,
+        "contradicts excluded complete split",
+        "EV-SPLIT-MISMATCH-PASS4",
+    )
+
+    def complete_split_match(payload: dict) -> None:
+        complete_split_mismatch(payload)
+        components = payload["typed_computation"]["aggregation"]["excluded_components"]
+        components[-1]["value"] = "14320000000"
+        components[-1]["value_exact"] = "14320000000"
+
+    assert_accepted(complete_split_match)
 
     # An excluded lease-inclusive aggregate below the included borrowings-only aggregate
-    # is rejected, for both total and long-term lease-inclusive concepts.
+    # is rejected for both total and long-term lease-inclusive concepts.
     def lease_aggregate_below(payload: dict) -> None:
         components = payload["typed_computation"]["aggregation"]["excluded_components"]
         components.append(
@@ -1727,7 +2508,11 @@ def test_debt_certificate_verifier_bounds_excluded_components_and_lease_aggregat
             )
         )
 
-    assert_excluded_rejected(lease_aggregate_below)
+    assert_excluded_rejected(
+        lease_aggregate_below,
+        "is smaller than included borrowings-only total",
+        "EV-LEASE-AGGREGATE-BELOW",
+    )
 
     def long_term_lease_aggregate_below(payload: dict) -> None:
         components = payload["typed_computation"]["aggregation"]["excluded_components"]
@@ -1741,7 +2526,11 @@ def test_debt_certificate_verifier_bounds_excluded_components_and_lease_aggregat
             )
         )
 
-    assert_excluded_rejected(long_term_lease_aggregate_below)
+    assert_excluded_rejected(
+        long_term_lease_aggregate_below,
+        "is smaller than included long-term borrowings",
+        "EV-LT-LEASE-AGGREGATE-BELOW",
+    )
 
     # Compatible positive cases remain accepted: excluded current below the aggregate,
     # valid finance lease evidence, and a lease-inclusive aggregate above borrowings.
@@ -1785,41 +2574,19 @@ def test_debt_certificate_verifier_bounds_excluded_components_and_lease_aggregat
 
     assert_accepted(lease_aggregate_above)
 
-    # Incompatible period, currency, reporting scope or accession values are not compared
-    # and therefore are not accepted or rejected as arithmetic contradictions.
-    incompatible_fields = (
-        {"period_end": "2019-12-31"},
-        {"unit": "EUR", "currency": "EUR"},
-        {"entity_scope": "parent_only"},
-        {"accession_number": "0001652044-20-000001"},
-    )
-    for updates in incompatible_fields:
-        def incompatible_current(payload: dict, field_updates=updates) -> None:
-            components = payload["typed_computation"]["aggregation"]["excluded_components"]
-            current = next(
-                component
-                for component in components
-                if component["source_concept"] == "us-gaap:LongTermDebtCurrent"
-            )
-            current["value"] = "20000000000"
-            current["value_exact"] = "20000000000"
-            current.update(field_updates)
-
-        assert_accepted(incompatible_current)
-
-        def incompatible_lease(payload: dict, field_updates=updates) -> None:
-            components = payload["typed_computation"]["aggregation"]["excluded_components"]
-            component = _excluded_debt_component(
+    def lease_aggregate_equal(payload: dict) -> None:
+        components = payload["typed_computation"]["aggregation"]["excluded_components"]
+        components.append(
+            _excluded_debt_component(
                 "debt_including_capital_leases",
                 "us-gaap:DebtAndCapitalLeaseObligations",
                 "aggregate_including_leases",
-                "10000000000",
-                evidence_id=f"EV-INCOMPATIBLE-LEASE-{len(components)}",
+                "15319000000",
+                evidence_id="EV-LEASE-AGGREGATE-EQUAL",
             )
-            component.update(field_updates)
-            components.append(component)
+        )
 
-        assert_accepted(incompatible_lease)
+    assert_accepted(lease_aggregate_equal)
 
 
 def test_debt_certificate_preserves_alternative_document_identity_without_accession() -> None:
