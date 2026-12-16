@@ -619,15 +619,16 @@ def _debt_reporting_scope(component: Mapping[str, Any]) -> str:
     return ""
 
 
-_DEBT_BORROWINGS_ROLES = frozenset({
+_DEBT_BORROWINGS_ROLE_ORDER = (
     "reported_total_debt",
     "long_term_debt_including_current",
     "long_term_debt_noncurrent",
     "current_maturities",
     "short_term_borrowings_aggregate",
-    "other_short_term_borrowings",
     "commercial_paper",
-})
+    "other_short_term_borrowings",
+)
+_DEBT_BORROWINGS_ROLES = frozenset(_DEBT_BORROWINGS_ROLE_ORDER)
 _DEBT_ROLE_LABELS = {
     "reported_total_debt": "reported total-debt",
     "long_term_debt_including_current": "long-term debt",
@@ -659,25 +660,6 @@ _DEBT_ROLE_BASIS = {
     "capital_lease_obligation": "lease_component",
     "operating_lease_liability": "lease_component",
 }
-# Explicit containment matrix: an inclusive aggregate contains the roles listed.
-_DEBT_CONTAINMENT: dict[str, frozenset[str]] = {
-    "reported_total_debt": frozenset({
-        "long_term_debt_including_current",
-        "long_term_debt_noncurrent",
-        "current_maturities",
-        "short_term_borrowings_aggregate",
-        "other_short_term_borrowings",
-        "commercial_paper",
-    }),
-    "long_term_debt_including_current": frozenset({
-        "long_term_debt_noncurrent",
-        "current_maturities",
-    }),
-    "short_term_borrowings_aggregate": frozenset({
-        "other_short_term_borrowings",
-        "commercial_paper",
-    }),
-}
 # Complete splits: an aggregate role and the pair of component roles that decompose it.
 _DEBT_COMPLETE_SPLITS: dict[str, tuple[str, str]] = {
     "long_term_debt_including_current": (
@@ -688,6 +670,47 @@ _DEBT_COMPLETE_SPLITS: dict[str, tuple[str, str]] = {
         "commercial_paper",
         "other_short_term_borrowings",
     ),
+}
+# One reconciliation tree for included and excluded borrowings facts. Every aggregate
+# node contains its listed children; the tree is the single source for containment,
+# complete-split equality and partial-component bounds.
+_DEBT_RECONCILIATION_TREE: dict[str, tuple[str, str]] = {
+    "reported_total_debt": (
+        "long_term_debt_including_current",
+        "short_term_borrowings_aggregate",
+    ),
+    **{role: split for role, split in _DEBT_COMPLETE_SPLITS.items()},
+}
+
+
+def _debt_descendant_roles(role: str) -> frozenset[str]:
+    descendants: set[str] = set()
+    for child in _DEBT_RECONCILIATION_TREE.get(role, ()):
+        descendants.add(child)
+        descendants.update(_debt_descendant_roles(child))
+    return frozenset(descendants)
+
+
+_DEBT_CONTAINMENT: dict[str, frozenset[str]] = {
+    role: _debt_descendant_roles(role) for role in _DEBT_RECONCILIATION_TREE
+}
+_DEBT_SPLIT_LABELS = {
+    "long_term_debt_including_current": "long-term",
+    "short_term_borrowings_aggregate": "short-term",
+}
+_DEBT_LEASE_TOTAL_KEY = "lease_inclusive_total"
+_DEBT_LEASE_LONG_TERM_KEY = "lease_inclusive_long_term"
+_DEBT_CANONICAL_ROLE_ORDER = {
+    role: index
+    for index, role in enumerate(
+        _DEBT_BORROWINGS_ROLE_ORDER
+        + (
+            "aggregate_including_leases",
+            "finance_lease_liability",
+            "capital_lease_obligation",
+            "operating_lease_liability",
+        )
+    )
 }
 _EXCLUDED_FAILURE_PREFIX = (
     "Debt aggregation consistency could not be established: excluded evidence is "
@@ -702,8 +725,8 @@ def _excluded_consistency_failure(
     included_refs: Any = (),
 ) -> tuple[bool, str]:
     parts: list[str] = []
-    included_list = list(dict.fromkeys(str(ref) for ref in included_refs if ref))
-    excluded_list = list(dict.fromkeys(str(ref) for ref in excluded_refs if ref))
+    included_list = sorted({str(ref) for ref in included_refs if ref})
+    excluded_list = sorted({str(ref) for ref in excluded_refs if ref})
     if included_list:
         parts.append("included evidence " + ", ".join(included_list))
     if excluded_list:
@@ -723,15 +746,17 @@ def _debt_metadata_mismatch(
     excluded: Mapping[str, Any],
     included: Mapping[str, Any],
     reporting_scope: str | None,
+    *,
+    right_label: str = "included",
 ) -> str | None:
-    """Return why excluded and included evidence metadata cannot be reconciled."""
+    """Return why two debt evidence items cannot be reconciled."""
     left_period = _normalise(excluded.get("period_end"))
     right_period = _normalise(included.get("period_end"))
     if not left_period or not right_period:
         return "period_end is missing so period comparability cannot be established"
     if left_period != right_period:
         return (
-            f"period_end {excluded.get('period_end')!r} is incompatible with included "
+            f"period_end {excluded.get('period_end')!r} is incompatible with {right_label} "
             f"period_end {included.get('period_end')!r}"
         )
     left_currency = _normalise(excluded.get("currency") or excluded.get("unit"))
@@ -742,7 +767,7 @@ def _debt_metadata_mismatch(
         return "currency or unit is missing so unit comparability cannot be established"
     if left_currency != right_currency or left_unit != right_unit:
         return (
-            f"currency/unit {left_currency!r}/{left_unit!r} is incompatible with included "
+            f"currency/unit {left_currency!r}/{left_unit!r} is incompatible with {right_label} "
             f"currency/unit {right_currency!r}/{right_unit!r}"
         )
     default_scope = _normalise(reporting_scope)
@@ -752,7 +777,7 @@ def _debt_metadata_mismatch(
         return "reporting scope is missing so scope comparability cannot be established"
     if left_scope != right_scope:
         return (
-            f"reporting scope {left_scope!r} is incompatible with included reporting scope "
+            f"reporting scope {left_scope!r} is incompatible with {right_label} reporting scope "
             f"{right_scope!r}"
         )
     left_accession = _normalise(excluded.get("accession_number") or excluded.get("accession"))
@@ -760,13 +785,13 @@ def _debt_metadata_mismatch(
     if left_accession and right_accession:
         if left_accession != right_accession:
             return (
-                f"accession {left_accession!r} is incompatible with included accession "
+                f"accession {left_accession!r} is incompatible with {right_label} accession "
                 f"{right_accession!r}"
             )
         return None
     if left_accession or right_accession:
         return (
-            f"accession {left_accession or None!r} cannot be reconciled with included "
+            f"accession {left_accession or None!r} cannot be reconciled with {right_label} "
             f"accession {right_accession or None!r}"
         )
     identity_fields = ("document_id", "raw_doc_id", "source_document_id")
@@ -803,12 +828,15 @@ def _debt_aggregation_excluded_consistent(
     excluded: Any,
     reporting_scope: str | None = None,
 ) -> tuple[bool, str | None]:
-    """Reconcile every excluded debt role against every included debt basis.
+    """Reconcile included and excluded debt evidence as one financial fact set.
 
-    The reconciliation matrix distinguishes inclusive aggregates, complete component splits,
-    individual components, established containment, established non-overlap, and legitimate
-    scope exclusions. Unknown relationships and incompatible metadata are not treated as
-    established non-overlap: they fail the certificate instead of passing silently.
+    All facts share one reconciliation tree: reported total-debt contains long-term and
+    short-term aggregates; those aggregates contain their complete splits. A node with
+    both immediate children established requires exact equality; a node with incomplete
+    non-overlapping children requires only that their sum does not exceed the node.
+    Topmost established aggregates replace their descendants in parent sums, so an
+    aggregate and its contained components are never counted twice. Lease-inclusive
+    aggregates are explicit parent nodes with unknown containment rejected.
     """
     if excluded in (None, []):
         return True, None
@@ -817,8 +845,8 @@ def _debt_aggregation_excluded_consistent(
     if not isinstance(included, list):
         return _excluded_consistency_failure("debt included_components must be a list")
 
-    included_by_role: dict[str, Mapping[str, Any]] = {}
-    included_refs_by_role: dict[str, str] = {}
+    included_facts: list[dict[str, Any]] = []
+    included_roles_seen: dict[str, str] = {}
     for index, component in enumerate(included):
         if not isinstance(component, Mapping):
             return _excluded_consistency_failure("an included debt component is not an object")
@@ -829,30 +857,40 @@ def _debt_aggregation_excluded_consistent(
                 f"included debt component is structurally invalid: {role_detail}",
                 included_refs=[ref],
             )
-        if role in included_by_role:
+        if role in included_roles_seen:
             return _excluded_consistency_failure(
                 f"duplicate included debt role {role!r}",
-                included_refs=[included_refs_by_role[role], ref],
+                included_refs=[included_roles_seen[role], ref],
             )
         if role not in _DEBT_BORROWINGS_ROLES:
             return _excluded_consistency_failure(
                 f"included role {role!r} is outside the borrowings-only reconciliation basis",
                 included_refs=[ref],
             )
-        if _debt_value(component) is None:
+        value = _debt_value(component)
+        if value is None:
             return _excluded_consistency_failure(
                 f"included {role} component has no valid numeric value",
                 included_refs=[ref],
             )
-        included_by_role[role] = component
-        included_refs_by_role[role] = ref
-    if not included_by_role:
+        included_roles_seen[role] = ref
+        included_facts.append(
+            {
+                "component": component,
+                "role": role,
+                "key": role,
+                "value": value,
+                "ref": ref,
+                "side": "included",
+            }
+        )
+    if not included_facts:
         return _excluded_consistency_failure(
             "no included borrowings component exists to reconcile excluded evidence"
         )
+    included_refs_all = [fact["ref"] for fact in included_facts]
 
-    excluded_by_role: dict[str, list[tuple[Mapping[str, Any], Decimal, str]]] = {}
-    entries: list[tuple[str, Mapping[str, Any], Decimal, str]] = []
+    excluded_facts: list[dict[str, Any]] = []
     for index, component in enumerate(excluded):
         role, role_detail = _debt_component_role(component)
         ref = _debt_component_ref(component, role, index)
@@ -860,335 +898,392 @@ def _debt_aggregation_excluded_consistent(
             return _excluded_consistency_failure(
                 f"excluded debt component is structurally invalid: {role_detail}",
                 excluded_refs=[ref],
-                included_refs=list(included_refs_by_role.values()),
+                included_refs=included_refs_all,
             )
         if role not in _DEBT_ROLE_BASIS:
             return _excluded_consistency_failure(
                 f"excluded role {role!r} has no reconciliation matrix row",
                 excluded_refs=[ref],
-                included_refs=list(included_refs_by_role.values()),
+                included_refs=included_refs_all,
             )
         value = _debt_value(component)
         if value is None:
             return _excluded_consistency_failure(
                 f"excluded {role} component has no valid numeric value",
                 excluded_refs=[ref],
-                included_refs=list(included_refs_by_role.values()),
+                included_refs=included_refs_all,
             )
-        for included_role, included_component in included_by_role.items():
-            mismatch = _debt_metadata_mismatch(component, included_component, reporting_scope)
-            if mismatch is not None:
+        key = role
+        if role == "aggregate_including_leases":
+            lease_kind = _lease_inclusive_kind(component)
+            if lease_kind == "unknown":
                 return _excluded_consistency_failure(
-                    f"excluded {role} cannot be compared with included {included_role}: {mismatch}",
-                    excluded_refs=[ref],
-                    included_refs=[included_refs_by_role[included_role]],
-                )
-        entries.append((role, component, value, ref))
-        excluded_by_role.setdefault(role, []).append((component, value, ref))
-
-    all_included_refs = list(included_refs_by_role.values())
-    for role, rows in excluded_by_role.items():
-        if role not in _DEBT_BORROWINGS_ROLES:
-            continue
-        values = {value for _, value, _ in rows}
-        if len(values) > 1:
-            return _excluded_consistency_failure(
-                f"excluded {role} components carry conflicting values "
-                f"{sorted(str(value) for value in values)}",
-                excluded_refs=[ref for _, _, ref in rows],
-                included_refs=all_included_refs,
-            )
-
-    included_value = {
-        role: _debt_value(component)
-        for role, component in included_by_role.items()
-    }
-    for role, value in included_value.items():
-        if value is None:  # pragma: no cover - validated above
-            return _excluded_consistency_failure(
-                f"included {role} component has no valid numeric value",
-                included_refs=[included_refs_by_role[role]],
-            )
-    included_total = sum(
-        (value for value in included_value.values() if value is not None), Decimal("0")
-    )
-
-    def value_of(role: str) -> Decimal | None:
-        rows = excluded_by_role.get(role)
-        return rows[0][1] if rows else None
-
-    def refs_of(role: str) -> list[str]:
-        return [ref for _, _, ref in excluded_by_role.get(role, [])]
-
-    def fail(
-        reason: str,
-        excluded_refs: list[str],
-        included_roles: list[str],
-    ) -> tuple[bool, str]:
-        return _excluded_consistency_failure(
-            reason,
-            excluded_refs=excluded_refs,
-            included_refs=[included_refs_by_role[role] for role in included_roles],
-        )
-
-    direct_value = included_value.get("reported_total_debt")
-    lt_aggregate_value = included_value.get("long_term_debt_including_current")
-    lt_noncurrent_value = included_value.get("long_term_debt_noncurrent")
-    lt_current_value = included_value.get("current_maturities")
-    commercial_paper_value = included_value.get("commercial_paper")
-    other_st_value = included_value.get("other_short_term_borrowings")
-
-    for role, component, value, ref in entries:
-        if role in _DEBT_BORROWINGS_ROLES and role in included_by_role:
-            included_component_value = included_value[role]
-            assert included_component_value is not None
-            if value != included_component_value:
-                return fail(
-                    f"excluded {role} value {value} contradicts included {role} value "
-                    f"{included_component_value} for the same role",
-                    [ref],
-                    [role],
-                )
-
-        # Containment matrix: an excluded role is bounded by every included aggregate
-        # that the matrix declares to contain it.
-        if role in _DEBT_BORROWINGS_ROLES:
-            for container_role, contained_roles in _DEBT_CONTAINMENT.items():
-                if role not in contained_roles or container_role not in included_by_role:
-                    continue
-                container_value = included_value[container_role]
-                assert container_value is not None
-                if value > container_value:
-                    return fail(
-                        f"excluded {role} component {value} exceeds included "
-                        f"{_DEBT_ROLE_LABELS[container_role]} aggregate "
-                        f"{container_value} it is contained in",
-                        [ref],
-                        [container_role],
-                    )
-
-        if role == "reported_total_debt":
-            if role not in included_by_role and value != included_total:
-                return fail(
-                    f"excluded reported total-debt aggregate {value} contradicts included "
-                    f"borrowings-only total {included_total} as an equivalent total-debt representation",
-                    [ref],
-                    list(included_by_role),
-                )
-        elif role == "long_term_debt_including_current":
-            if role not in included_by_role:
-                if lt_noncurrent_value is not None and lt_current_value is not None:
-                    split_total = lt_noncurrent_value + lt_current_value
-                    if value != split_total:
-                        return fail(
-                            f"excluded long-term debt aggregate {value} contradicts included "
-                            f"complete long-term split {lt_noncurrent_value} + "
-                            f"{lt_current_value} = {split_total}",
-                            [ref],
-                            ["long_term_debt_noncurrent", "current_maturities"],
-                        )
-                elif lt_noncurrent_value is not None:
-                    if value < lt_noncurrent_value:
-                        return fail(
-                            f"excluded long-term debt aggregate {value} is smaller than "
-                            f"included long-term noncurrent component {lt_noncurrent_value} it contains",
-                            [ref],
-                            ["long_term_debt_noncurrent"],
-                        )
-                elif lt_current_value is not None:
-                    if value < lt_current_value:
-                        return fail(
-                            f"excluded long-term debt aggregate {value} is smaller than "
-                            f"included current-maturities component {lt_current_value} it contains",
-                            [ref],
-                            ["current_maturities"],
-                        )
-        elif role in {"long_term_debt_noncurrent", "current_maturities"}:
-            if lt_noncurrent_value is not None and lt_current_value is not None:
-                split_total = lt_noncurrent_value + lt_current_value
-                if value > split_total:
-                    return fail(
-                        f"excluded {role} component {value} exceeds included complete "
-                        f"long-term split total {split_total}",
-                        [ref],
-                        ["long_term_debt_noncurrent", "current_maturities"],
-                    )
-        elif role == "short_term_borrowings_aggregate":
-            if role not in included_by_role:
-                if commercial_paper_value is not None and other_st_value is not None:
-                    split_total = commercial_paper_value + other_st_value
-                    if value != split_total:
-                        return fail(
-                            f"excluded short-term borrowings aggregate {value} contradicts "
-                            f"included complete short-term split {commercial_paper_value} + "
-                            f"{other_st_value} = {split_total}",
-                            [ref],
-                            ["commercial_paper", "other_short_term_borrowings"],
-                        )
-                elif commercial_paper_value is not None:
-                    if value < commercial_paper_value:
-                        return fail(
-                            f"excluded short-term borrowings aggregate {value} is smaller than "
-                            f"included commercial paper component {commercial_paper_value} it contains",
-                            [ref],
-                            ["commercial_paper"],
-                        )
-                elif other_st_value is not None:
-                    if value < other_st_value:
-                        return fail(
-                            f"excluded short-term borrowings aggregate {value} is smaller than "
-                            f"included other short-term borrowings component {other_st_value} it contains",
-                            [ref],
-                            ["other_short_term_borrowings"],
-                        )
-        elif role in {"commercial_paper", "other_short_term_borrowings"}:
-            if commercial_paper_value is not None and other_st_value is not None:
-                split_total = commercial_paper_value + other_st_value
-                if value > split_total:
-                    return fail(
-                        f"excluded {role} component {value} exceeds included complete "
-                        f"short-term split total {split_total}",
-                        [ref],
-                        ["commercial_paper", "other_short_term_borrowings"],
-                    )
-        elif role == "aggregate_including_leases":
-            kind = _lease_inclusive_kind(component)
-            if kind == "unknown":
-                return fail(
                     f"excluded lease-inclusive aggregate {value} has an unestablished "
                     f"containment relationship: source_concept "
                     f"{component.get('source_concept')!r} does not identify total or "
                     f"long-term debt",
-                    [ref],
-                    list(included_by_role),
+                    excluded_refs=[ref],
+                    included_refs=included_refs_all,
                 )
-            if kind == "total":
-                if value < included_total:
-                    return fail(
-                        f"excluded lease-inclusive aggregate {value} is smaller than included "
-                        f"borrowings-only total {included_total} it contains",
-                        [ref],
-                        list(included_by_role),
-                    )
+            key = (
+                _DEBT_LEASE_TOTAL_KEY
+                if lease_kind == "total"
+                else _DEBT_LEASE_LONG_TERM_KEY
+            )
+        excluded_facts.append(
+            {
+                "component": component,
+                "role": role,
+                "key": key,
+                "value": value,
+                "ref": ref,
+                "side": "excluded",
+            }
+        )
+
+    def fact_sort_key(fact: Mapping[str, Any]) -> tuple[int, str, str, str]:
+        return (
+            _DEBT_CANONICAL_ROLE_ORDER.get(str(fact["role"]), 99),
+            str(fact["key"]),
+            str(fact["side"]),
+            str(fact["ref"]),
+        )
+
+    included_sorted = sorted(included_facts, key=fact_sort_key)
+    excluded_sorted = sorted(excluded_facts, key=fact_sort_key)
+
+    def fact_label(fact: Mapping[str, Any]) -> str:
+        if fact["role"] == "aggregate_including_leases":
+            if fact["key"] == _DEBT_LEASE_TOTAL_KEY:
+                return "lease-inclusive total-debt aggregate"
+            return "lease-inclusive long-term aggregate"
+        return _DEBT_ROLE_LABELS.get(str(fact["role"]), str(fact["role"]))
+
+    # Every pair in the pooled evidence set must be comparable. Cross-set pairs are
+    # checked first so incompatible excluded descriptions name the included reference.
+    for excluded_fact in excluded_sorted:
+        for included_fact in included_sorted:
+            mismatch = _debt_metadata_mismatch(
+                excluded_fact["component"],
+                included_fact["component"],
+                reporting_scope,
+            )
+            if mismatch is not None:
+                return _excluded_consistency_failure(
+                    f"excluded {fact_label(excluded_fact)} cannot be compared with included "
+                    f"{fact_label(included_fact)}: {mismatch}",
+                    excluded_refs=[excluded_fact["ref"]],
+                    included_refs=[included_fact["ref"]],
+                )
+    for left_index, left in enumerate(excluded_sorted):
+        for right in excluded_sorted[left_index + 1 :]:
+            mismatch = _debt_metadata_mismatch(
+                left["component"],
+                right["component"],
+                reporting_scope,
+                right_label="excluded",
+            )
+            if mismatch is not None:
+                return _excluded_consistency_failure(
+                    f"excluded {fact_label(left)} cannot be reconciled with excluded "
+                    f"{fact_label(right)}: {mismatch}",
+                    excluded_refs=[left["ref"], right["ref"]],
+                    included_refs=included_refs_all,
+                )
+    for left_index, left in enumerate(included_sorted):
+        for right in included_sorted[left_index + 1 :]:
+            mismatch = _debt_metadata_mismatch(
+                left["component"],
+                right["component"],
+                reporting_scope,
+                right_label="included",
+            )
+            if mismatch is not None:
+                return _excluded_consistency_failure(
+                    f"included {fact_label(left)} cannot be reconciled with included "
+                    f"{fact_label(right)}: {mismatch}",
+                    included_refs=[left["ref"], right["ref"]],
+                )
+
+    facts_by_key: dict[str, list[dict[str, Any]]] = {}
+    for fact in sorted(included_facts + excluded_facts, key=fact_sort_key):
+        facts_by_key.setdefault(str(fact["key"]), []).append(fact)
+
+    def key_sort_order(key: str) -> tuple[int, str]:
+        role = str(facts_by_key[key][0]["role"])
+        return (_DEBT_CANONICAL_ROLE_ORDER.get(role, 99), key)
+
+    values_by_key: dict[str, Decimal] = {}
+    for key in sorted(facts_by_key, key=key_sort_order):
+        facts = facts_by_key[key]
+        distinct = sorted({fact["value"] for fact in facts})
+        if len(distinct) > 1:
+            excluded_values = sorted(
+                {fact["value"] for fact in facts if fact["side"] == "excluded"}
+            )
+            included_values = sorted(
+                {fact["value"] for fact in facts if fact["side"] == "included"}
+            )
+            role = str(facts[0]["role"])
+            name = "lease-inclusive aggregate" if key.startswith("lease_inclusive") else role
+            excluded_refs = [fact["ref"] for fact in facts if fact["side"] == "excluded"]
+            if len(excluded_values) > 1:
+                values_text = sorted(str(value) for value in excluded_values)
+                return _excluded_consistency_failure(
+                    f"excluded {name} components carry conflicting values {values_text}",
+                    excluded_refs=excluded_refs,
+                    included_refs=included_refs_all,
+                )
+            if excluded_values and included_values:
+                excluded_fact = next(
+                    fact
+                    for fact in facts
+                    if fact["side"] == "excluded" and fact["value"] == excluded_values[0]
+                )
+                included_fact = next(
+                    fact
+                    for fact in facts
+                    if fact["side"] == "included" and fact["value"] == included_values[0]
+                )
+                return _excluded_consistency_failure(
+                    f"excluded {name} value {excluded_fact['value']} contradicts included "
+                    f"{name} value {included_fact['value']} for the same role",
+                    excluded_refs=[excluded_fact["ref"]],
+                    included_refs=[included_fact["ref"]],
+                )
+            included_text = sorted(str(value) for value in included_values)
+            return _excluded_consistency_failure(
+                f"included {name} components carry conflicting values {included_text}",
+                excluded_refs=excluded_refs,
+                included_refs=[fact["ref"] for fact in facts if fact["side"] == "included"],
+            )
+        values_by_key[key] = distinct[0]
+
+    included_total = sum(
+        (values_by_key[role] for role in included_roles_seen),
+        Decimal("0"),
+    )
+
+    def branch_evidence(role: str) -> dict[str, Any] | None:
+        """Return a branch value and completeness without double counting overlaps."""
+        if role in values_by_key:
+            return {
+                "value": values_by_key[role],
+                "complete": True,
+                "facts": list(facts_by_key[role]),
+            }
+        children = _DEBT_RECONCILIATION_TREE.get(role)
+        if not children:
+            return None
+        results = [branch_evidence(child) for child in children]
+        present = [result for result in results if result is not None]
+        if not present:
+            return None
+        branch_facts: list[dict[str, Any]] = []
+        seen_facts: set[tuple[str, str, str]] = set()
+        for result in present:
+            assert result is not None
+            for fact in result["facts"]:
+                marker = (str(fact["side"]), str(fact["ref"]), str(fact["key"]))
+                if marker not in seen_facts:
+                    seen_facts.add(marker)
+                    branch_facts.append(fact)
+        total = sum(
+            (result["value"] for result in present),
+            Decimal("0"),
+        )
+        complete = all(result is not None and result["complete"] for result in results)
+        return {"value": total, "complete": complete, "facts": branch_facts}
+
+    def fail_facts(
+        reason: str,
+        facts: list[Mapping[str, Any]],
+        *,
+        include_all_included: bool = False,
+    ) -> tuple[bool, str]:
+        included_refs = {
+            str(fact["ref"]) for fact in facts if fact["side"] == "included"
+        }
+        excluded_refs = {
+            str(fact["ref"]) for fact in facts if fact["side"] == "excluded"
+        }
+        if include_all_included:
+            included_refs.update(included_refs_all)
+        return _excluded_consistency_failure(
+            reason,
+            excluded_refs=sorted(excluded_refs),
+            included_refs=sorted(included_refs),
+        )
+
+    # A directly reported total-debt aggregate is an alternative representation of the
+    # certificate's established borrowings-only total and must equal it.
+    total_facts = facts_by_key.get("reported_total_debt", [])
+    if total_facts:
+        reported_total = values_by_key["reported_total_debt"]
+        if reported_total != included_total:
+            excluded_totals = [
+                fact for fact in total_facts if fact["side"] == "excluded"
+            ]
+            if excluded_totals:
+                return fail_facts(
+                    f"excluded reported_total_debt value {reported_total} contradicts "
+                    f"included borrowings-only total {included_total} as an equivalent "
+                    f"total-debt representation",
+                    excluded_totals,
+                    include_all_included=True,
+                )
+            return fail_facts(
+                f"included reported_total_debt value {reported_total} contradicts "
+                f"borrowings-only total {included_total}",
+                list(total_facts),
+            )
+
+    def aggregate_failure(
+        role: str,
+        aggregate_value: Decimal,
+        aggregate_facts: list[Mapping[str, Any]],
+        *,
+        force_included_side: bool = False,
+    ) -> tuple[bool, str] | None:
+        children = _DEBT_RECONCILIATION_TREE[role]
+        child_results = [branch_evidence(child) for child in children]
+        if all(result is None for result in child_results):
+            return None
+        child_facts: list[dict[str, Any]] = []
+        seen_facts: set[tuple[str, str, str]] = set()
+        for result in child_results:
+            if result is None:
+                continue
+            for fact in result["facts"]:
+                marker = (str(fact["side"]), str(fact["ref"]), str(fact["key"]))
+                if marker not in seen_facts:
+                    seen_facts.add(marker)
+                    child_facts.append(fact)
+        total = sum(
+            (result["value"] for result in child_results if result is not None),
+            Decimal("0"),
+        )
+        complete = all(
+            result is not None and result["complete"] for result in child_results
+        )
+        aggregate_side = (
+            "included"
+            if force_included_side
+            or any(fact["side"] == "included" for fact in aggregate_facts)
+            else "excluded"
+        )
+        label = _DEBT_ROLE_LABELS.get(role, role)
+        involved = list(aggregate_facts) + child_facts
+        if complete:
+            if total == aggregate_value:
+                return None
+            child_sides = {str(fact["side"]) for fact in child_facts}
+            if aggregate_side == "included" and child_sides == {"excluded"}:
+                split_description = "excluded complete split"
+            elif aggregate_side == "excluded" and child_sides == {"included"}:
+                split_label = _DEBT_SPLIT_LABELS.get(role, "")
+                split_description = f"included complete {split_label} split".strip()
+            elif aggregate_side == "excluded" and child_sides == {"excluded"}:
+                split_description = "excluded complete split"
             else:
-                if lt_aggregate_value is not None:
-                    lt_value = lt_aggregate_value
-                    lt_roles = ["long_term_debt_including_current"]
-                elif lt_noncurrent_value is not None and lt_current_value is not None:
-                    lt_value = lt_noncurrent_value + lt_current_value
-                    lt_roles = ["long_term_debt_noncurrent", "current_maturities"]
-                elif lt_noncurrent_value is not None:
-                    lt_value = lt_noncurrent_value
-                    lt_roles = ["long_term_debt_noncurrent"]
-                elif lt_current_value is not None:
-                    lt_value = lt_current_value
-                    lt_roles = ["current_maturities"]
-                else:
-                    return fail(
-                        f"excluded long-term lease-inclusive aggregate {value} has an "
-                        f"unestablished containment relationship with the included basis: "
-                        f"no included long-term borrowing amount is available",
-                        [ref],
-                        list(included_by_role),
-                    )
-                if value < lt_value:
-                    return fail(
-                        f"excluded long-term lease-inclusive aggregate {value} is smaller than "
-                        f"included long-term borrowings {lt_value} it contains",
-                        [ref],
-                        lt_roles,
-                    )
-        elif role in _DEBT_LEASE_COMPONENT_ROLES:
-            # Legitimate exclusion: the declared borrowings-only scope excludes lease
-            # components. Metadata compatibility was checked above; no numerical
-            # comparison with borrowings is forced for an out-of-scope financial concept.
+                split_description = "complete split"
+            pieces: list[str] = []
+            for child, result in zip(children, child_results):
+                assert result is not None
+                child_label = " ".join(_DEBT_ROLE_LABELS.get(child, child).split())
+                pieces.append(f"{child_label} {result['value']}")
+            expression = " + ".join(pieces)
+            aggregate_word = "included" if aggregate_side == "included" else "excluded"
+            return fail_facts(
+                f"{aggregate_word} {label} aggregate {aggregate_value} contradicts "
+                f"{split_description} {expression} = {total}",
+                involved,
+                include_all_included=role == "reported_total_debt",
+            )
+        if total <= aggregate_value:
+            return None
+        if aggregate_side == "included":
+            return fail_facts(
+                f"contained components total {total} exceeds included {label} aggregate "
+                f"{aggregate_value}",
+                involved,
+                include_all_included=role == "reported_total_debt",
+            )
+        return fail_facts(
+            f"excluded {label} aggregate {aggregate_value} is smaller than contained "
+            f"components total {total} it contains",
+            involved,
+        )
+
+    # Check each established borrowing aggregate against its children bottom-up, then
+    # reconcile the certificate's total-debt root against the pooled branches.
+    for role in (
+        "short_term_borrowings_aggregate",
+        "long_term_debt_including_current",
+    ):
+        if role not in values_by_key:
             continue
-        else:  # pragma: no cover - every role has a matrix row
-            return fail(
-                f"excluded role {role!r} has no reconciliation rule",
-                [ref],
-                list(included_by_role),
+        failure = aggregate_failure(role, values_by_key[role], facts_by_key[role])
+        if failure is not None:
+            return failure
+    failure = aggregate_failure(
+        "reported_total_debt",
+        included_total,
+        facts_by_key.get("reported_total_debt", []),
+        force_included_side=True,
+    )
+    if failure is not None:
+        return failure
+
+    lease_total_facts = facts_by_key.get(_DEBT_LEASE_TOTAL_KEY, [])
+    lease_long_term_facts = facts_by_key.get(_DEBT_LEASE_LONG_TERM_KEY, [])
+    if lease_total_facts and lease_long_term_facts:
+        lease_total = values_by_key[_DEBT_LEASE_TOTAL_KEY]
+        lease_long_term = values_by_key[_DEBT_LEASE_LONG_TERM_KEY]
+        if lease_total < lease_long_term:
+            return fail_facts(
+                f"excluded lease-inclusive total aggregate {lease_total} is smaller than "
+                f"contained long-term lease-inclusive aggregate {lease_long_term}",
+                lease_total_facts + lease_long_term_facts,
+                include_all_included=True,
+            )
+    if lease_total_facts:
+        lease_total = values_by_key[_DEBT_LEASE_TOTAL_KEY]
+        if lease_total < included_total:
+            return fail_facts(
+                f"excluded lease-inclusive aggregate {lease_total} is smaller than included "
+                f"borrowings-only total {included_total} it contains",
+                lease_total_facts,
+                include_all_included=True,
+            )
+    if lease_long_term_facts:
+        lease_long_term = values_by_key[_DEBT_LEASE_LONG_TERM_KEY]
+        lt_branch = branch_evidence("long_term_debt_including_current")
+        if lt_branch is None:
+            return fail_facts(
+                f"excluded long-term lease-inclusive aggregate {lease_long_term} has an "
+                f"unestablished containment relationship with the included basis: no "
+                f"included long-term borrowing amount is available",
+                lease_long_term_facts,
+                include_all_included=True,
+            )
+        if lease_long_term < lt_branch["value"]:
+            lt_is_included = any(
+                fact["side"] == "included" for fact in lt_branch["facts"]
+            )
+            borrowed_description = (
+                "included long-term borrowings"
+                if lt_is_included
+                else "long-term borrowings"
+            )
+            return fail_facts(
+                f"excluded long-term lease-inclusive aggregate {lease_long_term} is smaller "
+                f"than {borrowed_description} {lt_branch['value']} it contains",
+                lease_long_term_facts + list(lt_branch["facts"]),
+                include_all_included=True,
             )
 
-    # Complete split reconciliation: an included aggregate against its complete excluded split.
-    for aggregate_role, (left_role, right_role) in _DEBT_COMPLETE_SPLITS.items():
-        if aggregate_role not in included_by_role:
-            continue
-        if left_role not in excluded_by_role or right_role not in excluded_by_role:
-            continue
-        aggregate_value = included_value[aggregate_role]
-        assert aggregate_value is not None
-        left_value = excluded_by_role[left_role][0][1]
-        right_value = excluded_by_role[right_role][0][1]
-        split_total = left_value + right_value
-        if split_total != aggregate_value:
-            return fail(
-                f"included {aggregate_role} aggregate {aggregate_value} contradicts excluded "
-                f"complete split {left_value} + {right_value} = {split_total}",
-                refs_of(left_role) + refs_of(right_role),
-                [aggregate_role],
-            )
-
-    # A directly reported total aggregate must reconcile with a complete excluded component
-    # decomposition (long-term representation plus short-term representation).
-    if direct_value is not None:
-        lt_excluded_value: Decimal | None = None
-        lt_excluded_refs: list[str] = []
-        if "long_term_debt_including_current" in excluded_by_role:
-            lt_excluded_value = value_of("long_term_debt_including_current")
-            lt_excluded_refs = refs_of("long_term_debt_including_current")
-        elif (
-            "long_term_debt_noncurrent" in excluded_by_role
-            and "current_maturities" in excluded_by_role
-        ):
-            nc_value = value_of("long_term_debt_noncurrent")
-            c_value = value_of("current_maturities")
-            if nc_value is not None and c_value is not None:
-                lt_excluded_value = nc_value + c_value
-                lt_excluded_refs = (
-                    refs_of("long_term_debt_noncurrent") + refs_of("current_maturities")
-                )
-        st_excluded_value: Decimal | None = None
-        st_excluded_refs: list[str] = []
-        if "short_term_borrowings_aggregate" in excluded_by_role:
-            st_excluded_value = value_of("short_term_borrowings_aggregate")
-            st_excluded_refs = refs_of("short_term_borrowings_aggregate")
-        else:
-            st_values: list[Decimal] = []
-            st_refs: list[str] = []
-            for st_role in ("commercial_paper", "other_short_term_borrowings"):
-                st_role_value = value_of(st_role)
-                if st_role_value is not None:
-                    st_values.append(st_role_value)
-                    st_refs.extend(refs_of(st_role))
-            if st_values:
-                st_excluded_value = sum(st_values, Decimal("0"))
-                st_excluded_refs = st_refs
-        if lt_excluded_value is not None and st_excluded_value is not None:
-            derived = lt_excluded_value + st_excluded_value
-            if derived != direct_value:
-                return fail(
-                    f"included reported total-debt aggregate {direct_value} contradicts "
-                    f"excluded components total {derived}",
-                    lt_excluded_refs + st_excluded_refs,
-                    ["reported_total_debt"],
-                )
-        elif lt_excluded_value is not None and lt_excluded_value > direct_value:
-            return fail(
-                f"excluded long-term debt components total {lt_excluded_value} exceed "
-                f"included reported total-debt aggregate {direct_value}",
-                lt_excluded_refs,
-                ["reported_total_debt"],
-            )
-        elif st_excluded_value is not None and st_excluded_value > direct_value:
-            return fail(
-                f"excluded short-term debt components total {st_excluded_value} exceed "
-                f"included reported total-debt aggregate {direct_value}",
-                st_excluded_refs,
-                ["reported_total_debt"],
-            )
     return True, None
-
 
 def _instant(value: Any) -> datetime | None:
     """Parse offset-aware ISO timestamps to UTC before comparison."""
