@@ -174,39 +174,101 @@ _NOTE_DEFINITION = re.compile(
 _NOTE_LABEL = re.compile(r"^\s*note\s+([a-z]{1,2}|\d{1,2})\b[\s:.\-\u2013\u2014]*(.*)$",
                          re.IGNORECASE)
 _NOTE_EMPTY = {"", "-", "--", "\u2013", "\u2014", "n/a", "na", "none", "nil"}
+#: Explicitly harmless phrases. They are removed before classification, but they never excuse
+#: unrelated prose: any remaining unclassified words still fail closed.
 _NOTE_SAFE = re.compile(
-    r"\b(?:no\s+(?:adjustment|impact|effect|change|reclass\w*)|does not\s+(?:affect|change|alter)|"
-    r"not\s+material|immaterial|as\s+reported|as\s+presented|without\s+adjustment|"
-    r"no\s+effect)\b",
+    r"\b(?:no\s+material\s+adjust\w*|no\s+adjustments?\s+applies?|"
+    r"no\s+(?:adjustment|adjustments|impact|effect|change)(?:\s+is\s+(?:required|made|necessary))?|"
+    r"does\s+not\s+(?:affect|change|alter|modify)|do\s+not\s+(?:affect|change|alter|modify)|"
+    r"not\s+material|immaterial|without\s+adjustment|no\s+effect)\b",
     re.IGNORECASE,
 )
+#: Minimum scope regression surface: inclusion/exclusion, exceptions, discontinued and continuing
+#: operations, segments versus consolidated, and adjustments/reclassifications/policy changes.
 _NOTE_SCOPE = re.compile(
-    r"\b(?:segments?|geographic|regions?|regional|north america|south america|emea|europe|"
-    r"asia|americas|international|domestic|foreign\s+operations|subsidiar(?:y|ies)|"
-    r"parent\s+company|parent[- ]only|affiliates?|variable\s+interest|vies?|"
-    r"joint\s+venture|non[- ]?controlling|components?|divisions?|includes?\s+only|"
-    r"only\s+includes?|exclud(?:es|ed|ing)|does\s+not\s+include|not\s+included|"
-    r"partial(?:ly)?\s+owned|carve[- ]?out|consolidated\s+(?:only|group|basis\s+only))\b",
+    r"\b(?:includ(?:e|es|ed|ing)|inclusion|exclud(?:e|es|ed|ing)|exclusion|"
+    r"except\b(?!\s+per[- ]share)|other\s+than|"
+    r"discontinued\s+operations?|disposal\s+groups?|held\s+for\s+sale|continuing\s+operations?|"
+    r"segments?|geographic|regions?|regional|north\s+america|south\s+america|\bemea\b|\beurope\b|"
+    r"\basia\b|americas|international|domestic|foreign\s+operations|subsidiar(?:y|ies)|"
+    r"parent\s+company|parent[- ]only|stand[- ]alone|affiliates?|variable\s+interest|vies?|"
+    r"joint\s+venture|non[- ]?controlling|equity\s+method(?:\s+investment)?|"
+    r"components?|divisions?|includes?\s+only|only\s+includes?|not\s+included|"
+    r"does\s+not\s+include|partial(?:ly)?\s+owned|carve[- ]?out|"
+    r"not\s+consolidated|consolidated\s+(?:only|group|basis\s+only|statements?\s+only)|"
+    r"consolidation\s+adjustments?|reclassif\w*|reclassed|"
+    r"accounting[- ]polic(?:y|ies)(?:\s+changes?)?|"
+    r"changes?\s+in\s+accounting\s+(?:polic(?:y|ies)|principle|estimate)|"
+    r"adjust(?:ed|ments?)?)\b",
     re.IGNORECASE,
 )
+#: Accounting basis, measurement basis and other potentially material qualifiers.
 _NOTE_QUALIFIER = re.compile(
-    r"\b(?:unaudited|pro[- ]?forma|reclassif\w*|reclassed|recast\w*|restat\w*|revis\w*|"
-    r"adjust(?:ed|ment|ments)?|estimates?|estimated|approximat\w*|preliminary|"
-    r"discontinued\s+operations|continuing\s+operations|predecessor|successor|"
-    r"short\s+period|partial\s+period|subsequent\s+events?|subsequent\s+to|"
-    r"business\s+combination|acquisition\s+date|since\s+acquisition|"
-    r"from\s+acquisition|not\s+comparable|does\s+not\s+reflect|"
+    r"\b(?:gaap|ifrs|non[- ]?gaap|unaudited|pro[- ]?forma|recast\w*|restat\w*|revis\w*|"
+    r"adjust(?:ed|ment|ments)?|as\s+reported|estimates?|estimated|approximat\w*|"
+    r"preliminary|nominal(?:\s+dollars?)?|constant[- ]currency|"
+    r"inflation[- ]adjusted|real\s+dollars?|foreign\s+currency|local\s+currency|"
+    r"predecessor|successor|short\s+period|partial\s+period|"
+    r"subsequent\s+events?|subsequent\s+to|business\s+combination|acquisition\s+date|"
+    r"since\s+acquisition|from\s+acquisition|not\s+comparable|does\s+not\s+reflect|"
     r"may\s+not\s+be\s+comparable|net\s+of|gross\s+of|before\s+(?:income\s+)?tax|"
-    r"after\s+tax|impairment|one[- ]time|non[- ]recurring|non[- ]?gaap|"
-    r"includes?|included|comprised?\s+of|comprises|consists?\s+of|see\s+note|"
-    r"refer\s+to|accompanying\s+notes?|for\s+further|subject\s+to|pending|contingent)\b",
+    r"after\s+tax|impairment|one[- ]time|non[- ]recurring|"
+    r"comprised?\s+of|comprises|consists?\s+of|see\s+(?:the\s+)?(?:accompanying\s+)?notes?|"
+    r"refer\s+to|accompanying\s+notes?|for\s+further|subject\s+to|pending|contingent|"
+    r"reflects?|adoption\s+of|\basu\b|update\s+no)\b",
     re.IGNORECASE,
 )
 _NOTE_POINTER = re.compile(
-    r"^\s*(?:see|see\s+also|refer\s+to)?\s*(?:the\s+)?(?:accompanying\s+)?"
-    r"notes?(?:\s+[a-z0-9().\-\u2013\u2014]+)?\s*[.;]?\s*$",
+    r"^\s*(?:(?:see|see\s+also|refer\s+to)\s+(?:the\s+)?(?:accompanying\s+)?notes?\b.*|"
+    r"notes?)\s*$",
     re.IGNORECASE,
 )
+_NOTE_CLAUSE_SPLIT = re.compile(
+    r";\s*|(?<=[a-z0-9)%])\.\s+(?=[A-Z])|\.\s*$", re.IGNORECASE)
+_NOTE_SCALE = re.compile(r"\b(thousands?|000s?|millions?|mm|billions?|bn)\b", re.IGNORECASE)
+_SCALE_POWERS = {"thousand": 3, "thousands": 3, "000": 3, "000s": 3,
+                 "million": 6, "millions": 6, "mm": 6,
+                 "billion": 9, "billions": 9, "bn": 9}
+_NOTE_CURRENCY = re.compile(
+    r"\b(u\.?s\.?\s+dollars?|united\s+states\s+dollars?|usd|dollars?|euros?|eur|"
+    r"pounds?\s+sterling|gbp|british\s+pounds?|japanese\s+yen|yen|jpy)\b",
+    re.IGNORECASE,
+)
+_NOTE_UNSUPPORTED_CURRENCY = re.compile(
+    r"\b(?:canadian|australian|hong\s+kong|singapore|new\s+zealand)\s+dollars?\b|"
+    r"\b(?:yuan|renminbi|cny|swiss\s+francs?|chf)\b", re.IGNORECASE)
+_CURRENCY_CODES = {"dollar": "USD", "dollars": "USD", "usd": "USD", "euro": "EUR",
+                   "euros": "EUR", "eur": "EUR", "pound": "GBP", "pounds": "GBP",
+                   "gbp": "GBP", "yen": "JPY", "jpy": "JPY"}
+_NOTE_PERCENT = re.compile(r"\b(?:percent(?:age)?s?|basis\s+points?|bps)\b|%", re.IGNORECASE)
+_NOTE_PER_SHARE = re.compile(r"\bper[- ]share\b", re.IGNORECASE)
+_PARTIAL_PERIOD = re.compile(
+    r"\b(?:quarters?|quarterly|q[1-4]|interim|three[- ]months?|six[- ]months?|nine[- ]months?|"
+    r"three\s+months|six\s+months|nine\s+months|months?\s+ended|comparatives?|"
+    r"prior\s+(?:year|period|quarter)|preceding\s+(?:year|period|quarter)|"
+    r"previous\s+(?:year|period|quarter)|year[- ]over[- ]year|year-on-year|"
+    r"versus|vs\.?|compared\s+(?:with|to))\b", re.IGNORECASE)
+_YEAR_RE = re.compile(r"\b(?:19|20)\d{2}\b")
+_MONTHS = (r"january|february|march|april|may|june|july|august|september|october|"
+           r"november|december")
+_PERIOD_REFERENCE = re.compile(
+    r"\b(?:fiscal(?:\s+years?)?|years?[\s-]+ended?|years?\s+ending|periods?\s+ended?|"
+    r"as\s+of|at\s+(?:" + _MONTHS + r")\s+\d{1,2}|reporting\s+(?:date|period)|"
+    r"year[- ]ended?|fiscal\s+year[- ]end|annual\s+period|twelve\s+months|full\s+year|"
+    + _MONTHS + r")\b", re.IGNORECASE)
+_NOTE_CONSOLIDATED = re.compile(
+    r"^(?:(?:reported|presented|stated|shown|prepared)\s+)?(?:on\s+)?(?:a\s+)?(?:the\s+)?"
+    r"consolidated\s+basis$", re.IGNORECASE)
+_UNIT_FILLER = re.compile(
+    r"\b(?:all|the|amounts?|figures?|values?|numbers?|are|is|were|was|stated|presented|"
+    r"reported|shown|expressed|in|of|units?|denominated|currency|dollars?|u\.?s\.?|us|"
+    r"euros?|pounds?|sterling|yen|per|share|percentage|percent|as|a|an|table|herein|"
+    r"except|data)\b", re.IGNORECASE)
+_PERIOD_FILLER = re.compile(
+    r"\b(?:for|the|fiscal|years?|year[- ]ended?|ended|ending|end|as|of|at|on|periods?|"
+    r"date|reporting|annual|full|twelve|months?|" + _MONTHS + r"|amounts?|figures?|values?|"
+    r"numbers?|are|were|is|was|stated|presented|reported|shown|in|applicable|to|this|"
+    r"table|herein|statements?|financial)\b|\b\d{1,2}\b", re.IGNORECASE)
 
 
 def _normalise_marker(marker: Any) -> str:
@@ -351,13 +413,114 @@ def footnote_definitions_from_rows(rows: list[list[str]]) -> dict[str, str]:
     return _row_footnote_definitions(rows)
 
 
-def assess_footnotes(markers: Iterable[str], definitions: Mapping[str, str]
+def _clauses(text: str) -> list[str]:
+    parts = [part.strip() for part in _NOTE_CLAUSE_SPLIT.split(text) if part.strip()]
+    return [part.rstrip(".; ") for part in parts if part.rstrip(".; ")]
+
+
+def _unit_clause_compatible(clause: str, *, scale: int | None, currency: str | None,
+                            raw: str, row_label: str) -> bool:
+    """Can a unit/scale clause be reconciled with the cell's own interpretation?"""
+    residual = clause
+    scale_hits = [match.group(1).lower() for match in _NOTE_SCALE.finditer(residual)]
+    if scale_hits:
+        powers = {_SCALE_POWERS[hit] for hit in scale_hits}
+        if len(powers) != 1 or scale is None or next(iter(powers)) != scale:
+            return False
+        residual = _NOTE_SCALE.sub(" ", residual)
+    if _NOTE_UNSUPPORTED_CURRENCY.search(residual):
+        return False
+    currency_hits = [match.group(1).lower() for match in _NOTE_CURRENCY.finditer(residual)]
+    if currency_hits:
+        codes = set()
+        for hit in currency_hits:
+            if hit.startswith("u.s") or hit.startswith("united") or hit == "usd" or hit == "dollar" or hit == "dollars":
+                codes.add("USD")
+            else:
+                token = hit.split()[-1]
+                codes.add(_CURRENCY_CODES.get(token, token.upper()))
+        if len(codes) != 1 or not currency or next(iter(codes)) != currency.upper():
+            return False
+        residual = _NOTE_CURRENCY.sub(" ", residual)
+    percent = _NOTE_PERCENT.search(residual)
+    if percent:
+        if "basis point" in percent.group(0).lower() or percent.group(0).lower() == "bps":
+            return False
+        numeric, _markers = split_footnote_markers(raw)
+        if not numeric.rstrip().endswith("%"):
+            return False
+        residual = _NOTE_PERCENT.sub(" ", residual)
+    if _NOTE_PER_SHARE.search(residual):
+        if not re.search(r"\bper[- ]share\b|\beps\b|earnings\s+per\s+share",
+                         row_label, re.IGNORECASE):
+            return False
+        residual = _NOTE_PER_SHARE.sub(" ", residual)
+    residual = _UNIT_FILLER.sub(" ", residual)
+    return not re.search(r"[A-Za-z0-9]", residual)
+
+
+def _period_clause_compatible(clause: str, *, period: str | None) -> bool:
+    """Can a period/date clause be reconciled with the cell's reporting period?"""
+    if _PARTIAL_PERIOD.search(clause):
+        return False
+    if not (_PERIOD_REFERENCE.search(clause) or _YEAR_RE.search(clause)):
+        # Not a period clause; let the caller decide from the remaining text.
+        return True
+    years = set(_YEAR_RE.findall(clause))
+    if not years or not period or years != {str(period)}:
+        return False
+    residual = _YEAR_RE.sub(" ", clause)
+    residual = _PERIOD_FILLER.sub(" ", residual)
+    return not re.search(r"[A-Za-z0-9]", residual)
+
+
+def _note_compatible(text: str, *, scale: int | None, period: str | None,
+                     currency: str | None, row_label: str, entity_scope: str | None,
+                     raw: str) -> tuple[str | None, str | None]:
+    """Return (status, reason) for footnote prose after fail-closed classification."""
+    if _NOTE_POINTER.fullmatch(text):
+        return "unresolved", "footnote_unresolved"
+    for clause in _clauses(text):
+        checked = _NOTE_SAFE.sub(" ", clause)
+        checked = _norm(checked).strip(" .,;:-\u2013\u2014")
+        if not checked:
+            continue
+        if _NOTE_SCOPE.search(checked):
+            return "qualified", "footnote_scope_change"
+        if _NOTE_QUALIFIER.search(checked):
+            return "qualified", "footnote_qualification"
+        if _PARTIAL_PERIOD.search(checked) or _PERIOD_REFERENCE.search(checked) \
+                or _YEAR_RE.search(checked):
+            if not _period_clause_compatible(checked, period=period):
+                return "qualified", "footnote_qualification"
+            continue
+        if _NOTE_SCALE.search(checked) or _NOTE_CURRENCY.search(checked) \
+                or _NOTE_UNSUPPORTED_CURRENCY.search(checked) or _NOTE_PERCENT.search(checked) \
+                or _NOTE_PER_SHARE.search(checked):
+            if not _unit_clause_compatible(checked, scale=scale, currency=currency,
+                                           raw=raw, row_label=row_label):
+                return "qualified", "footnote_qualification"
+            continue
+        if _NOTE_CONSOLIDATED.fullmatch(checked):
+            if entity_scope != "consolidated":
+                return "qualified", "footnote_scope_change"
+            continue
+        # Unrecognised prose cannot be automatically classified as immaterial.
+        return "qualified", "footnote_qualification"
+    return "resolved", None
+
+
+def assess_footnotes(markers: Iterable[str], definitions: Mapping[str, str], *,
+                     scale: int | None = None, period: str | None = None,
+                     currency: str | None = None, row_label: str = "",
+                     entity_scope: str | None = None, raw: str = ""
                      ) -> tuple[list[dict[str, str]], list[str], str, bool, str | None]:
     """Resolve markers on one cell and decide whether they support an unqualified answer.
 
-    Returns ``(content, missing, status, interpretation_supported, reason)``. Missing content and
-    material or potentially material qualifiers are fail-closed; neutral content is retained on
-    the evidence and the answer may proceed.
+    Returns ``(content, missing, status, interpretation_supported, reason)``. Missing content,
+    page pointers, scope changes, unit/period/basis changes and unclassified potentially material
+    prose are fail-closed. Neutral prose is retained on the evidence and the answer may proceed
+    only when its compatibility with the cell's interpretation can be checked.
     """
     refs: list[str] = []
     for marker in markers:
@@ -377,17 +540,11 @@ def assess_footnotes(markers: Iterable[str], definitions: Mapping[str, str]
     if missing:
         return content, missing, "unresolved", False, "footnote_unresolved"
     for entry in content:
-        text = _norm(entry["text"])
-        if _NOTE_POINTER.fullmatch(text) and text:
-            return content, [], "unresolved", False, "footnote_unresolved"
-    for entry in content:
-        checked = _NOTE_SAFE.sub(" ", entry["text"])
-        if _NOTE_SCOPE.search(checked):
-            return content, [], "qualified", False, "footnote_scope_change"
-    for entry in content:
-        checked = _NOTE_SAFE.sub(" ", entry["text"])
-        if _NOTE_QUALIFIER.search(checked):
-            return content, [], "qualified", False, "footnote_qualification"
+        status, reason = _note_compatible(
+            _norm(entry["text"]), scale=scale, period=period, currency=currency,
+            row_label=row_label, entity_scope=entity_scope, raw=raw)
+        if status != "resolved":
+            return content, [], status or "qualified", False, reason
     return content, [], "resolved", True, None
 
 
@@ -581,13 +738,16 @@ def extract_cells(
             elif row_periods and column in numeric_columns:
                 geometry = "row_sequence"
                 periods = [row_periods[numeric_columns.index(column)]]
+            cell_period = periods[0] if len(set(periods)) == 1 else None
             numeric_text, markers = split_footnote_markers(raw)
             value, sign, reason = parse_number(numeric_text)
             footnote_content, footnote_missing, footnote_status, supported, footnote_reason = (
-                assess_footnotes(markers, definitions))
+                assess_footnotes(markers, definitions, scale=scale, period=cell_period,
+                                 currency=currency, row_label=label,
+                                 entity_scope=table.get("entity_scope"), raw=raw))
             status, cell_reason = "verified", None
             if periods:
-                period = periods[0] if len(set(periods)) == 1 else None
+                period = cell_period
                 if period is None:
                     status, cell_reason = "unresolved", "merged_period_header"
             else:

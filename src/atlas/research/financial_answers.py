@@ -234,7 +234,9 @@ class FinancialAnswerEngine:
                                                footnote_definitions_from_rows(rows))
             raw_markers = split_footnote_markers(binding.raw)[1]
             content, _missing, footnote_status, supported, footnote_reason = assess_footnotes(
-                raw_markers, definitions)
+                raw_markers, definitions, scale=binding.scale, period=binding.period,
+                currency=binding.currency, row_label=binding.row_label,
+                entity_scope=getattr(binding, "entity_scope", None), raw=binding.raw)
             binding_refs = list(getattr(binding, "footnotes", ()) or ())
             binding_content = [dict(entry) for entry in
                                (getattr(binding, "footnote_content", ()) or ())]

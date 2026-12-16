@@ -38,9 +38,17 @@ Anything else is `unresolved` with a reason: `dash_not_zero`, `empty_cell`, `unp
 * `footnote_content` carries only definitions whose marker matches this cell; a note attached to
   a different cell is not associated with it. A missing definition leaves
   `footnote_status = unresolved` and `interpretation_supported = false` rather than fabricating
-  text. Material or potentially material qualifiers (scope, basis, estimates, restatements,
-  exclusions and similar wording) leave `footnote_status = qualified` and block an unqualified
-  answer in the runtime answer path.
+  text. Qualifiers leave `footnote_status = qualified` and block an unqualified answer in the
+  runtime answer path: scope (include/exclude, except, discontinued or continuing operations,
+  segments versus consolidated, adjustments/reclassifications/policy changes), units and scale
+  (thousands/millions/billions, percentages, basis points, per-share amounts, currencies),
+  period (fiscal years, reporting dates, quarters, comparative periods, year-ended references),
+  accounting basis (GAAP, non-GAAP, adjusted, restated, as reported), measurement basis
+  (nominal, constant currency, inflation-adjusted), and pointer-only notes. A recognised
+  qualifier is allowed only when its compatibility with the cell's scale, period and currency
+  is established; unrecognised prose is never assumed immaterial and fails closed as
+  `footnote_qualification`. This is a conservative classification, not general semantic
+  understanding of filing prose.
 * When the stored extractor drops an empty row-label header cell, the header is realigned only
   if it is short by a leading label; other shape mismatches stay unresolved.
 

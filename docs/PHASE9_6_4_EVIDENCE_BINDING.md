@@ -27,9 +27,19 @@ from the stored table and rejects a binding that dropped or changed them. Any pr
 `footnote_unresolved`, `footnote_qualification` or `footnote_scope_change`.
 
 Certificates retain the original printed raw text with markers, the parsed value, the matched
-footnote content and interpretation-support status in `input_bindings`, and state in verification
-reports that source verification authenticates the printed cell and arithmetic, not the economic
-materiality of a footnote.
+footnote content and interpretation-support status in `input_bindings`. Source manifests derive
+the pinned raw text, value and footnote evidence from the stored source table and ingested rows,
+not from a caller-supplied binding's declared claims.
+
+Strict certificate verification reconstructs the evidence binding from the trusted snapshot
+instead of trusting declared content: printed cell text, row/column coordinates and row label,
+markers, associated footnote text and printed location, units/scale/currency, reporting period,
+parsed value, and source/table digests. A re-fingerprinted certificate or manifest with a forged
+or qualifying note therefore fails source verification. Arithmetic-only verification (no trusted
+snapshot) checks declared footnote content for internal consistency only and reports it as
+`declared_only_not_source_verified`; it never claims footnote authenticity, association,
+preservation or materiality as verified. Snapshot-verified footnote correspondence is reported as
+`snapshot_verified_association_and_content` and still does not establish economic materiality.
 
 ## Fault injection
 

@@ -44,6 +44,7 @@ def _synthetic_html(
     footnotes: tuple[tuple[str, str], ...] = (("a", NEUTRAL_NOTE),),
     extra_rows: tuple[tuple[str, str], ...] = (),
     footnote_location: str = "row",
+    unit_text: str = "($ in millions)",
 ) -> bytes:
     rows = [
         "<tr><td>Year ended December 31,</td><td>2023</td><td>2022</td></tr>",
@@ -63,7 +64,7 @@ def _synthetic_html(
 <body><p>{SYNTHETIC_MARK}</p>
 <p>Item 8. Financial Statements</p>
 <p>CONSOLIDATED STATEMENTS OF INCOME</p>
-<p>($ in millions)</p>
+<p>{unit_text}</p>
 <table>
 {''.join(rows)}
 </table>
@@ -77,11 +78,12 @@ def _ingest(
     footnotes: tuple[tuple[str, str], ...] = (("a", NEUTRAL_NOTE),),
     extra_rows: tuple[tuple[str, str], ...] = (),
     footnote_location: str = "row",
+    unit_text: str = "($ in millions)",
     path: str | Path = ":memory:",
     issuer: str = ISSUER,
 ) -> tuple[Database, bytes]:
     html = _synthetic_html(cell=cell, footnotes=footnotes, extra_rows=extra_rows,
-                           footnote_location=footnote_location)
+                           footnote_location=footnote_location, unit_text=unit_text)
     database = Database(path)
     database.migrate()
     now = iso(utcnow())
@@ -336,16 +338,22 @@ def test_certificate_retains_original_evidence_and_verification_scope() -> None:
     arithmetic = verify_payload(certificate)
     assert arithmetic["level"] == VerificationLevel.ARITHMETIC_VERIFIED.value
     assert arithmetic["semantic_status"]["footnote_qualification"]["status"] == (
+        "declared_only_not_source_verified")
+    assert arithmetic["semantic_status"]["footnote_qualification"]["status"] != (
         "supported_with_markers_preserved")
-    assert any("Footnote scope" in item for item in arithmetic["limitations"])
+    assert any("Footnote scope" in item and "does not independently verify" in item
+               for item in arithmetic["limitations"])
 
     manifest = build_source_manifest(database, [binding], generated_at="2024-01-01T00:00:00Z")
     evidence = TrustedEvidence(manifest=manifest, snapshots={ACCESSION: html})
     sourced = verify_payload(certificate, evidence=evidence)
     assert sourced["level"] == VerificationLevel.SOURCE_VERIFIED.value, sourced["reasons"]
-    assert sourced["semantic_status"]["footnote_qualification"]["status"] == (
-        "supported_with_markers_preserved")
-    assert any("Footnote scope" in item for item in sourced["limitations"])
+    qualification = sourced["semantic_status"]["footnote_qualification"]
+    assert qualification["status"] == "snapshot_verified_association_and_content"
+    assert qualification["evidence"] == [{
+        "marker": "a", "text": NEUTRAL_NOTE, "location": "table_row:3"}]
+    assert any("Footnote scope" in item and "independently reconstructed" in item
+               for item in sourced["limitations"])
 
     stripped = copy.deepcopy(certificate)
     stripped["input_bindings"][0].pop("footnotes")
@@ -355,6 +363,286 @@ def test_certificate_retains_original_evidence_and_verification_scope() -> None:
     invalid = verify_payload(stripped)
     assert invalid["level"] == VerificationLevel.INVALID.value
     assert any("footnote_references" in reason for reason in invalid["reasons"])
+
+
+@pytest.mark.parametrize("note", [
+    "Amounts are stated in millions.",
+    "Amounts are expressed as percentages.",
+    "Amounts are presented on a per-share basis.",
+])
+def test_footnote_changing_unit_or_scale_blocks_unqualified_answer(note: str) -> None:
+    # Table is printed in thousands, so a note that says millions (or another unit) conflicts.
+    database, _html = _ingest(
+        unit_text="($ in thousands)",
+        footnotes=(("a", note),),
+    )
+    cell, _binding, answer = _answer(database)
+    assert cell.scale == 3
+    assert cell.footnote_status == "qualified"
+    assert cell.interpretation_supported is False
+    assert answer["outcome"] == "abstained"
+    assert answer["reason"] == "footnote_qualification"
+    assert cell.footnote_content == [{"marker": "a", "text": note}]
+
+
+def test_footnote_with_compatible_unit_does_not_block_answer() -> None:
+    database, _html = _ingest(
+        unit_text="($ in thousands)",
+        cell="21,690 (a)",
+        footnotes=(("a", "Stated in units of thousands of U.S. dollars."),),
+    )
+    cell, _binding, answer = _answer(database)
+    assert cell.footnote_status == "resolved"
+    assert answer["outcome"] == "answered"
+    assert answer["value"] == "21690.00"
+
+
+@pytest.mark.parametrize("note", [
+    "Amounts relate to the year ended December 31, 2022.",
+    "Amounts are for the three months ended December 31, 2023.",
+    "Amounts are presented on a comparative basis.",
+])
+def test_footnote_changing_period_blocks_unqualified_answer(note: str) -> None:
+    database, _html = _ingest(cell="21,690 (a)", footnotes=(("a", note),))
+    cell, _binding, answer = _answer(database)
+    assert cell.footnote_status == "qualified"
+    assert cell.interpretation_supported is False
+    assert answer["outcome"] == "abstained"
+    assert answer["reason"] == "footnote_qualification"
+
+
+def test_footnote_with_compatible_period_does_not_block_answer() -> None:
+    database, _html = _ingest(
+        cell="21,690 (a)",
+        footnotes=(("a", "Amounts are for the year ended December 31, 2023."),),
+    )
+    cell, _binding, answer = _answer(database)
+    assert cell.footnote_status == "resolved"
+    assert answer["outcome"] == "answered"
+    assert answer["value"] == "21690.00"
+
+
+@pytest.mark.parametrize("note", [
+    "Amounts exclude the disposal group.",
+    "Exclusion of intercompany balances.",
+    "Amounts include discontinued operations.",
+    "Included amounts relate to continuing operations.",
+    "Amounts other than those shown elsewhere.",
+    "Except for the disposal group.",
+    "Amounts reflect adjustments and reclassifications.",
+    "Accounting policy changes affect this line.",
+    "Includes only the North America segment.",
+    "Consolidated only; not including subsidiaries.",
+])
+def test_footnote_scope_inclusion_and_exclusion_qualifiers_are_refused(note: str) -> None:
+    database, _html = _ingest(cell="21,690 (a)", footnotes=(("a", note),))
+    cell, _binding, answer = _answer(database)
+    assert cell.footnote_status == "qualified"
+    assert cell.interpretation_supported is False
+    assert answer["outcome"] == "abstained"
+    assert answer["reason"] == "footnote_scope_change"
+
+
+@pytest.mark.parametrize("note", [
+    "Factory closure costs affect future results.",
+    "Management expects this trend to continue.",
+    "Reflects the adoption of ASU 2023-01.",
+    "Equity method investment balances.",
+    "Nominal dollars.",
+    "Constant currency presentation.",
+    "Inflation-adjusted amounts.",
+    "Non-GAAP measure.",
+    "Restated for the current presentation.",
+    "Reported as adjusted for one item.",
+    "Prepared in accordance with U.S. GAAP.",
+])
+def test_unclassified_or_material_footnote_prose_is_refused(note: str) -> None:
+    database, _html = _ingest(cell="21,690 (a)", footnotes=(("a", note),))
+    cell, _binding, answer = _answer(database)
+    assert cell.footnote_status == "qualified"
+    assert cell.interpretation_supported is False
+    assert answer["outcome"] == "abstained"
+    assert answer["reason"] in {"footnote_qualification", "footnote_scope_change"}
+
+
+def test_footnote_pointer_only_is_unresolved() -> None:
+    database, _html = _ingest(
+        cell="21,690 (a)",
+        footnotes=(("a", "See the notes to the consolidated financial statements."),),
+    )
+    cell, _binding, answer = _answer(database)
+    assert cell.footnote_status == "unresolved"
+    assert answer["outcome"] == "abstained"
+    assert answer["reason"] == "footnote_unresolved"
+
+
+def test_incorrect_footnote_association_is_not_fabricated_or_accepted() -> None:
+    database, _html = _ingest(
+        cell="21,690 (a)",
+        footnotes=(("b", SCOPE_NOTE),),
+    )
+    cell, _binding, answer = _answer(database)
+    assert cell.footnotes == ["a"]
+    assert cell.footnote_missing == ["a"]
+    assert cell.footnote_content == []
+    assert cell.footnote_status == "unresolved"
+    assert answer["outcome"] == "abstained"
+    assert answer["reason"] == "footnote_unresolved"
+
+    import dataclasses
+
+    database2, _html2 = _ingest(cell="21,690 (a)")
+    cell2, binding2, _answer2 = _answer(database2)
+    assert cell2.footnote_content == [{"marker": "a", "text": NEUTRAL_NOTE}]
+    tampered = dataclasses.replace(
+        binding2,
+        footnote_content=(({"marker": "a", "text": SCOPE_NOTE}),),
+        footnote_status="resolved",
+        interpretation_supported=True,
+    )
+    refused = FinancialAnswerEngine(KnowledgeEngine(database2)).lookup_bound(tampered, CUTOFF)
+    assert refused["outcome"] == "abstained"
+    assert refused["reason"] in {"input_unverified", "footnote_scope_change"}
+
+
+def _certificate_for(database: Database, binding: object, answer: dict) -> dict:
+    document = database.query_one(
+        "SELECT sha256, primary_document_url, form_type FROM knowledge_document "
+        "WHERE document_id = ?", (binding.document_id,))
+    return build_certificate(
+        research_question="What was synthetic gross profit in 2023?",
+        answer=answer, bindings=[binding], cutoff=CUTOFF,
+        source_documents={binding.document_id: dict(document)},
+        issuer_identity={"cik": "0000000001", "issuer_name": "Synthetic Footnote Fixture Corp"},
+    )
+
+
+def _resign(payload: dict) -> dict:
+    body = {key: value for key, value in payload.items() if key != "certificate_fingerprint"}
+    payload["certificate_fingerprint"] = fingerprint(body)
+    return payload
+
+
+def test_re_fingerprinted_certificate_with_scope_or_unit_note_is_refused() -> None:
+    database, html = _ingest(cell="21,690 (a)")
+    _cell, binding, answer = _answer(database)
+    certificate = _certificate_for(database, binding, answer)
+    manifest = build_source_manifest(database, [binding], generated_at="2024-01-01T00:00:00Z")
+    evidence = TrustedEvidence(manifest=manifest, snapshots={ACCESSION: html})
+
+    for forged_note in (SCOPE_NOTE, "Amounts are stated in thousands.",
+                        "Amounts relate to the year ended December 31, 2022."):
+        forged = copy.deepcopy(certificate)
+        forged["input_bindings"][0]["footnote_content"] = [
+            {"marker": "a", "text": forged_note}]
+        forged["input_bindings"][0]["footnote_status"] = "resolved"
+        forged["input_bindings"][0]["interpretation_supported"] = True
+        _resign(forged)
+        arithmetic = verify_payload(forged)
+        assert arithmetic["level"] == VerificationLevel.INVALID.value, (
+            forged_note, arithmetic["reasons"])
+        assert any("footnote_interpretation_supported" in reason
+                   for reason in arithmetic["reasons"])
+        strict = verify_payload(forged, evidence=evidence)
+        assert strict["level"] == VerificationLevel.INVALID.value
+
+
+def test_certificate_tampered_with_neutral_note_fails_snapshot_reconstruction() -> None:
+    database, html = _ingest(cell="21,690 (a)")
+    _cell, binding, answer = _answer(database)
+    certificate = _certificate_for(database, binding, answer)
+    manifest = build_source_manifest(database, [binding], generated_at="2024-01-01T00:00:00Z")
+    evidence = TrustedEvidence(manifest=manifest, snapshots={ACCESSION: html})
+    replacement_note = "Reported on the consolidated basis."
+
+    forged = copy.deepcopy(certificate)
+    forged["input_bindings"][0]["footnote_content"] = [
+        {"marker": "a", "text": replacement_note}]
+    forged["input_bindings"][0]["footnote_status"] = "resolved"
+    forged["input_bindings"][0]["interpretation_supported"] = True
+    _resign(forged)
+
+    arithmetic = verify_payload(forged)
+    assert arithmetic["level"] == VerificationLevel.ARITHMETIC_VERIFIED.value
+    assert arithmetic["semantic_status"]["footnote_qualification"]["status"] == (
+        "declared_only_not_source_verified")
+
+    strict = verify_payload(forged, evidence=evidence)
+    assert strict["level"] == VerificationLevel.INVALID.value
+    assert any("manifest_footnote_content" in reason for reason in strict["reasons"])
+
+    # Even when the manifest is also forged to agree with the certificate, the trusted snapshot
+    # independently reconstructs the real note and rejects the binding.
+    forged_manifest = copy.deepcopy(manifest)
+    manifest_cell = next(iter(forged_manifest["documents"].values()))["cells"][0]
+    manifest_cell["footnote_content"] = [{"marker": "a", "text": replacement_note}]
+    forged_evidence = TrustedEvidence(manifest=forged_manifest,
+                                      snapshots={ACCESSION: html})
+    snapshot_check = verify_payload(forged, evidence=forged_evidence)
+    assert snapshot_check["level"] == VerificationLevel.INVALID.value
+    assert any("source_footnote_content" in reason
+               for reason in snapshot_check["reasons"])
+
+
+def test_manifest_built_from_tampered_binding_pins_stored_source_evidence() -> None:
+    import dataclasses
+
+    database, html = _ingest(cell="21,690 (a)")
+    _cell, binding, answer = _answer(database)
+    certificate = _certificate_for(database, binding, answer)
+    tampered = dataclasses.replace(
+        binding,
+        footnote_content=(({"marker": "a", "text": SCOPE_NOTE}),),
+        footnote_status="resolved",
+        interpretation_supported=True,
+    )
+    manifest = build_source_manifest(database, [tampered],
+                                     generated_at="2024-01-01T00:00:00Z")
+    pinned = next(iter(manifest["documents"].values()))["cells"][0]
+    assert pinned["raw"] == "21,690 (a)"
+    assert pinned["footnote_content"] == [{"marker": "a", "text": NEUTRAL_NOTE}]
+    assert pinned["footnote_status"] == "resolved"
+    assert pinned["interpretation_supported"] is True
+
+    forged = copy.deepcopy(certificate)
+    forged["input_bindings"][0]["footnote_content"] = [
+        {"marker": "a", "text": SCOPE_NOTE}]
+    _resign(forged)
+    evidence = TrustedEvidence(manifest=manifest, snapshots={ACCESSION: html})
+    report = verify_payload(forged, evidence=evidence)
+    assert report["level"] != VerificationLevel.SOURCE_VERIFIED.value
+    assert report["level"] == VerificationLevel.INVALID.value
+
+
+def test_arithmetic_only_does_not_claim_footnote_authenticity_or_preservation() -> None:
+    database, html = _ingest(cell="21,690 (a)")
+    _cell, binding, answer = _answer(database)
+    certificate = _certificate_for(database, binding, answer)
+    arithmetic = verify_payload(certificate)
+    assert arithmetic["level"] == VerificationLevel.ARITHMETIC_VERIFIED.value
+    footnote_status = arithmetic["semantic_status"]["footnote_qualification"]
+    assert footnote_status["status"] == "declared_only_not_source_verified"
+    assert footnote_status["status"] not in {
+        "supported_with_markers_preserved", "snapshot_verified_association_and_content"}
+    assert any("does not independently verify" in item for item in arithmetic["limitations"])
+
+    # Removing the marker and footnote fields cannot make arithmetic-only verification claim
+    # preservation; strict source verification still rejects the altered raw cell.
+    stripped = copy.deepcopy(certificate)
+    stripped["input_bindings"][0]["raw"] = "21,690"
+    stripped["input_bindings"][0].pop("footnotes")
+    stripped["input_bindings"][0].pop("footnote_content")
+    stripped["input_bindings"][0].pop("footnote_status")
+    stripped["input_bindings"][0].pop("interpretation_supported")
+    stripped["input_bindings"][0].pop("interpretation_reason")
+    _resign(stripped)
+    stripped_arithmetic = verify_payload(stripped)
+    assert stripped_arithmetic["level"] == VerificationLevel.ARITHMETIC_VERIFIED.value
+    assert "footnote_qualification" not in stripped_arithmetic["semantic_status"]
+    manifest = build_source_manifest(database, [binding], generated_at="2024-01-01T00:00:00Z")
+    evidence = TrustedEvidence(manifest=manifest, snapshots={ACCESSION: html})
+    stripped_strict = verify_payload(stripped, evidence=evidence)
+    assert stripped_strict["level"] == VerificationLevel.INVALID.value
 
 
 def test_api_preserves_footnotes_and_refuses_qualifier(tmp_path) -> None:
