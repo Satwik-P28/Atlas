@@ -746,10 +746,18 @@ def issuer_metrics(
     if "net_income" in metrics and "equity" in metrics and metrics["equity"]["value"]:
         derived("roe", "Return on equity", "net_income", "equity")
 
-    # Total debt is resolved with explicit coverage, overlap and lease policies. A refused
-    # resolution never produces a total_debt or EV metric.
+    # Total debt is resolved with explicit coverage, overlap and lease policies. The
+    # kernel selects one provenance fact per concept, so debt resolution receives every
+    # available filing vintage at the period and chooses one comparable accession. A
+    # refused resolution never produces a total_debt or EV metric.
+    debt_facts = kernel.candidate_facts(
+        issuer["issuer_id"],
+        as_of=instant,
+        mode=resolved_mode,
+        concepts=list(DEBT_CONCEPT_KEYS),
+    )
     debt_resolution = resolve_total_debt(
-        facts, period_end=reference_end, contradictions=result.contradictions
+        debt_facts, period_end=reference_end, contradictions=result.contradictions
     )
     if debt_resolution["status"] == "resolved":
         total_debt = Decimal(str(debt_resolution["value_exact"]))

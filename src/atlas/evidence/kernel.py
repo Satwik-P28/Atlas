@@ -605,6 +605,64 @@ class EvidenceKernel:
             truncated=truncated,
         )
 
+    def candidate_facts(
+        self,
+        entity_id: str,
+        *,
+        as_of: datetime | str,
+        mode: AsOfMode | str = AsOfMode.PUBLIC_AVAILABLE,
+        concepts: Sequence[str] | None = None,
+        period_end: str | None = None,
+    ) -> list[SelectedFact]:
+        """Return every available version at a period, not only the selected one.
+
+        ``as_of`` still enforces the same point-in-time cutoff as :meth:`as_of`, but
+        this method keeps all filing vintages at the lowest basis tier so a caller can
+        resolve a comparable set from one accession instead of mixing the earliest
+        provenance of each concept across filings.
+        """
+        resolved_mode = mode if isinstance(mode, AsOfMode) else AsOfMode(str(mode))
+        ts = iso(to_utc(as_of))
+        column = resolved_mode.column
+        wanted = self._resolve_concept_filter(concepts, None, True) if concepts else None
+        clauses = ["entity_id = ?", f"{column} IS NOT NULL", f"{column} <= ?"]
+        params: list[Any] = [entity_id, ts]
+        if period_end is not None:
+            clauses.append("period_end = ?")
+            params.append(str(period_end))
+        if wanted:
+            clauses.append(f"concept IN ({', '.join('?' for _ in wanted)})")
+            params.extend(wanted)
+        rows = self.db.query(
+            f"{_SELECT_SQL} WHERE " + " AND ".join(clauses),
+            params,
+        )
+        records = [EvidenceRecord.from_row(row) for row in rows]
+        tiers: dict[tuple[str, str, str, str], int] = {}
+        for record in records:
+            key = (record.concept, record.period_start or "", record.period_end or "", record.unit)
+            tier = basis_tier(record.derivation_kind)
+            if key not in tiers or tier < tiers[key]:
+                tiers[key] = tier
+        facts = [
+            self._fact_from_record(record, revisions=0, superseded=[], flags=[])
+            for record in records
+            if basis_tier(record.derivation_kind)
+            == tiers[(record.concept, record.period_start or "", record.period_end or "", record.unit)]
+        ]
+        facts.sort(
+            key=lambda f: (
+                f.period_end or "",
+                f.period_start or "",
+                f.concept,
+                f.unit,
+                f.accession_number or "",
+                f.availability_time or "",
+                f.evidence_id,
+            )
+        )
+        return facts
+
     def _resolve_concept_filter(
         self,
         concepts: Sequence[str] | None,

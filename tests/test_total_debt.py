@@ -5,6 +5,8 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import subprocess
+import sys
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -28,6 +30,7 @@ from atlas.ingestion.sec_sync import (
 from atlas.market.bars import Bar, BarStore
 from atlas.mcp.server import AtlasMCPServer, MCPServerConfig
 from atlas.research.certificate_verify import verify_payload
+from atlas.research.equity import EquityResearchService
 from atlas.storage.db import Database
 from atlas.storage.sources import SourceRegistry, ensure_default_sources
 from atlas.terminal.api import create_app
@@ -278,6 +281,122 @@ def test_ambiguous_lease_liability_coverage_is_refused_or_excluded_by_policy() -
     assert lease_excluded["operating_lease_liability"]["included"] is False
 
 
+def test_multiple_filing_vintages_select_latest_complete_accession() -> None:
+    def vintage(
+        accession: str,
+        availability: str,
+        long_term_total: str,
+        commercial_paper: str,
+        *,
+        form_type: str = "10-Q",
+    ) -> list[dict]:
+        facts = [
+            _fact(
+                "long_term_debt_total",
+                long_term_total,
+                period_end="2024-09-28",
+                accession=accession,
+                availability=availability,
+                source_concept="us-gaap:LongTermDebt",
+            ),
+            _fact(
+                "commercial_paper",
+                commercial_paper,
+                period_end="2024-09-28",
+                accession=accession,
+                availability=availability,
+                source_concept="us-gaap:CommercialPaper",
+            ),
+            _fact(
+                "long_term_debt",
+                "85750000000",
+                period_end="2024-09-28",
+                accession=accession,
+                availability=availability,
+                source_concept="us-gaap:LongTermDebtNoncurrent",
+            ),
+            _fact(
+                "long_term_debt_current",
+                "10912000000",
+                period_end="2024-09-28",
+                accession=accession,
+                availability=availability,
+                source_concept="us-gaap:LongTermDebtCurrent",
+            ),
+        ]
+        for fact in facts:
+            fact["form_type"] = form_type
+        return facts
+
+    facts = (
+        vintage(
+            "0000320193-24-000123",
+            "2024-11-01T10:01:36Z",
+            "96662000000",
+            "9967000000",
+            form_type="10-K",
+        )
+        + vintage(
+            "0000320193-25-000008",
+            "2025-01-31T11:01:27Z",
+            "96700000000",
+            "9967000000",
+        )
+        + vintage(
+            "0000320193-25-000057",
+            "2025-05-02T10:00:46Z",
+            "96700000000",
+            "9967000000",
+        )
+        # A later accession with only one component must not displace a complete vintage.
+        + [
+            _fact(
+                "long_term_debt_total",
+                "96700000000",
+                period_end="2024-09-28",
+                accession="0000320193-25-000073",
+                availability="2025-08-01T10:00:42Z",
+                source_concept="us-gaap:LongTermDebt",
+            )
+        ]
+    )
+    resolution = resolve_total_debt(facts, period_end="2024-09-28")
+    assert resolution["status"] == "resolved"
+    assert resolution["value_exact"] == "106667000000"
+    assert _components(resolution) == [
+        ("long_term_debt_total", "us-gaap:LongTermDebt", "96700000000"),
+        ("commercial_paper", "us-gaap:CommercialPaper", "9967000000"),
+    ]
+    assert {item["accession_number"] for item in resolution["components"]} == {
+        "0000320193-25-000057"
+    }
+    assert {item["accession_number"] for item in resolution["excluded"]} == {
+        "0000320193-25-000057"
+    }
+
+    incomplete = resolve_total_debt(
+        [
+            _fact(
+                "long_term_debt_total",
+                "100000000",
+                period_end="2024-09-28",
+                accession="ACC-A",
+                source_concept="us-gaap:LongTermDebt",
+            ),
+            _fact(
+                "commercial_paper",
+                "10000000",
+                period_end="2024-09-28",
+                accession="ACC-B",
+                source_concept="us-gaap:CommercialPaper",
+            ),
+        ],
+        period_end="2024-09-28",
+    )
+    assert incomplete["status"] == "refused"
+    assert incomplete["refusal"]["code"] == "incompatible_operands"
+
+
 def test_conflicting_reported_aggregates_are_refused() -> None:
     facts = [
         _fact(
@@ -443,6 +562,110 @@ def googl_db(tmp_path_factory) -> Path:
     )
     db.close()
     return path
+
+
+@pytest.fixture(scope="module")
+def aapl_db(tmp_path_factory) -> Path:
+    path = tmp_path_factory.mktemp("atl-fix-003-aapl") / "aapl.db"
+    db = Database(path)
+    db.migrate()
+    ensure_default_sources(db)
+    folder = ROOT / "fixtures" / "sec"
+    submissions, facts, _, _ = load_fixture_payloads(folder, "0000320193")
+    facts_body = json.dumps(facts, separators=(",", ":"), sort_keys=True).encode()
+    submissions_doc, facts_doc = register_fixture_documents(
+        db, folder, "0000320193", companyfacts_body=facts_body
+    )
+    report = SecIngestor(db).sync_payloads(
+        "0000320193",
+        submissions_payload=submissions,
+        companyfacts_payload=facts,
+        submissions_doc_id=submissions_doc,
+        companyfacts_doc_id=facts_doc,
+        observed_at="2025-07-01T00:00:00Z",
+    )
+    assert report.issuer_id == "ISS-CIK0000320193"
+    db.close()
+    return path
+
+
+def test_aapl_clean_install_package_resolves_same_vintage_total_debt(aapl_db: Path) -> None:
+    db = Database(aapl_db)
+    try:
+        metrics = get_issuer_metrics(db, "ISS-CIK0000320193", as_of="2025-06-30")
+        assert metrics["period_end"] == "2024-09-28"
+        debt = metrics["debt"]
+        assert debt["status"] == "resolved"
+        assert debt["value_exact"] == "106667000000"
+        assert _components(debt) == [
+            ("long_term_debt_total", "us-gaap:LongTermDebt", "96700000000"),
+            ("commercial_paper", "us-gaap:CommercialPaper", "9967000000"),
+        ]
+        assert {item["accession_number"] for item in debt["components"]} == {
+            "0000320193-25-000057"
+        }
+        defaults = defaults_from_metrics(metrics)
+        assert defaults["debt"] == 106667000000.0
+        package = EquityResearchService(db).create_package("AAPL", as_of="2025-06-30")
+        assert package["reproducibility"] == "computationally_reproducible"
+    finally:
+        db.close()
+
+
+@pytest.fixture(scope="module")
+def jpm_cost_db(tmp_path_factory) -> Path:
+    path = tmp_path_factory.mktemp("atl-fix-003-jpm-cost") / "phase9.db"
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "scripts" / "build_phase9_db.py"),
+            "--db",
+            str(path),
+            "--force",
+            "--tickers",
+            "JPM,COST",
+        ],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    return path
+
+
+def test_valuation_defaults_returns_200_when_debt_coverage_is_unresolved(
+    jpm_cost_db: Path,
+) -> None:
+    client = TestClient(create_app(jpm_cost_db))
+    expected = {
+        "ISS-CIK0000909832": "period_mismatch",
+        "ISS-CIK0000019617": "missing_input",
+    }
+    for issuer_id, refusal_code in expected.items():
+        response = client.get(
+            f"/api/valuation/defaults/{issuer_id}", params={"mode": "public_available"}
+        )
+        assert response.status_code == 200, response.text
+        payload = response.json()
+        assert payload["defaults"]["debt"] == 0.0
+        assert "total_debt" not in payload["defaults"]["provenance"]
+        assert any(
+            "Total debt coverage is unresolved" in note and refusal_code in note
+            for note in payload["notes"]
+        )
+        debt = client.get(
+            f"/api/companies/{issuer_id}/debt", params={"mode": "public_available"}
+        )
+        assert debt.status_code == 200
+        assert debt.json()["status"] == "refused"
+        assert debt.json()["refusal"]["code"] == refusal_code
+        db = Database(jpm_cost_db, create=False)
+        try:
+            metrics = get_issuer_metrics(db, issuer_id, mode="public_available")
+        finally:
+            db.close()
+        with pytest.raises(MissingDataError) as caught:
+            defaults_from_metrics(metrics)
+        assert caught.value.code == refusal_code
 
 
 def _seed_unresolved_issuer(path: Path) -> str:

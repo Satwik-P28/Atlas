@@ -42,8 +42,14 @@ def debt_summary(
             and fact.period_start is None
         ]
         target = max(candidates) if candidates else None
+    debt_facts = kernel.candidate_facts(
+        issuer["issuer_id"],
+        as_of=instant,
+        mode=resolved_mode,
+        concepts=list(DEBT_CONCEPT_KEYS),
+    )
     resolution = resolve_total_debt(
-        result.facts, period_end=target, contradictions=result.contradictions
+        debt_facts, period_end=target, contradictions=result.contradictions
     )
     payload = dict(resolution)
     payload.update(

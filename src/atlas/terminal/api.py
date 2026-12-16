@@ -1613,7 +1613,27 @@ def create_app(db_path: str | Path | None = None, *, web_dist: str | Path | None
         from .metric_store import get_issuer_metrics
 
         metrics = get_issuer_metrics(db, issuer["issuer_id"], as_of=as_of, mode=mode)
-        defaults = fec_valuation.defaults_from_metrics(metrics)
+        debt_resolution = metrics.get("debt")
+        debt_unresolved = (
+            isinstance(debt_resolution, dict)
+            and debt_resolution.get("status") == "refused"
+        ) or "total_debt" not in metrics.get("metrics", {})
+        defaults = fec_valuation.defaults_from_metrics(
+            metrics, allow_unresolved_debt=True
+        )
+        notes = [
+            "Revenue, margin, capex, cash and shares are evidence-linked defaults; debt is "
+            "evidence-linked when total-debt coverage resolves.",
+            "WACC, tax, D&A and working-capital assumptions remain explicit user assumptions.",
+        ]
+        if debt_unresolved:
+            refusal = (debt_resolution or {}).get("refusal") or {}
+            notes.append(
+                "Total debt coverage is unresolved "
+                f"({refusal.get('code') or 'missing_input'}); the debt default is 0 and is "
+                "not evidence-linked. Supply debt explicitly or inspect the debt endpoint "
+                "for the refusal detail."
+            )
         return {
             "issuer": {"issuer_id": issuer["issuer_id"], "legal_name": issuer["legal_name"]},
             "defaults": defaults,
@@ -1622,10 +1642,7 @@ def create_app(db_path: str | Path | None = None, *, web_dist: str | Path | None
             "price": metrics.get("price"),
             "price_as_of": metrics.get("price_as_of"),
             "schema": fec_valuation.VALUATION_SCHEMA,
-            "notes": [
-                "Revenue, margin, capex, cash, debt and shares are evidence-linked defaults.",
-                "WACC, tax, D&A and working-capital assumptions remain explicit user assumptions.",
-            ],
+            "notes": notes,
         }
 
     @app.post("/api/valuation/dcf", tags=["valuation"])

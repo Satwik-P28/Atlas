@@ -202,8 +202,17 @@ def _inputs(assumptions: dict[str, Any], metrics: dict[str, Any]) -> dict[str, A
     }
 
 
-def defaults_from_metrics(metrics: dict[str, Any]) -> dict[str, Any]:
-    """Derive editable defaults from evidenced history, labelling every assumption."""
+def defaults_from_metrics(
+    metrics: dict[str, Any],
+    *,
+    allow_unresolved_debt: bool = False,
+) -> dict[str, Any]:
+    """Derive editable defaults from evidenced history, labelling every assumption.
+
+    ``allow_unresolved_debt`` is used only by the editable defaults endpoint: when total
+    debt coverage is unresolved it returns a zero debt assumption instead of failing the
+    whole defaults response. DCF execution keeps the strict default and refuses.
+    """
     values = metrics.get("metrics", {})
     revenue = values.get("revenue", {}).get("value")
     if revenue is None:
@@ -214,22 +223,25 @@ def defaults_from_metrics(metrics: dict[str, Any]) -> dict[str, Any]:
     cash = values.get("cash_and_equivalents", {}).get("value")
     debt = values.get("total_debt", {}).get("value")
     if debt is None:
-        from ..core.debt import refusal_error
+        if allow_unresolved_debt:
+            debt = 0.0
+        else:
+            from ..core.debt import refusal_error
 
-        debt_resolution = metrics.get("debt")
-        if isinstance(debt_resolution, dict):
-            raise refusal_error(
-                debt_resolution,
-                issuer=metrics.get("issuer", {}).get("issuer_id"),
+            debt_resolution = metrics.get("debt")
+            if isinstance(debt_resolution, dict):
+                raise refusal_error(
+                    debt_resolution,
+                    issuer=metrics.get("issuer", {}).get("issuer_id"),
+                )
+            from ..core.errors import MissingDataError
+
+            error = MissingDataError(
+                "total debt evidence is missing; valuation refuses rather than assume zero debt",
+                refusal_code="missing_input",
             )
-        from ..core.errors import MissingDataError
-
-        error = MissingDataError(
-            "total debt evidence is missing; valuation refuses rather than assume zero debt",
-            refusal_code="missing_input",
-        )
-        error.code = "missing_input"
-        raise error
+            error.code = "missing_input"
+            raise error
     shares = values.get("shares_outstanding", {}).get("value")
     shares_provenance: dict[str, Any] | None = None
     if shares:

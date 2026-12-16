@@ -446,6 +446,90 @@ def resolve_total_debt(
             context={"unit": unit, "supported_units": ["USD"]},
         )
 
+    # A filing vintage is one accession. When several vintages report the same period
+    # (for example a later comparative filing repeating prior-year figures), resolve each
+    # vintage separately and use the latest available vintage that supports a complete,
+    # comparable, non-overlapping set. A vintage that cannot justify its components is
+    # never mixed with another vintage.
+    accessions = sorted(
+        {
+            str(_field(f, "accession_number"))
+            for f in facts_at_period
+            if _field(f, "accession_number")
+        }
+    )
+    if len(accessions) > 1 and all(_field(f, "accession_number") for f in facts_at_period):
+        other_periods = [
+            f for f in relevant if str(_field(f, "period_end") or "") != target
+        ]
+        resolved_vintages: list[tuple[tuple[str, str], dict[str, Any]]] = []
+        vintage_refusals: list[dict[str, Any]] = []
+        for accession in accessions:
+            group = [
+                f
+                for f in facts_at_period
+                if str(_field(f, "accession_number")) == accession
+            ]
+            resolution = resolve_total_debt(
+                group + other_periods,
+                period_end=target,
+                contradictions=contradictions,
+            )
+            if resolution["status"] == "resolved":
+                latest_availability = max(
+                    str(_field(f, "availability_time") or "") for f in group
+                )
+                resolved_vintages.append(((latest_availability, accession), resolution))
+            else:
+                refusal = resolution.get("refusal") or {}
+                vintage_refusals.append(
+                    {
+                        "accession_number": accession,
+                        "latest_availability": max(
+                            str(_field(f, "availability_time") or "") for f in group
+                        ),
+                        "refusal_code": refusal.get("code"),
+                        "missing_role": (refusal.get("context") or {}).get("missing_role"),
+                        "reason": refusal.get("reason"),
+                        "resolution": resolution,
+                    }
+                )
+        if resolved_vintages:
+            resolved_vintages.sort(key=lambda item: item[0])
+            return resolved_vintages[-1][1]
+        if vintage_refusals:
+            codes = {item["refusal_code"] for item in vintage_refusals}
+            missing_roles = {item["missing_role"] for item in vintage_refusals}
+            if len(codes) == 1 and len(missing_roles) == 1:
+                latest = max(
+                    vintage_refusals,
+                    key=lambda item: (item["latest_availability"], item["accession_number"]),
+                )
+                payload = dict(latest["resolution"])
+                refusal = dict(payload.get("refusal") or {})
+                context = dict(refusal.get("context") or {})
+                context["accessions"] = accessions
+                refusal["context"] = context
+                payload["refusal"] = refusal
+                return payload
+        return _refusal(
+            "incompatible_operands",
+            "no single filing vintage supports a complete, comparable, non-overlapping "
+            "total-debt set",
+            period_end=target,
+            context={
+                "accessions": accessions,
+                "vintages": [
+                    {
+                        "accession_number": item["accession_number"],
+                        "refusal_code": item["refusal_code"],
+                        "reason": item["reason"],
+                    }
+                    for item in vintage_refusals
+                ],
+            },
+        )
+
     # Deduplicate same-concept facts and refuse distinct values for one role.
     grouped: dict[str, list[Any]] = {}
     for fact in facts_at_period:
