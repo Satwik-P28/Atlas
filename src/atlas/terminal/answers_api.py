@@ -178,6 +178,16 @@ def register_answer_routes(app: Any, get_db: Callable[..., Any]) -> None:
             "value": binding.value, "source_table_sha256": binding.source_table_sha256,
             "rights": binding.rights, "rationale": binding.rationale,
         }
+        footnote_refs = list(getattr(binding, "footnotes", ()) or ())
+        if footnote_refs:
+            evidence.update({
+                "footnotes": footnote_refs,
+                "footnote_content": [dict(entry) for entry in
+                                     (getattr(binding, "footnote_content", ()) or ())],
+                "footnote_status": getattr(binding, "footnote_status", None),
+                "interpretation_supported": getattr(binding, "interpretation_supported", None),
+                "interpretation_reason": getattr(binding, "interpretation_reason", None),
+            })
         return {
             **header,
             "answer": answer,

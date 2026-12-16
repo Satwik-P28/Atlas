@@ -126,7 +126,7 @@ def build_certificate(
         is_estimated = precision not in {"exact", "date"}
         if is_estimated:
             estimated_availability.append(str(data["document_id"]))
-        input_bindings.append({
+        binding_payload = {
             "issuer_id": data["issuer_id"],
             "concept": data.get("concept"),
             "document_id": data["document_id"],
@@ -154,7 +154,18 @@ def build_certificate(
             "rights": data.get("rights"),
             "resolver_version": data.get("resolver_version"),
             "rationale": data.get("rationale"),
-        })
+        }
+        footnote_refs = [str(marker) for marker in (data.get("footnotes") or ())]
+        if footnote_refs:
+            binding_payload.update({
+                "footnotes": footnote_refs,
+                "footnote_content": [dict(entry) for entry in
+                                     (data.get("footnote_content") or ())],
+                "footnote_status": data.get("footnote_status"),
+                "interpretation_supported": data.get("interpretation_supported"),
+                "interpretation_reason": data.get("interpretation_reason"),
+            })
+        input_bindings.append(binding_payload)
         sources.append({
             "document_id": data["document_id"],
             "accession": data["accession"],

@@ -8,7 +8,8 @@ the exact source cell, the arithmetic, an independent check, or a refusal with a
 
 **0:08 — ask.** Answer certificates → company *Atlas Demonstration Industries* → concept
 *gross profit* → period `2023` → **Resolve answer**. "21,690. One cell. Statement, accession,
-table and unit ids, raw text `21,690`, currency USD, scale 10^6."
+table and unit ids, raw text `21,690 (a)` with its footnote marker and note preserved, currency
+USD, scale 10^6."
 
 **0:22 — cite.** Point at *Row* / *Column* / *Accession*. "This is the citation, not a footnote:
 the value is that cell or nothing."
