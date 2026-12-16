@@ -1592,6 +1592,236 @@ def test_debt_certificate_verifier_rejects_role_scope_and_excluded_tampering(
     )
 
 
+def _excluded_debt_component(
+    concept: str,
+    source_concept: str,
+    role: str,
+    value: str,
+    *,
+    evidence_id: str,
+    period_end: str = GOOGL_PERIOD,
+    unit: str = "USD",
+    currency: str = "USD",
+    accession: str = "0001652044-21-000010",
+) -> dict:
+    return {
+        "concept": concept,
+        "source_concept": source_concept,
+        "value": value,
+        "value_exact": value,
+        "unit": unit,
+        "currency": currency,
+        "period_end": period_end,
+        "accession_number": accession,
+        "aggregation_role": role,
+        "evidence_id": evidence_id,
+        "included": False,
+    }
+
+
+def _googl_certificate(googl_db: Path) -> dict:
+    client = TestClient(create_app(googl_db))
+    response = client.post(
+        "/api/debt/certificate",
+        json={"identifier": "GOOGL", "period_end": GOOGL_PERIOD, "as_of": GOOGL_CUTOFF},
+    )
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_debt_certificate_verifier_bounds_excluded_components_and_lease_aggregates(
+    googl_db: Path,
+) -> None:
+    certificate = _googl_certificate(googl_db)
+    baseline = verify_payload(certificate)
+    assert baseline["level"] == "ARITHMETIC_VERIFIED"
+    assert not [check for check in baseline["checks"] if not check.get("passed")]
+    baseline_excluded = certificate["typed_computation"]["aggregation"]["excluded_components"]
+    assert any(
+        component["source_concept"] == "us-gaap:LongTermDebtCurrent"
+        and component["value_exact"] == "999000000"
+        for component in baseline_excluded
+    )
+
+    def assert_excluded_rejected(mutate) -> None:
+        payload = copy.deepcopy(certificate)
+        mutate(payload)
+        report = verify_payload(_refingerprint(payload))
+        assert report["level"] == "INVALID"
+        failed = {check["check"] for check in report["checks"] if not check.get("passed")}
+        assert "debt_aggregation_excluded_consistency" in failed
+
+    def assert_accepted(mutate) -> None:
+        payload = copy.deepcopy(certificate)
+        mutate(payload)
+        report = verify_payload(_refingerprint(payload))
+        assert report["level"] == "ARITHMETIC_VERIFIED"
+        assert not [check for check in report["checks"] if not check.get("passed")]
+
+    # A lone excluded current-maturities component above the included LongTermDebt
+    # aggregate is an arithmetic contradiction.
+    def lone_current_above(payload: dict) -> None:
+        components = payload["typed_computation"]["aggregation"]["excluded_components"]
+        current = next(
+            component
+            for component in components
+            if component["source_concept"] == "us-gaap:LongTermDebtCurrent"
+        )
+        current["value"] = "20000000000"
+        current["value_exact"] = "20000000000"
+        assert not any(
+            component["source_concept"] == "us-gaap:LongTermDebtNoncurrent"
+            for component in components
+        )
+
+    assert_excluded_rejected(lone_current_above)
+
+    # A lone excluded noncurrent component above the included aggregate is rejected.
+    def lone_noncurrent_above(payload: dict) -> None:
+        components = payload["typed_computation"]["aggregation"]["excluded_components"]
+        components[:] = [
+            component
+            for component in components
+            if component["source_concept"]
+            not in {"us-gaap:LongTermDebtCurrent", "us-gaap:LongTermDebtNoncurrent"}
+        ]
+        components.append(
+            _excluded_debt_component(
+                "long_term_debt",
+                "us-gaap:LongTermDebtNoncurrent",
+                "long_term_debt_noncurrent",
+                "20000000000",
+                evidence_id="EV-LONE-NONCURRENT-ABOVE",
+            )
+        )
+
+    assert_excluded_rejected(lone_noncurrent_above)
+
+    # A complete current/noncurrent split that does not reconcile with the included
+    # aggregate is rejected.
+    def complete_split_mismatch(payload: dict) -> None:
+        components = payload["typed_computation"]["aggregation"]["excluded_components"]
+        components.append(
+            _excluded_debt_component(
+                "long_term_debt",
+                "us-gaap:LongTermDebtNoncurrent",
+                "long_term_debt_noncurrent",
+                "14000000000",
+                evidence_id="EV-SPLIT-MISMATCH-PASS4",
+            )
+        )
+
+    assert_excluded_rejected(complete_split_mismatch)
+
+    # An excluded lease-inclusive aggregate below the included borrowings-only aggregate
+    # is rejected, for both total and long-term lease-inclusive concepts.
+    def lease_aggregate_below(payload: dict) -> None:
+        components = payload["typed_computation"]["aggregation"]["excluded_components"]
+        components.append(
+            _excluded_debt_component(
+                "debt_including_capital_leases",
+                "us-gaap:DebtAndCapitalLeaseObligations",
+                "aggregate_including_leases",
+                "10000000000",
+                evidence_id="EV-LEASE-AGGREGATE-BELOW",
+            )
+        )
+
+    assert_excluded_rejected(lease_aggregate_below)
+
+    def long_term_lease_aggregate_below(payload: dict) -> None:
+        components = payload["typed_computation"]["aggregation"]["excluded_components"]
+        components.append(
+            _excluded_debt_component(
+                "debt_including_capital_leases",
+                "us-gaap:LongTermDebtAndCapitalLeaseObligations",
+                "aggregate_including_leases",
+                "10000000000",
+                evidence_id="EV-LT-LEASE-AGGREGATE-BELOW",
+            )
+        )
+
+    assert_excluded_rejected(long_term_lease_aggregate_below)
+
+    # Compatible positive cases remain accepted: excluded current below the aggregate,
+    # valid finance lease evidence, and a lease-inclusive aggregate above borrowings.
+    def current_below_aggregate(payload: dict) -> None:
+        components = payload["typed_computation"]["aggregation"]["excluded_components"]
+        current = next(
+            component
+            for component in components
+            if component["source_concept"] == "us-gaap:LongTermDebtCurrent"
+        )
+        current["value"] = "15000000000"
+        current["value_exact"] = "15000000000"
+
+    assert_accepted(current_below_aggregate)
+
+    def valid_finance_lease(payload: dict) -> None:
+        components = payload["typed_computation"]["aggregation"]["excluded_components"]
+        components.append(
+            _excluded_debt_component(
+                "finance_lease_liability",
+                "us-gaap:FinanceLeaseLiability",
+                "finance_lease_liability",
+                "500000000",
+                evidence_id="EV-FINANCE-LEASE-VALID",
+            )
+        )
+
+    assert_accepted(valid_finance_lease)
+
+    def lease_aggregate_above(payload: dict) -> None:
+        components = payload["typed_computation"]["aggregation"]["excluded_components"]
+        components.append(
+            _excluded_debt_component(
+                "debt_including_capital_leases",
+                "us-gaap:DebtAndCapitalLeaseObligations",
+                "aggregate_including_leases",
+                "16000000000",
+                evidence_id="EV-LEASE-AGGREGATE-ABOVE",
+            )
+        )
+
+    assert_accepted(lease_aggregate_above)
+
+    # Incompatible period, currency, reporting scope or accession values are not compared
+    # and therefore are not accepted or rejected as arithmetic contradictions.
+    incompatible_fields = (
+        {"period_end": "2019-12-31"},
+        {"unit": "EUR", "currency": "EUR"},
+        {"entity_scope": "parent_only"},
+        {"accession_number": "0001652044-20-000001"},
+    )
+    for updates in incompatible_fields:
+        def incompatible_current(payload: dict, field_updates=updates) -> None:
+            components = payload["typed_computation"]["aggregation"]["excluded_components"]
+            current = next(
+                component
+                for component in components
+                if component["source_concept"] == "us-gaap:LongTermDebtCurrent"
+            )
+            current["value"] = "20000000000"
+            current["value_exact"] = "20000000000"
+            current.update(field_updates)
+
+        assert_accepted(incompatible_current)
+
+        def incompatible_lease(payload: dict, field_updates=updates) -> None:
+            components = payload["typed_computation"]["aggregation"]["excluded_components"]
+            component = _excluded_debt_component(
+                "debt_including_capital_leases",
+                "us-gaap:DebtAndCapitalLeaseObligations",
+                "aggregate_including_leases",
+                "10000000000",
+                evidence_id=f"EV-INCOMPATIBLE-LEASE-{len(components)}",
+            )
+            component.update(field_updates)
+            components.append(component)
+
+        assert_accepted(incompatible_lease)
+
+
 def test_debt_certificate_preserves_alternative_document_identity_without_accession() -> None:
     facts = [
         _fact(

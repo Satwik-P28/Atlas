@@ -611,8 +611,18 @@ def _debt_value(component: Mapping[str, Any]) -> Decimal | None:
     return value if value.is_finite() else None
 
 
+def _debt_reporting_scope(component: Mapping[str, Any]) -> str:
+    for field_name in ("entity_scope", "reporting_scope", "reporting_entity_scope"):
+        value = _normalise(component.get(field_name))
+        if value:
+            return value
+    return ""
+
+
 def _debt_components_comparable(
-    left: Mapping[str, Any], right: Mapping[str, Any]
+    left: Mapping[str, Any],
+    right: Mapping[str, Any],
+    reporting_scope: str | None = None,
 ) -> bool:
     left_period = _normalise(left.get("period_end"))
     right_period = _normalise(right.get("period_end"))
@@ -622,6 +632,11 @@ def _debt_components_comparable(
     right_unit = _normalise(right.get("unit") or right.get("currency"))
     if left_unit and right_unit and left_unit != right_unit:
         return False
+    default_scope = _normalise(reporting_scope)
+    left_scope = _debt_reporting_scope(left) or default_scope
+    right_scope = _debt_reporting_scope(right) or default_scope
+    if left_scope and right_scope and left_scope != right_scope:
+        return False
     left_accession = _normalise(left.get("accession_number") or left.get("accession"))
     right_accession = _normalise(right.get("accession_number") or right.get("accession"))
     if left_accession and right_accession and left_accession != right_accession:
@@ -630,9 +645,15 @@ def _debt_components_comparable(
 
 
 def _single_comparable_value(
-    components: list[Mapping[str, Any]], reference: Mapping[str, Any], role: str
+    components: list[Mapping[str, Any]],
+    reference: Mapping[str, Any],
+    role: str,
+    reporting_scope: str | None = None,
 ) -> tuple[Decimal | None, str | None]:
-    comparable = [item for item in components if _debt_components_comparable(item, reference)]
+    comparable = [
+        item for item in components
+        if _debt_components_comparable(item, reference, reporting_scope)
+    ]
     values = {_debt_value(item) for item in comparable}
     if None in values:
         return None, f"excluded {role} component has no valid numeric value"
@@ -643,8 +664,20 @@ def _single_comparable_value(
     return next(iter(values)), None
 
 
+def _lease_inclusive_kind(component: Mapping[str, Any]) -> str:
+    """Classify a lease-inclusive aggregate as long-term, total or unknown."""
+    token = _source_concept_token(component.get("source_concept"))
+    if token.startswith("longtermdebtand"):
+        return "long_term"
+    if token in {"debtandcapitalleaseobligations", "debtandfinanceleaseobligations"}:
+        return "total"
+    return "unknown"
+
+
 def _debt_aggregation_excluded_consistent(
-    included: Any, excluded: Any
+    included: Any,
+    excluded: Any,
+    reporting_scope: str | None = None,
 ) -> tuple[bool, str | None]:
     """Reject excluded debt evidence that contradicts an included aggregate."""
     if excluded in (None, []):
@@ -668,61 +701,120 @@ def _debt_aggregation_excluded_consistent(
             return False, f"excluded debt component is structurally invalid: {detail}"
         excluded_by_role.setdefault(role, []).append(component)
 
+    def single_excluded_value(
+        role: str, label: str, reference: Mapping[str, Any]
+    ) -> tuple[Decimal | None, str | None]:
+        return _single_comparable_value(
+            excluded_by_role.get(role, []), reference, label, reporting_scope
+        )
+
+    def check_not_above(
+        role: str,
+        label: str,
+        aggregate: Mapping[str, Any],
+        aggregate_value: Decimal,
+        aggregate_label: str,
+    ) -> str | None:
+        for component in excluded_by_role.get(role, []):
+            if not _debt_components_comparable(component, aggregate, reporting_scope):
+                continue
+            value = _debt_value(component)
+            if value is None:
+                return f"excluded {label} component has no valid numeric value"
+            if value > aggregate_value:
+                return (
+                    f"excluded {label} component {value} exceeds included "
+                    f"{aggregate_label} aggregate {aggregate_value}"
+                )
+        return None
+
     if "long_term_debt_including_current" in included_by_role:
         aggregate = included_by_role["long_term_debt_including_current"]
+        aggregate_value = _debt_value(aggregate)
+        if aggregate_value is None:
+            return False, "included LongTermDebt aggregate has no valid numeric value"
         noncurrent = excluded_by_role.get("long_term_debt_noncurrent", [])
         current = excluded_by_role.get("current_maturities", [])
-        if noncurrent and current:
-            aggregate_value = _debt_value(aggregate)
-            if aggregate_value is None:
-                return False, "included LongTermDebt aggregate has no valid numeric value"
-            noncurrent_value, error = _single_comparable_value(
-                noncurrent, aggregate, "LongTermDebtNoncurrent"
+        noncurrent_value: Decimal | None = None
+        current_value: Decimal | None = None
+        if noncurrent:
+            noncurrent_value, error = single_excluded_value(
+                "long_term_debt_noncurrent", "LongTermDebtNoncurrent", aggregate
             )
             if error:
                 return False, error
-            current_value, error = _single_comparable_value(
-                current, aggregate, "LongTermDebtCurrent"
+        if current:
+            current_value, error = single_excluded_value(
+                "current_maturities", "LongTermDebtCurrent", aggregate
             )
             if error:
                 return False, error
-            if noncurrent_value is not None and current_value is not None:
-                split_total = noncurrent_value + current_value
-                if split_total != aggregate_value:
-                    return False, (
-                        f"included LongTermDebt aggregate {aggregate_value} contradicts excluded "
-                        f"complete split {noncurrent_value} + {current_value} = {split_total}"
-                    )
+        for label, value in (
+            ("LongTermDebtNoncurrent", noncurrent_value),
+            ("LongTermDebtCurrent", current_value),
+        ):
+            if value is not None and value > aggregate_value:
+                return False, (
+                    f"excluded {label} component {value} exceeds included "
+                    f"LongTermDebt aggregate {aggregate_value}"
+                )
+        if noncurrent_value is not None and current_value is not None:
+            split_total = noncurrent_value + current_value
+            if split_total != aggregate_value:
+                return False, (
+                    f"included LongTermDebt aggregate {aggregate_value} contradicts excluded "
+                    f"complete split {noncurrent_value} + {current_value} = {split_total}"
+                )
 
     if "reported_total_debt" in included_by_role:
         aggregate = included_by_role["reported_total_debt"]
         aggregate_value = _debt_value(aggregate)
         if aggregate_value is None:
             return False, "included reported total-debt aggregate has no valid numeric value"
-        lt_value: Decimal | None = None
-        lt_aggregate = excluded_by_role.get("long_term_debt_including_current", [])
-        if lt_aggregate:
-            lt_value, error = _single_comparable_value(
-                lt_aggregate, aggregate, "LongTermDebt"
+        for role, label in (
+            ("long_term_debt_including_current", "LongTermDebt"),
+            ("long_term_debt_noncurrent", "LongTermDebtNoncurrent"),
+            ("current_maturities", "LongTermDebtCurrent"),
+            ("short_term_borrowings_aggregate", "ShortTermBorrowings"),
+            ("other_short_term_borrowings", "OtherShortTermBorrowings"),
+            ("commercial_paper", "CommercialPaper"),
+        ):
+            error = check_not_above(
+                role, label, aggregate, aggregate_value, "reported total-debt"
             )
             if error:
                 return False, error
-        else:
-            noncurrent = excluded_by_role.get("long_term_debt_noncurrent", [])
-            current = excluded_by_role.get("current_maturities", [])
-            if noncurrent and current:
-                noncurrent_value, error = _single_comparable_value(
-                    noncurrent, aggregate, "LongTermDebtNoncurrent"
-                )
-                if error:
-                    return False, error
-                current_value, error = _single_comparable_value(
-                    current, aggregate, "LongTermDebtCurrent"
-                )
-                if error:
-                    return False, error
-                if noncurrent_value is not None and current_value is not None:
-                    lt_value = noncurrent_value + current_value
+        lt_value: Decimal | None = None
+        lt_aggregate = excluded_by_role.get("long_term_debt_including_current", [])
+        if lt_aggregate:
+            lt_value, error = single_excluded_value(
+                "long_term_debt_including_current", "LongTermDebt", aggregate
+            )
+            if error:
+                return False, error
+        noncurrent = excluded_by_role.get("long_term_debt_noncurrent", [])
+        current = excluded_by_role.get("current_maturities", [])
+        split_value: Decimal | None = None
+        if noncurrent and current:
+            noncurrent_value, error = single_excluded_value(
+                "long_term_debt_noncurrent", "LongTermDebtNoncurrent", aggregate
+            )
+            if error:
+                return False, error
+            current_value, error = single_excluded_value(
+                "current_maturities", "LongTermDebtCurrent", aggregate
+            )
+            if error:
+                return False, error
+            if noncurrent_value is not None and current_value is not None:
+                split_value = noncurrent_value + current_value
+                if split_value > aggregate_value:
+                    return False, (
+                        f"excluded long-term debt split total {split_value} exceeds included "
+                        f"reported total-debt aggregate {aggregate_value}"
+                    )
+        if lt_value is None:
+            lt_value = split_value
         st_parts: list[Mapping[str, Any]] = []
         for role in ("short_term_borrowings_aggregate", "other_short_term_borrowings", "commercial_paper"):
             st_parts.extend(excluded_by_role.get(role, []))
@@ -730,7 +822,7 @@ def _debt_aggregation_excluded_consistent(
         if st_parts:
             values: list[Decimal] = []
             for part in st_parts:
-                if not _debt_components_comparable(part, aggregate):
+                if not _debt_components_comparable(part, aggregate, reporting_scope):
                     continue
                 value = _debt_value(part)
                 if value is None:
@@ -745,24 +837,140 @@ def _debt_aggregation_excluded_consistent(
                     f"included reported total-debt aggregate {aggregate_value} contradicts "
                     f"excluded components total {derived}"
                 )
+        elif lt_value is not None and lt_value > aggregate_value:
+            return False, (
+                f"excluded long-term debt components total {lt_value} exceed included "
+                f"reported total-debt aggregate {aggregate_value}"
+            )
+        elif st_value is not None and st_value > aggregate_value:
+            return False, (
+                f"excluded short-term debt components total {st_value} exceed included "
+                f"reported total-debt aggregate {aggregate_value}"
+            )
 
     if "short_term_borrowings_aggregate" in included_by_role:
         aggregate = included_by_role["short_term_borrowings_aggregate"]
         aggregate_value = _debt_value(aggregate)
         if aggregate_value is None:
             return False, "included ShortTermBorrowings aggregate has no valid numeric value"
-        for role in ("commercial_paper", "other_short_term_borrowings"):
-            for component in excluded_by_role.get(role, []):
-                if not _debt_components_comparable(component, aggregate):
-                    continue
-                value = _debt_value(component)
-                if value is None:
-                    return False, f"excluded {role} component has no valid numeric value"
-                if value > aggregate_value:
+        for role, label in (
+            ("commercial_paper", "CommercialPaper"),
+            ("other_short_term_borrowings", "OtherShortTermBorrowings"),
+        ):
+            error = check_not_above(
+                role, label, aggregate, aggregate_value, "ShortTermBorrowings"
+            )
+            if error:
+                return False, error
+        cp_present = any(
+            _debt_components_comparable(component, aggregate, reporting_scope)
+            for component in excluded_by_role.get("commercial_paper", [])
+        )
+        other_present = any(
+            _debt_components_comparable(component, aggregate, reporting_scope)
+            for component in excluded_by_role.get("other_short_term_borrowings", [])
+        )
+        if cp_present and other_present:
+            cp_value, error = single_excluded_value(
+                "commercial_paper", "CommercialPaper", aggregate
+            )
+            if error:
+                return False, error
+            other_value, error = single_excluded_value(
+                "other_short_term_borrowings", "OtherShortTermBorrowings", aggregate
+            )
+            if error:
+                return False, error
+            if cp_value is not None and other_value is not None:
+                split_total = cp_value + other_value
+                if split_total != aggregate_value:
                     return False, (
-                        f"excluded {role} component {value} exceeds included ShortTermBorrowings "
-                        f"aggregate {aggregate_value}"
+                        f"included ShortTermBorrowings aggregate {aggregate_value} contradicts "
+                        f"excluded complete split {cp_value} + {other_value} = {split_total}"
                     )
+
+    if (
+        "long_term_debt_noncurrent" in included_by_role
+        and "current_maturities" in included_by_role
+        and "long_term_debt_including_current" in excluded_by_role
+    ):
+        noncurrent = included_by_role["long_term_debt_noncurrent"]
+        current = included_by_role["current_maturities"]
+        for aggregate in excluded_by_role["long_term_debt_including_current"]:
+            if not (
+                _debt_components_comparable(aggregate, noncurrent, reporting_scope)
+                and _debt_components_comparable(aggregate, current, reporting_scope)
+            ):
+                continue
+            noncurrent_value = _debt_value(noncurrent)
+            current_value = _debt_value(current)
+            aggregate_value = _debt_value(aggregate)
+            if noncurrent_value is None or current_value is None:
+                return False, "included long-term debt split has no valid numeric value"
+            if aggregate_value is None:
+                return False, "excluded LongTermDebt aggregate has no valid numeric value"
+            split_total = noncurrent_value + current_value
+            if aggregate_value != split_total:
+                return False, (
+                    f"excluded LongTermDebt aggregate {aggregate_value} contradicts included "
+                    f"complete split {noncurrent_value} + {current_value} = {split_total}"
+                )
+
+    lease_aggregates = excluded_by_role.get("aggregate_including_leases", [])
+    if lease_aggregates:
+        lt_aggregate = included_by_role.get("long_term_debt_including_current")
+        lt_noncurrent = included_by_role.get("long_term_debt_noncurrent")
+        lt_current = included_by_role.get("current_maturities")
+        included_borrowings = [
+            component for role, component in included_by_role.items()
+            if role not in _DEBT_LEASE_ROLES
+        ]
+        for lease_component in lease_aggregates:
+            lease_value = _debt_value(lease_component)
+            kind = _lease_inclusive_kind(lease_component)
+            comparisons: list[tuple[str, Decimal]] = []
+            if lt_aggregate is not None and _debt_components_comparable(
+                lease_component, lt_aggregate, reporting_scope
+            ):
+                lt_value = _debt_value(lt_aggregate)
+                if lt_value is None:
+                    return False, "included LongTermDebt aggregate has no valid numeric value"
+                comparisons.append(("included LongTermDebt aggregate", lt_value))
+            if lt_noncurrent is not None and lt_current is not None:
+                if (
+                    _debt_components_comparable(lease_component, lt_noncurrent, reporting_scope)
+                    and _debt_components_comparable(lease_component, lt_current, reporting_scope)
+                ):
+                    noncurrent_value = _debt_value(lt_noncurrent)
+                    current_value = _debt_value(lt_current)
+                    if noncurrent_value is None or current_value is None:
+                        return False, "included long-term debt split has no valid numeric value"
+                    comparisons.append(
+                        ("included long-term debt split", noncurrent_value + current_value)
+                    )
+            if kind == "total" and included_borrowings:
+                if all(
+                    _debt_components_comparable(lease_component, component, reporting_scope)
+                    for component in included_borrowings
+                ):
+                    values = [_debt_value(component) for component in included_borrowings]
+                    if any(value is None for value in values):
+                        return False, "included borrowings component has no valid numeric value"
+                    total = sum(
+                        (value for value in values if value is not None), Decimal("0")
+                    )
+                    comparisons.append(("included borrowings-only total", total))
+            if comparisons:
+                if lease_value is None:
+                    return False, (
+                        "excluded aggregate_including_leases component has no valid numeric value"
+                    )
+                for label, borrowings_value in comparisons:
+                    if lease_value < borrowings_value:
+                        return False, (
+                            f"excluded lease-inclusive aggregate {lease_value} is smaller than "
+                            f"{label} {borrowings_value}"
+                        )
     return True, None
 
 
@@ -1375,7 +1583,9 @@ def verify_payload(payload: Mapping[str, Any], *, evidence: TrustedEvidence | No
             ):
                 return report.as_dict()
             excluded_ok, excluded_detail = _debt_aggregation_excluded_consistent(
-                included_components, aggregation.get("excluded_components")
+                included_components,
+                aggregation.get("excluded_components"),
+                reporting_scope=payload.get("reporting_entity_scope"),
             )
             if not report.add(
                 "debt_aggregation_excluded_consistency",
