@@ -36,16 +36,29 @@ def _binding(
         raise ValueError("debt certificate requires availability time for every included component")
     precision = component.get("availability_precision") or "unknown"
     is_estimated = precision not in {"exact", "date"}
+    evidence_id = str(component.get("evidence_id") or "")
+    accession = str(component.get("accession_number") or "")
+    raw_doc_id = component.get("raw_doc_id")
+    source_document_id = component.get("source_document_id")
+    explicit_document_id = component.get("document_id")
+    document_identity = next(
+        (
+            str(value)
+            for value in (explicit_document_id, raw_doc_id, source_document_id)
+            if value not in (None, "")
+        ),
+        "",
+    )
     return {
         "issuer_id": issuer_id,
         "concept": str(component["concept"]),
         "source_concept": str(component.get("source_concept") or component["concept"]),
-        "document_id": str(component.get("evidence_id") or ""),
-        "accession": str(component.get("accession_number") or component.get("evidence_id") or ""),
+        "document_id": document_identity or accession,
+        "accession": accession,
         "document_sha256": None,
-        "table_id": str(component.get("evidence_id") or ""),
+        "table_id": evidence_id,
         "unit_id": str(component.get("unit") or "USD"),
-        "cell_id": str(component.get("evidence_id") or ""),
+        "cell_id": evidence_id,
         "source_table_sha256": None,
         "row_label": str(component.get("source_concept") or component["concept"]),
         "column_label": period,
@@ -67,7 +80,11 @@ def _binding(
         "resolver_version": DEBT_RULE_ID,
         "rationale": str(component.get("rationale") or ""),
         "aggregation_role": str(component.get("aggregation_role") or ""),
-        "evidence_id": str(component.get("evidence_id") or ""),
+        "evidence_id": evidence_id,
+        "raw_doc_id": str(raw_doc_id) if raw_doc_id not in (None, "") else None,
+        "source_document_id": (
+            str(source_document_id) if source_document_id not in (None, "") else None
+        ),
         "fiscal_year": component.get("fiscal_year"),
     }
 
@@ -163,6 +180,10 @@ def build_debt_certificate(
                     "period_end": component.get("period_end"),
                     "unit": component.get("unit"),
                     "evidence_id": component.get("evidence_id"),
+                    "accession_number": component.get("accession_number"),
+                    "document_id": component.get("document_id"),
+                    "raw_doc_id": component.get("raw_doc_id"),
+                    "source_document_id": component.get("source_document_id"),
                 }
                 for component in components
             ],
@@ -210,6 +231,8 @@ def build_debt_certificate(
                 "source_table_sha256": None,
                 "source_concept": binding["source_concept"],
                 "evidence_id": binding["evidence_id"],
+                "raw_doc_id": binding.get("raw_doc_id"),
+                "source_document_id": binding.get("source_document_id"),
                 "availability_time": binding["availability_time"],
                 "availability_precision": binding["availability_precision"],
                 "availability_is_estimated": binding["availability_is_estimated"],

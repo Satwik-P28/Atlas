@@ -189,6 +189,10 @@ def _fact_payload(
         "policy": DEBT_POLICIES.get(role, DEBT_POLICIES.get("missing_or_zero")),
         "rationale": rationale,
     }
+    for field_name in ("raw_doc_id", "document_id", "source_document_id"):
+        identity = _field(fact, field_name)
+        if identity not in (None, ""):
+            payload[field_name] = str(identity)
     if reason_code:
         payload["reason_code"] = reason_code
     return payload
@@ -322,14 +326,34 @@ def resolve_total_debt(
     *,
     period_end: str | None = None,
     contradictions: Iterable[Mapping[str, Any]] | None = None,
-    _check_split_consistency: bool = True,
+    accession: str | None = None,
 ) -> dict[str, Any]:
     """Resolve total debt for one instant from selected evidence facts.
 
     ``facts`` may be ``SelectedFact`` objects or mappings with the same field names.
-    The resolver never substitutes a missing component with zero.
+    The resolver never substitutes a missing component with zero. An explicit
+    ``accession`` restricts resolution to that filing vintage; without it, the latest
+    applicable complete vintage decides and a contradiction in that vintage refuses
+    instead of falling back to an older consistent filing.
     """
     relevant = _normalise_facts(facts)
+    if accession is not None:
+        relevant = [
+            fact
+            for fact in relevant
+            if str(_field(fact, "accession_number") or "") == str(accession)
+        ]
+        if not relevant:
+            return _refusal(
+                "missing_input",
+                "no debt evidence is available for the requested filing accession",
+                period_end=period_end,
+                context={
+                    "metric": "total_debt",
+                    "scope": DEBT_SCOPE,
+                    "requested_accession": str(accession),
+                },
+            )
     if not relevant:
         return _refusal(
             "missing_input",
@@ -502,42 +526,87 @@ def resolve_total_debt(
         other_periods = [
             f for f in relevant if str(_field(f, "period_end") or "") != target
         ]
-        resolved_vintages: list[tuple[tuple[str, str], dict[str, Any]]] = []
-        vintage_refusals: list[dict[str, Any]] = []
-        for accession in accessions:
+        vintage_records: list[dict[str, Any]] = []
+        for vintage_accession in accessions:
             group = [
                 f
                 for f in facts_at_period
-                if str(_field(f, "accession_number")) == accession
+                if str(_field(f, "accession_number")) == vintage_accession
             ]
             resolution = resolve_total_debt(
                 group + other_periods,
                 period_end=target,
                 contradictions=contradictions,
-                _check_split_consistency=False,
             )
+            refusal = resolution.get("refusal") or {}
+            refusal_code = refusal.get("code") if resolution["status"] == "refused" else None
+            refusal_context = refusal.get("context") or {}
+            # A vintage with a missing required component is incomplete and cannot
+            # displace a complete vintage. A complete vintage that refuses (for example
+            # because an aggregate contradicts its complete split) is applicable evidence
+            # and must not be silently superseded by an older consistent filing.
+            incomplete = resolution["status"] == "refused" and (
+                refusal_code == "missing_input"
+                or (
+                    refusal_code == "period_mismatch"
+                    and bool(refusal_context.get("missing_role"))
+                )
+            )
+            vintage_records.append(
+                {
+                    "accession_number": vintage_accession,
+                    "latest_availability": max(
+                        str(_field(f, "availability_time") or "") for f in group
+                    ),
+                    "refusal_code": refusal_code,
+                    "missing_role": refusal_context.get("missing_role"),
+                    "reason": refusal.get("reason"),
+                    "complete": not incomplete,
+                    "resolution": resolution,
+                }
+            )
+
+        def vintage_summary() -> list[dict[str, Any]]:
+            return [
+                {
+                    "accession_number": item["accession_number"],
+                    "latest_availability": item["latest_availability"],
+                    "refusal_code": item["refusal_code"],
+                    "reason": item["reason"],
+                    "complete": item["complete"],
+                }
+                for item in sorted(
+                    vintage_records,
+                    key=lambda entry: (entry["latest_availability"], entry["accession_number"]),
+                )
+            ]
+
+        complete_vintages = [item for item in vintage_records if item["complete"]]
+        if complete_vintages:
+            complete_vintages.sort(
+                key=lambda item: (item["latest_availability"], item["accession_number"])
+            )
+            latest_complete = complete_vintages[-1]
+            resolution = latest_complete["resolution"]
             if resolution["status"] == "resolved":
-                latest_availability = max(
-                    str(_field(f, "availability_time") or "") for f in group
-                )
-                resolved_vintages.append(((latest_availability, accession), resolution))
-            else:
-                refusal = resolution.get("refusal") or {}
-                vintage_refusals.append(
-                    {
-                        "accession_number": accession,
-                        "latest_availability": max(
-                            str(_field(f, "availability_time") or "") for f in group
-                        ),
-                        "refusal_code": refusal.get("code"),
-                        "missing_role": (refusal.get("context") or {}).get("missing_role"),
-                        "reason": refusal.get("reason"),
-                        "resolution": resolution,
-                    }
-                )
-        if resolved_vintages:
-            resolved_vintages.sort(key=lambda item: item[0])
-            return resolved_vintages[-1][1]
+                return resolution
+            payload = dict(resolution)
+            refusal = dict(payload.get("refusal") or {})
+            context = dict(refusal.get("context") or {})
+            context["accessions"] = accessions
+            context["selected_vintage"] = {
+                "accession_number": latest_complete["accession_number"],
+                "latest_availability": latest_complete["latest_availability"],
+                "refusal_code": latest_complete["refusal_code"],
+            }
+            context["vintages"] = vintage_summary()
+            refusal["context"] = context
+            payload["refusal"] = refusal
+            return payload
+
+        vintage_refusals = [
+            item for item in vintage_records if item["resolution"]["status"] == "refused"
+        ]
         if vintage_refusals:
             codes = {item["refusal_code"] for item in vintage_refusals}
             missing_roles = {item["missing_role"] for item in vintage_refusals}
@@ -550,6 +619,7 @@ def resolve_total_debt(
                 refusal = dict(payload.get("refusal") or {})
                 context = dict(refusal.get("context") or {})
                 context["accessions"] = accessions
+                context["vintages"] = vintage_summary()
                 refusal["context"] = context
                 payload["refusal"] = refusal
                 return payload
@@ -560,14 +630,7 @@ def resolve_total_debt(
             period_end=target,
             context={
                 "accessions": accessions,
-                "vintages": [
-                    {
-                        "accession_number": item["accession_number"],
-                        "refusal_code": item["refusal_code"],
-                        "reason": item["reason"],
-                    }
-                    for item in vintage_refusals
-                ],
+                "vintages": vintage_summary(),
             },
         )
 
@@ -958,23 +1021,41 @@ def resolve_total_debt(
 
     # Check reported aggregates against complete, comparable component splits before
     # selecting either representation. A contradiction is disclosed and refused.
-    if _check_split_consistency:
-        if lt_total is not None and lt_noncurrent is not None and current is not None:
-            conflict = aggregate_split_consistency(
-                "long_term_borrowings", lt_total, [lt_noncurrent, current]
-            )
-            if conflict is not None:
-                return conflict
-        if st_total is not None and st_other and cp:
-            conflict = aggregate_split_consistency(
-                "short_term_borrowings", st_total, [*st_other, *cp]
-            )
-            if conflict is not None:
-                return conflict
+    if lt_total is not None and lt_noncurrent is not None and current is not None:
+        conflict = aggregate_split_consistency(
+            "long_term_borrowings", lt_total, [lt_noncurrent, current]
+        )
+        if conflict is not None:
+            return conflict
+    if st_total is not None and st_other and cp:
+        conflict = aggregate_split_consistency(
+            "short_term_borrowings", st_total, [*st_other, *cp]
+        )
+        if conflict is not None:
+            return conflict
 
-    # Directly reported complete aggregate: accepted only if scope matches and no
-    # independently derivable component total disagrees.
+    # Directly reported complete aggregate: accepted only if its source identity is
+    # established, its scope matches, and no independently derivable component total
+    # disagrees.
     if direct_total is not None:
+        direct_identity = source_identity(direct_total)
+        if direct_identity is None:
+            return _refusal(
+                "incompatible_operands",
+                "directly reported total-debt aggregate has no established source identity; "
+                "a filing accession or explicit document identity is required",
+                period_end=target,
+                context={
+                    "classification": "source_identity_not_established",
+                    "metric": "total_debt",
+                    "scope": DEBT_SCOPE,
+                    "concept": direct_total.concept,
+                    "source_concept": _field(direct_total.fact, "source_concept"),
+                    "evidence_id": direct_total.evidence_id,
+                    "source_identity": None,
+                },
+                excluded=excluded,
+            )
         # Try deriving components quietly to detect a conflicting reported aggregate.
         derived_value: Decimal | None = None
         lt_result = long_term_parts()

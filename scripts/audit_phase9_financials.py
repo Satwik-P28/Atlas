@@ -86,7 +86,32 @@ CONCEPT_TAGS: dict[str, list[tuple[str, str]]] = {
     ],
 }
 ANNUAL_FORMS = {"10-K", "10-K/A", "20-F", "20-F/A", "40-F"}
+DEBT_FORMS = ANNUAL_FORMS | {"10-Q", "10-Q/A"}
 TOLERANCE = 1e-9
+
+#: Independent tag-to-role map used only by this audit's expected-debt calculation.
+DEBT_TAG_ROLES: dict[str, str] = {
+    "DebtLongtermAndShorttermCombinedAmount": "reported_total_debt",
+    "LongTermDebt": "long_term_debt_including_current",
+    "LongTermDebtNoncurrent": "long_term_debt_noncurrent",
+    "LongTermDebtCurrent": "current_maturities",
+    "ShortTermBorrowings": "short_term_borrowings_aggregate",
+    "OtherShortTermBorrowings": "other_short_term_borrowings",
+    "CommercialPaper": "commercial_paper",
+    "DebtAndCapitalLeaseObligations": "aggregate_including_leases",
+    "LongTermDebtAndCapitalLeaseObligations": "aggregate_including_leases",
+    "DebtAndFinanceLeaseObligations": "aggregate_including_leases",
+    "LongTermDebtAndFinanceLeaseObligations": "aggregate_including_leases",
+    "FinanceLeaseLiability": "finance_lease_liability",
+    "CapitalLeaseObligations": "capital_lease_obligation",
+    "OperatingLeaseLiability": "operating_lease_liability",
+}
+DEBT_LEASE_ROLES = {
+    "aggregate_including_leases",
+    "finance_lease_liability",
+    "capital_lease_obligation",
+    "operating_lease_liability",
+}
 
 
 def _days(start: str | None, end: str | None) -> int | None:
@@ -245,6 +270,301 @@ def _issuer_reference(db: Database, issuer_id: str) -> tuple[str | None, dict[st
     return metrics.get("period_end"), metrics
 
 
+def _debt_rows_at_period(raw: dict[str, Any], period_end: str) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for elements in (raw.get("facts") or {}).values():
+        if not isinstance(elements, dict):
+            continue
+        for tag, element in elements.items():
+            role = DEBT_TAG_ROLES.get(tag)
+            if role is None or not isinstance(element, dict):
+                continue
+            for unit, items in (element.get("units") or {}).items():
+                if unit != "USD":
+                    continue
+                for item in items:
+                    if item.get("form") not in DEBT_FORMS:
+                        continue
+                    if item.get("end") != period_end or item.get("start"):
+                        continue
+                    if item.get("val") is None:
+                        continue
+                    try:
+                        value = Decimal(str(item["val"]))
+                    except Exception:  # noqa: BLE001 - malformed raw value is not evidence
+                        continue
+                    rows.append(
+                        {
+                            "tag": tag,
+                            "role": role,
+                            "value": value,
+                            "accn": str(item.get("accn") or ""),
+                            "filed": str(item.get("filed") or ""),
+                            "form": str(item.get("form") or ""),
+                        }
+                    )
+    return rows
+
+
+def _independent_long_term(values: dict[str, Decimal]) -> tuple[Decimal | None, dict[str, Any] | None]:
+    total = values.get("long_term_debt_including_current")
+    noncurrent = values.get("long_term_debt_noncurrent")
+    current = values.get("current_maturities")
+    if total is not None and noncurrent is not None and current is not None:
+        split = noncurrent + current
+        if split != total:
+            return None, {
+                "status": "refused",
+                "category": "contradiction",
+                "allowed_codes": ["incompatible_operands"],
+                "reason": (
+                    f"raw LongTermDebt {total} contradicts LongTermDebtNoncurrent + "
+                    f"LongTermDebtCurrent = {split} (difference {total - split})"
+                ),
+                "contradiction": {
+                    "aggregate": str(total),
+                    "component_total": str(split),
+                    "difference": str(total - split),
+                },
+            }
+    if total is not None:
+        return total, None
+    if noncurrent is not None and current is not None:
+        return noncurrent + current, None
+    return None, {
+        "status": "refused",
+        "category": "missing_component",
+        "allowed_codes": ["missing_input", "period_mismatch"],
+        "reason": "raw fixtures lack a complete long-term debt aggregate or noncurrent/current split",
+    }
+
+
+def _independent_short_term(values: dict[str, Decimal]) -> tuple[Decimal | None, dict[str, Any] | None]:
+    aggregate = values.get("short_term_borrowings_aggregate")
+    parts = {
+        role: values[role]
+        for role in ("commercial_paper", "other_short_term_borrowings")
+        if role in values
+    }
+    if aggregate is not None:
+        if any(value != 0 for value in parts.values()):
+            return None, {
+                "status": "refused",
+                "category": "ambiguous",
+                "allowed_codes": ["definitional_ambiguity", "incompatible_operands"],
+                "reason": "raw ShortTermBorrowings aggregate overlaps non-zero short-term components",
+            }
+        return aggregate, None
+    if parts:
+        return sum(parts.values(), Decimal("0")), None
+    return None, {
+        "status": "refused",
+        "category": "missing_component",
+        "allowed_codes": ["missing_input", "period_mismatch"],
+        "reason": "raw fixtures lack short-term borrowings; missing coverage is not zero",
+    }
+
+
+def _independent_debt_vintage(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    by_role: dict[str, set[Decimal]] = {}
+    for row in rows:
+        by_role.setdefault(row["role"], set()).add(row["value"])
+    conflicting = {role: sorted(values) for role, values in by_role.items() if len(values) > 1}
+    if conflicting:
+        return {
+            "status": "refused",
+            "category": "ambiguous",
+            "allowed_codes": ["vintage_conflict", "incompatible_operands"],
+            "reason": f"one accession asserts conflicting raw values for {sorted(conflicting)}",
+        }
+    values = {role: next(iter(items)) for role, items in by_role.items()}
+    borrowings = {role: value for role, value in values.items() if role not in DEBT_LEASE_ROLES}
+    if not borrowings:
+        if any(role in values for role in DEBT_LEASE_ROLES):
+            return {
+                "status": "refused",
+                "category": "scope_or_ambiguity",
+                "allowed_codes": ["scope_mismatch", "definitional_ambiguity"],
+                "reason": "raw fixture reports only lease liabilities or a lease-included aggregate",
+            }
+        return {
+            "status": "insufficient_evidence",
+            "reason": "raw fixture has no borrowings observations at the reference period",
+        }
+    if "reported_total_debt" in borrowings:
+        direct = borrowings["reported_total_debt"]
+        lt_value, lt_issue = _independent_long_term(borrowings)
+        st_value, st_issue = _independent_short_term(borrowings)
+        if lt_issue is not None and lt_issue["category"] == "contradiction":
+            return lt_issue
+        if lt_issue is not None and lt_issue["category"] == "ambiguous":
+            return lt_issue
+        if st_issue is not None and st_issue["category"] == "ambiguous":
+            return st_issue
+        if lt_value is not None and st_value is not None:
+            derived = lt_value + st_value
+            if derived != direct:
+                return {
+                    "status": "refused",
+                    "category": "contradiction",
+                    "allowed_codes": ["vintage_conflict", "incompatible_operands"],
+                    "reason": (
+                        f"raw combined total debt {direct} contradicts derived components {derived}"
+                    ),
+                    "contradiction": {
+                        "aggregate": str(direct),
+                        "component_total": str(derived),
+                        "difference": str(direct - derived),
+                    },
+                }
+        return {"status": "resolved", "value": str(direct), "components": ["reported_total_debt"]}
+    lt_value, lt_issue = _independent_long_term(borrowings)
+    if lt_issue is not None:
+        return lt_issue
+    st_value, st_issue = _independent_short_term(borrowings)
+    if st_issue is not None:
+        return st_issue
+    assert lt_value is not None and st_value is not None
+    components: list[str] = []
+    if "long_term_debt_including_current" in borrowings:
+        components.append("long_term_debt_including_current")
+    else:
+        components.extend(["long_term_debt_noncurrent", "current_maturities"])
+    if "short_term_borrowings_aggregate" in borrowings:
+        components.append("short_term_borrowings_aggregate")
+    else:
+        components.extend(
+            role for role in ("commercial_paper", "other_short_term_borrowings") if role in borrowings
+        )
+    return {
+        "status": "resolved",
+        "value": str(lt_value + st_value),
+        "components": components,
+    }
+
+
+def _independent_total_debt(raw: dict[str, Any], period_end: str) -> dict[str, Any]:
+    """Compute the expected debt outcome from raw SEC facts without Atlas code."""
+    rows = _debt_rows_at_period(raw, period_end)
+    if not rows:
+        return {
+            "status": "insufficient_evidence",
+            "period_end": period_end,
+            "reason": "raw fixture has no debt observations at the reference period",
+        }
+    by_accession: dict[str, list[dict[str, Any]]] = {}
+    for row in rows:
+        by_accession.setdefault(row["accn"] or f"no-accession:{row['filed']}", []).append(row)
+    vintages: list[dict[str, Any]] = []
+    for accession, group in by_accession.items():
+        result = _independent_debt_vintage(group)
+        complete = not (
+            result["status"] == "refused" and result.get("category") == "missing_component"
+        )
+        vintages.append(
+            {
+                **result,
+                "accession": accession,
+                "filed": max(row["filed"] for row in group),
+                "complete": complete,
+            }
+        )
+    vintages.sort(key=lambda item: (item["filed"], item["accession"]))
+    complete_vintages = [item for item in vintages if item["complete"]]
+    chosen = complete_vintages[-1] if complete_vintages else vintages[-1]
+    expected = {key: value for key, value in chosen.items() if key not in {"filed", "complete"}}
+    expected["period_end"] = period_end
+    expected["scope"] = "gross_borrowings_excluding_lease_liabilities"
+    return expected
+
+
+def _compare_total_debt(expected: dict[str, Any], resolution: dict[str, Any]) -> dict[str, Any]:
+    atlas = {
+        "status": resolution.get("status"),
+        "value_exact": resolution.get("value_exact"),
+        "refusal_code": (resolution.get("refusal") or {}).get("code"),
+        "reason": (resolution.get("refusal") or {}).get("reason"),
+        "components": [
+            component.get("source_concept") for component in (resolution.get("components") or [])
+        ],
+        "evidence_ids": list(resolution.get("evidence_ids") or []),
+        "period_end": resolution.get("period_end"),
+    }
+    base = {
+        "name": "total_debt",
+        "expected": expected,
+        "atlas": atlas,
+    }
+    if expected.get("status") == "insufficient_evidence":
+        if resolution.get("status") == "resolved":
+            return {
+                **base,
+                "status": "fail",
+                "outcome": "incorrect_resolution",
+                "reason": "Atlas resolved debt but the raw fixture has insufficient evidence to audit it",
+            }
+        return {
+            **base,
+            "status": "unavailable",
+            "outcome": "insufficient_evidence_to_audit",
+            "reason": expected.get("reason"),
+        }
+    if expected.get("status") == "resolved":
+        if resolution.get("status") != "resolved":
+            return {
+                **base,
+                "status": "fail",
+                "outcome": "incorrect_resolution",
+                "reason": (
+                    f"expected resolved debt {expected.get('value')} from raw facts, Atlas refused "
+                    f"with {(resolution.get('refusal') or {}).get('code')}"
+                ),
+            }
+        expected_value = Decimal(str(expected["value"]))
+        actual_value = Decimal(str(resolution["value_exact"]))
+        if actual_value != expected_value:
+            return {
+                **base,
+                "status": "fail",
+                "outcome": "incorrect_resolution",
+                "difference": str(actual_value - expected_value),
+                "reason": f"expected {expected_value}, Atlas resolved {actual_value}",
+            }
+        return {
+            **base,
+            "status": "pass",
+            "outcome": "correctly_resolved",
+            "difference": "0",
+        }
+    if resolution.get("status") == "resolved":
+        return {
+            **base,
+            "status": "fail",
+            "outcome": "incorrect_resolution",
+            "reason": (
+                f"Atlas resolved {resolution.get('value_exact')} where raw facts require a controlled "
+                f"refusal ({expected.get('category')}: {expected.get('reason')})"
+            ),
+        }
+    code = (resolution.get("refusal") or {}).get("code")
+    allowed = set(expected.get("allowed_codes") or [])
+    if allowed and code not in allowed:
+        return {
+            **base,
+            "status": "fail",
+            "outcome": "unexpected_refusal_code",
+            "reason": (
+                f"expected controlled refusal code in {sorted(allowed)}, Atlas refused with {code}"
+            ),
+        }
+    return {
+        **base,
+        "status": "pass",
+        "outcome": "expected_controlled_refusal",
+        "reason": expected.get("reason"),
+    }
+
+
 def audit_issuer(db: Database, ticker: str, raw: dict[str, Any]) -> dict[str, Any]:
     issuer = db.query_one("SELECT * FROM issuer WHERE cik = ?", (f"{int(raw['cik']):010d}",))
     if issuer is None:
@@ -286,28 +606,8 @@ def audit_issuer(db: Database, ticker: str, raw: dict[str, Any]) -> dict[str, An
     from atlas.terminal.debt import debt_summary
 
     resolution = debt_summary(db, ticker, period_end=period_end)
-    if resolution["status"] == "resolved":
-        checks.append(_compare(
-            "total_debt",
-            (float(resolution["value"]), {
-                "scope": resolution["scope"],
-                "components": [component["source_concept"]
-                               for component in resolution["components"]],
-            }),
-            float(resolution["value"]),
-            {"evidence_ids": resolution["evidence_ids"],
-             "formula": resolution["aggregation"]["rationale"],
-             "excluded": [component["source_concept"]
-                          for component in resolution.get("excluded", [])]},
-        ))
-    else:
-        checks.append(_compare(
-            "total_debt",
-            (None, {"scope": resolution["scope"],
-                    "refusal": resolution["refusal"]["code"]}),
-            None,
-            {"refusal": resolution["refusal"]},
-        ))
+    expected_debt = _independent_total_debt(raw, period_end)
+    checks.append(_compare_total_debt(expected_debt, resolution))
 
     return {
         "ticker": ticker,
@@ -570,10 +870,9 @@ def main() -> int:
 
     failures = []
     for item in raw_audits:
-        failures.extend(
-            f"{item['ticker']} {check['name']}: {check.get('raw')} != {check.get('atlas')}"
-            for check in item.get("failures", [])
-        )
+        for check in item.get("failures", []):
+            detail = check.get("reason") or f"{check.get('raw')} != {check.get('atlas')}"
+            failures.append(f"{item['ticker']} {check['name']}: {detail}")
     for item in filing_audits:
         if item["status"] != "pass":
             failures.append(f"{item['ticker']} has non-annual FY facts")
@@ -616,8 +915,11 @@ def main() -> int:
         "limitations": [
             "The comparison is limited to one reference annual period per issuer and to the "
             "concepts whose XBRL tags are unambiguous in this fixture.",
-            "Total debt is compared as the sum of the raw debt tags present; a filer that "
-            "reports debt only inside a combined line is not independently reconstructable.",
+            "Total debt is independently reconstructed from raw debt tags, including the "
+            "long-term aggregate versus complete split check and latest complete filing "
+            "vintage. Controlled refusals are expected when the raw facts are contradictory or "
+            "incomplete; issuers with no raw debt observations are reported as insufficient "
+            "evidence to audit rather than as passes.",
             "Amendments are resolved by filing date in this audit; that is a policy choice, "
             "not an assertion that every restatement is economically correct.",
             "No market prices exist in this fixture, so market-implied valuation and any "

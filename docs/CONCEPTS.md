@@ -136,12 +136,16 @@ period always outranks them.
   separate concepts and are never added together. A reported aggregate and a complete
   current/noncurrent split are compared before either is selected; a mismatch is disclosed
   as a contradiction and refused with no rounding slack unless documented source precision
-  justifies it (whole-unit facts use exact equality). Components must share one accession
-  or explicit document identity, and unit, currency and scale are validated independently.
-  Short-term components are heterogeneous (`ShortTermBorrowings`,
-  `OtherShortTermBorrowings`, `CommercialPaper`); missing components are refused rather
-  than read as zero, and lease liabilities are excluded by explicit policy. See
-  `atlas.core.debt` and the ATL-FIX-003 regression suite.
+  justifies it (whole-unit facts use exact equality). Across filing vintages the latest
+  applicable complete vintage decides; a contradiction in that vintage refuses rather than
+  falling back to an older consistent filing, which is used only when explicitly selected
+  by accession or historically applicable. Components must share one accession or explicit
+  document identity, and unit, currency and scale are validated independently (scale
+  validation covers mapping inputs; real SEC facts arrive in whole USD units). Short-term
+  components are heterogeneous (`ShortTermBorrowings`, `OtherShortTermBorrowings`,
+  `CommercialPaper`); missing components are refused rather than read as zero, and lease
+  liabilities are excluded by explicit policy. See `atlas.core.debt` and the ATL-FIX-003
+  regression suite.
 * **Shares outstanding** — `dei:` cover-page figure dated at the filing date, not a
   balance-sheet share count.
 

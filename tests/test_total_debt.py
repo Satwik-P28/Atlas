@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import copy
+import importlib.util
 import io
 import json
 import subprocess
@@ -32,6 +33,7 @@ from atlas.market.bars import Bar, BarStore
 from atlas.mcp.server import AtlasMCPServer, MCPServerConfig
 from atlas.research.certificate import fingerprint
 from atlas.research.certificate_verify import verify_payload
+from atlas.research.debt_certificate import build_debt_certificate
 from atlas.research.equity import EquityResearchService
 from atlas.storage.db import Database
 from atlas.storage.sources import SourceRegistry, ensure_default_sources
@@ -362,18 +364,68 @@ def test_multiple_filing_vintages_select_latest_complete_accession() -> None:
             )
         ]
     )
+    # The latest complete vintage contains a 38,000,000 aggregate/split contradiction.
+    # An older consistent vintage must not silently supersede it.
     resolution = resolve_total_debt(facts, period_end="2024-09-28")
-    assert resolution["status"] == "resolved"
-    assert resolution["value_exact"] == "106667000000"
-    assert _components(resolution) == [
-        ("long_term_debt_total", "us-gaap:LongTermDebt", "96700000000"),
+    assert resolution["status"] == "refused"
+    assert resolution["value"] is None
+    assert resolution["refusal"]["code"] == "incompatible_operands"
+    contradiction = resolution["contradictions"][0]
+    assert contradiction["kind"] == "aggregate_component_mismatch"
+    assert contradiction["aggregate"]["value_exact"] == "96700000000"
+    assert contradiction["component_total"] == "96662000000"
+    assert contradiction["difference"] == "38000000"
+    assert resolution["refusal"]["context"]["selected_vintage"]["accession_number"] == (
+        "0000320193-25-000057"
+    )
+    assert resolution["refusal"]["context"]["contradiction"] == contradiction
+
+    # Explicitly selecting the older consistent vintage resolves its own facts.
+    historical = resolve_total_debt(
+        facts,
+        period_end="2024-09-28",
+        accession="0000320193-24-000123",
+    )
+    assert historical["status"] == "resolved"
+    assert historical["value_exact"] == "106629000000"
+    assert _components(historical) == [
+        ("long_term_debt_total", "us-gaap:LongTermDebt", "96662000000"),
         ("commercial_paper", "us-gaap:CommercialPaper", "9967000000"),
     ]
-    assert {item["accession_number"] for item in resolution["components"]} == {
-        "0000320193-25-000057"
+    assert {item["accession_number"] for item in historical["components"]} == {
+        "0000320193-24-000123"
     }
-    assert {item["accession_number"] for item in resolution["excluded"]} == {
-        "0000320193-25-000057"
+
+    # A historical query cutoff before the conflicting filings sees only the consistent vintage.
+    as_of_before_conflict = [
+        fact
+        for fact in facts
+        if str(fact.get("availability_time") or "") <= "2024-12-01T00:00:00Z"
+    ]
+    historical_cutoff = resolve_total_debt(as_of_before_conflict, period_end="2024-09-28")
+    assert historical_cutoff["status"] == "resolved"
+    assert historical_cutoff["value_exact"] == "106629000000"
+    assert {item["accession_number"] for item in historical_cutoff["components"]} == {
+        "0000320193-24-000123"
+    }
+
+    # A genuinely consistent newer vintage does resolve, with its own provenance.
+    consistent_facts = facts + vintage(
+        "0000320193-25-000079",
+        "2025-10-31T10:01:26Z",
+        "96662000000",
+        "9967000000",
+        form_type="10-K",
+    )
+    consistent = resolve_total_debt(consistent_facts, period_end="2024-09-28")
+    assert consistent["status"] == "resolved"
+    assert consistent["value_exact"] == "106629000000"
+    assert _components(consistent) == [
+        ("long_term_debt_total", "us-gaap:LongTermDebt", "96662000000"),
+        ("commercial_paper", "us-gaap:CommercialPaper", "9967000000"),
+    ]
+    assert {item["accession_number"] for item in consistent["components"]} == {
+        "0000320193-25-000079"
     }
 
     incomplete = resolve_total_debt(
@@ -521,6 +573,26 @@ def test_unit_currency_and_scale_are_validated_independently_and_source_identity
     )
     assert same_document["status"] == "resolved"
     assert same_document["value_exact"] == "100"
+    assert all(item.get("raw_doc_id") == "DOC-1" for item in same_document["components"])
+
+    # A direct aggregate also requires a reliable source identity.
+    anonymous_direct = resolve_total_debt(
+        [
+            _fact(
+                "reported_total_debt",
+                "250000000",
+                accession=None,
+                source_concept="us-gaap:DebtLongtermAndShorttermCombinedAmount",
+                evidence_id="EV-DIRECT-TOTAL",
+            )
+        ]
+    )
+    assert anonymous_direct["status"] == "refused"
+    assert anonymous_direct["value"] is None
+    assert anonymous_direct["refusal"]["code"] == "incompatible_operands"
+    assert anonymous_direct["refusal"]["context"]["classification"] == (
+        "source_identity_not_established"
+    )
 
 
 def test_conflicting_reported_aggregates_are_refused() -> None:
@@ -715,24 +787,60 @@ def aapl_db(tmp_path_factory) -> Path:
     return path
 
 
-def test_aapl_clean_install_package_resolves_same_vintage_total_debt(aapl_db: Path) -> None:
+def test_aapl_conflicting_latest_vintage_is_refused_and_consistent_vintage_resolves(
+    aapl_db: Path,
+) -> None:
     db = Database(aapl_db)
     try:
+        # At the 2025-06-30 cutoff the latest complete filing vintage for 2024-09-28 is
+        # 0000320193-25-000057 (LongTermDebt 96,700,000,000 versus split 96,662,000,000).
         metrics = get_issuer_metrics(db, "ISS-CIK0000320193", as_of="2025-06-30")
         assert metrics["period_end"] == "2024-09-28"
         debt = metrics["debt"]
-        assert debt["status"] == "resolved"
-        assert debt["value_exact"] == "106667000000"
-        assert _components(debt) == [
-            ("long_term_debt_total", "us-gaap:LongTermDebt", "96700000000"),
+        assert debt["status"] == "refused"
+        assert debt["value"] is None
+        assert debt["refusal"]["code"] == "incompatible_operands"
+        contradiction = debt["contradictions"][0]
+        assert contradiction["aggregate"]["value_exact"] == "96700000000"
+        assert contradiction["component_total"] == "96662000000"
+        assert contradiction["difference"] == "38000000"
+        unfinished = defaults_from_metrics(metrics, allow_unresolved_debt=True)
+        assert unfinished["debt"] is None
+        assert unfinished["debt_status"]["status"] == "unresolved"
+        assert unfinished["debt_status"]["reason_code"] == "incompatible_operands"
+        with pytest.raises(MissingDataError) as caught:
+            defaults_from_metrics(metrics)
+        assert caught.value.code == "incompatible_operands"
+
+        # The current default query also hits a newer conflicting comparative vintage
+        # (LongTermDebt 90,700,000,000 versus split 90,678,000,000), so it refuses.
+        current_metrics = get_issuer_metrics(db, "ISS-CIK0000320193", as_of="2026-12-16")
+        assert current_metrics["period_end"] == "2025-09-27"
+        current_debt = current_metrics["debt"]
+        assert current_debt["status"] == "refused"
+        assert current_debt["refusal"]["code"] == "incompatible_operands"
+        current_contradiction = current_debt["contradictions"][0]
+        assert current_contradiction["aggregate"]["value_exact"] == "90700000000"
+        assert current_contradiction["component_total"] == "90678000000"
+        assert current_contradiction["difference"] == "22000000"
+
+        # A historical cutoff before the conflicting comparative vintages uses the older,
+        # genuinely consistent 10-K accession and resolves its value.
+        historical = get_issuer_metrics(db, "ISS-CIK0000320193", as_of="2024-12-01")
+        assert historical["period_end"] == "2024-09-28"
+        historical_debt = historical["debt"]
+        assert historical_debt["status"] == "resolved"
+        assert historical_debt["value_exact"] == "106629000000"
+        assert _components(historical_debt) == [
+            ("long_term_debt_total", "us-gaap:LongTermDebt", "96662000000"),
             ("commercial_paper", "us-gaap:CommercialPaper", "9967000000"),
         ]
-        assert {item["accession_number"] for item in debt["components"]} == {
-            "0000320193-25-000057"
+        assert {item["accession_number"] for item in historical_debt["components"]} == {
+            "0000320193-24-000123"
         }
-        defaults = defaults_from_metrics(metrics)
-        assert defaults["debt"] == 106667000000.0
-        package = EquityResearchService(db).create_package("AAPL", as_of="2025-06-30")
+        defaults = defaults_from_metrics(historical)
+        assert defaults["debt"] == 106629000000.0
+        package = EquityResearchService(db).create_package("AAPL", as_of="2024-12-01")
         assert package["reproducibility"] == "computationally_reproducible"
     finally:
         db.close()
@@ -1338,3 +1446,321 @@ def test_consistent_debt_answers_and_refusals_across_cli_http_mcp_and_certificat
     )
     assert valuation_mcp["isError"] is True
     assert valuation_mcp["structuredContent"]["error"]["code"] == refusal_code
+
+
+def _refingerprint(payload: dict) -> dict:
+    payload = copy.deepcopy(payload)
+    payload["certificate_fingerprint"] = fingerprint(
+        {key: value for key, value in payload.items() if key != "certificate_fingerprint"}
+    )
+    return payload
+
+
+def test_real_sec_debt_evidence_is_whole_unit_usd_with_identity(googl_db: Path) -> None:
+    db = Database(googl_db, create=False)
+    try:
+        metrics = get_issuer_metrics(db, GOOGL_ISSUER, as_of=GOOGL_CUTOFF)
+    finally:
+        db.close()
+    components = metrics["debt"]["components"]
+    assert components
+    for component in components:
+        assert component["unit"] == "USD"
+        assert component["currency"] == "USD"
+        assert component["accession_number"] == "0001652044-21-000010"
+        assert component.get("raw_doc_id")
+        value = Decimal(component["value_exact"])
+        assert value == value.to_integral_value()
+
+
+def test_debt_certificate_verifier_rejects_role_scope_and_excluded_tampering(
+    googl_db: Path,
+) -> None:
+    client = TestClient(create_app(googl_db))
+    response = client.post(
+        "/api/debt/certificate",
+        json={"identifier": "GOOGL", "period_end": GOOGL_PERIOD, "as_of": GOOGL_CUTOFF},
+    )
+    assert response.status_code == 200, response.text
+    certificate = response.json()
+    assert verify_payload(certificate)["level"] == "ARITHMETIC_VERIFIED"
+    bindings = certificate["input_bindings"]
+    assert bindings[0]["accession"] == "0001652044-21-000010"
+    assert bindings[0]["document_id"] != bindings[0]["evidence_id"]
+    assert bindings[0]["raw_doc_id"] == bindings[0]["document_id"]
+
+    # Relabel LongTermDebt to long_term_debt and add current maturities: both the
+    # authoritative source-concept role and the overlap rules must reject it.
+    relabeled = copy.deepcopy(certificate)
+    relabeled["input_bindings"][0]["concept"] = "long_term_debt"
+    relabeled["typed_computation"]["aggregation"]["included_components"][0][
+        "concept"
+    ] = "long_term_debt"
+    extra_binding = copy.deepcopy(relabeled["input_bindings"][0])
+    extra_binding.update(
+        {
+            "concept": "long_term_debt_current",
+            "source_concept": "us-gaap:LongTermDebtCurrent",
+            "aggregation_role": "current_maturities",
+            "raw": "999000000",
+            "value": 999000000,
+            "value_exact": "999000000",
+            "evidence_id": "EV-CURRENT-TAMPER",
+        }
+    )
+    extra_component = copy.deepcopy(
+        relabeled["typed_computation"]["aggregation"]["included_components"][0]
+    )
+    extra_component.update(
+        {
+            "concept": "long_term_debt_current",
+            "source_concept": "us-gaap:LongTermDebtCurrent",
+            "aggregation_role": "current_maturities",
+            "value": "999000000",
+            "value_exact": "999000000",
+            "evidence_id": "EV-CURRENT-TAMPER",
+        }
+    )
+    relabeled["input_bindings"].insert(1, extra_binding)
+    relabeled["typed_computation"]["aggregation"]["included_components"].insert(
+        1, extra_component
+    )
+    relabeled["financial_concepts"] = [b["concept"] for b in relabeled["input_bindings"]]
+    relabeled["selected_sources"].append(copy.deepcopy(relabeled["selected_sources"][0]))
+    relabeled["result"]["value"] = 16318000000
+    relabeled["result"]["value_exact"] = "16318000000"
+    relabeled["result"]["economic_amount"] = 16318000000
+    invalid_relabel = verify_payload(_refingerprint(relabeled))
+    assert invalid_relabel["level"] == "INVALID"
+    failed_relabel = {
+        check["check"] for check in invalid_relabel["checks"] if not check.get("passed")
+    }
+    assert "debt_aggregation_no_overlap" in failed_relabel
+
+    # Scope tampering to include lease liabilities must fail even with a new fingerprint.
+    scope_tampered = copy.deepcopy(certificate)
+    scope_tampered["typed_computation"]["aggregation"]["scope"] = (
+        "gross_borrowings_including_lease_liabilities"
+    )
+    scope_tampered["normalized_requirement"]["scope"] = (
+        "gross_borrowings_including_lease_liabilities"
+    )
+    scope_tampered["result"]["scope"] = (
+        "gross_borrowings_including_lease_liabilities"
+    )
+    invalid_scope = verify_payload(_refingerprint(scope_tampered))
+    assert invalid_scope["level"] == "INVALID"
+    failed_scope = {
+        check["check"] for check in invalid_scope["checks"] if not check.get("passed")
+    }
+    assert "debt_aggregation_scope" in failed_scope
+
+    # Excluded components that contradict an included aggregate must be rejected.
+    excluded_conflict = copy.deepcopy(certificate)
+    excluded_conflict["typed_computation"]["aggregation"]["excluded_components"].append(
+        {
+            "concept": "long_term_debt",
+            "source_concept": "us-gaap:LongTermDebtNoncurrent",
+            "value": "14000000000",
+            "value_exact": "14000000000",
+            "unit": "USD",
+            "currency": "USD",
+            "period_end": GOOGL_PERIOD,
+            "accession_number": "0001652044-21-000010",
+            "aggregation_role": "long_term_debt_noncurrent",
+            "evidence_id": "EV-CONFLICT-SPLIT",
+            "included": False,
+        }
+    )
+    invalid_excluded = verify_payload(_refingerprint(excluded_conflict))
+    assert invalid_excluded["level"] == "INVALID"
+    failed_excluded = {
+        check["check"] for check in invalid_excluded["checks"] if not check.get("passed")
+    }
+    assert "debt_aggregation_excluded_consistency" in failed_excluded
+
+    # A consistent excluded split remains structurally valid.
+    excluded_consistent = copy.deepcopy(excluded_conflict)
+    excluded_consistent["typed_computation"]["aggregation"]["excluded_components"][-1][
+        "value"
+    ] = "14320000000"
+    excluded_consistent["typed_computation"]["aggregation"]["excluded_components"][-1][
+        "value_exact"
+    ] = "14320000000"
+    assert verify_payload(_refingerprint(excluded_consistent))["level"] == (
+        "ARITHMETIC_VERIFIED"
+    )
+
+
+def test_debt_certificate_preserves_alternative_document_identity_without_accession() -> None:
+    facts = [
+        _fact(
+            "long_term_debt_total",
+            "100000000",
+            accession=None,
+            source_concept="us-gaap:LongTermDebt",
+            evidence_id="EV-LT-DOC",
+        )
+        | {"raw_doc_id": "DOC-RAW-7", "source_document_id": "SRC-DOC-9"},
+        _fact(
+            "commercial_paper",
+            "20000000",
+            accession=None,
+            source_concept="us-gaap:CommercialPaper",
+            evidence_id="EV-CP-DOC",
+        )
+        | {"raw_doc_id": "DOC-RAW-7", "source_document_id": "SRC-DOC-9"},
+    ]
+    resolution = resolve_total_debt(facts)
+    assert resolution["status"] == "resolved"
+    certificate = build_debt_certificate(
+        None,  # type: ignore[arg-type] - resolution and issuer are supplied directly
+        "ISS-DOC-1",
+        resolution=resolution,
+        issuer={"issuer_id": "ISS-DOC-1", "legal_name": "Document Identity Co", "cik": "0000000001"},
+        as_of="2021-02-04T00:00:00Z",
+    )
+    bindings = certificate["input_bindings"]
+    assert bindings[0]["document_id"] == "DOC-RAW-7"
+    assert bindings[0]["raw_doc_id"] == "DOC-RAW-7"
+    assert bindings[0]["source_document_id"] == "SRC-DOC-9"
+    assert bindings[0]["accession"] == ""
+    assert bindings[0]["evidence_id"] == "EV-LT-DOC"
+    assert bindings[0]["document_id"] != bindings[0]["evidence_id"]
+    sources = certificate["selected_sources"]
+    assert sources[0]["document_id"] == "DOC-RAW-7"
+    assert sources[0]["accession"] == ""
+    assert sources[0]["evidence_id"] == "EV-LT-DOC"
+    included = certificate["typed_computation"]["aggregation"]["included_components"]
+    assert included[0]["raw_doc_id"] == "DOC-RAW-7"
+    assert included[0]["source_document_id"] == "SRC-DOC-9"
+    assert verify_payload(certificate)["level"] == "ARITHMETIC_VERIFIED"
+
+
+def test_debt_summary_preserves_resolver_contradiction_top_level(tmp_path: Path) -> None:
+    path = tmp_path / "debt-conflict.db"
+    db = Database(path)
+    db.migrate()
+    ensure_default_sources(db)
+    master = SecurityMaster(db)
+    issuer = master.register_issuer(
+        legal_name="Conflict Debt Co",
+        cik="0000000888",
+        entity_type="corporation",
+        sic="3571",
+        fiscal_year_end="1231",
+        source_id="sec-edgar",
+    )
+    master.ensure_venue("XNAS", "Nasdaq Global Select Market", country="US")
+    security = master.ensure_security(issuer, class_designation="common stock", currency="USD")
+    listing = master.ensure_listing(security, "XNAS", valid_from="2020-01-01", is_primary=True)
+    master.assign_ticker(
+        listing,
+        "CONFL",
+        valid_from="2020-01-01",
+        confidence=1.0,
+        status="confirmed",
+        source_id="sec-edgar",
+    )
+    kernel = EvidenceKernel(db)
+    availability = availability_from_instant("2021-02-03T16:00:00Z", "test.acceptance")
+    for concept, value, source_concept in (
+        ("long_term_debt_total", "100000000", "LongTermDebt"),
+        ("long_term_debt", "80000000", "LongTermDebtNoncurrent"),
+        ("long_term_debt_current", "30000000", "LongTermDebtCurrent"),
+        ("commercial_paper", "0", "CommercialPaper"),
+    ):
+        kernel.ingest(
+            EvidenceRecord.build(
+                entity_id=issuer,
+                entity_kind="issuer",
+                concept=concept,
+                source_id="sec-edgar",
+                unit="USD",
+                availability=availability,
+                period=ReportingPeriod(
+                    start=None, end=date(2020, 12, 31), fiscal_year=2020, fiscal_period="FY"
+                ),
+                value=Decimal(value),
+                accession_number="0000000888-21-000001",
+                form_type="10-K",
+                filed_date="2021-02-03",
+                observed_at="2021-02-03T16:00:00Z",
+                quality="verified",
+                verification="source_primary",
+                source_dataset="sec_companyfacts",
+                taxonomy="us-gaap",
+                source_concept=f"us-gaap:{source_concept}",
+            )
+        )
+
+    from atlas.terminal.debt import debt_summary
+
+    summary = debt_summary(db, "CONFL", period_end="2020-12-31")
+    db.close()
+    assert summary["status"] == "refused"
+    assert summary["refusal"]["code"] == "incompatible_operands"
+    assert summary["contradictions"]
+    contradiction = summary["contradictions"][0]
+    assert contradiction["kind"] == "aggregate_component_mismatch"
+    assert contradiction["aggregate"]["value_exact"] == "100000000"
+    assert contradiction["component_total"] == "110000000"
+    assert summary["refusal"]["context"]["contradiction"] == contradiction
+
+    client = TestClient(create_app(path))
+    response = client.get("/api/companies/CONFL/debt", params={"period_end": "2020-12-31"})
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["status"] == "refused"
+    assert payload["contradictions"][0]["kind"] == "aggregate_component_mismatch"
+
+
+def _audit_module():
+    spec = importlib.util.spec_from_file_location(
+        "audit_phase9_financials_test", ROOT / "scripts" / "audit_phase9_financials.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_debt_audit_detects_deliberately_incorrect_expected_result(googl_db: Path) -> None:
+    module = _audit_module()
+    raw = json.loads(
+        (ROOT / "fixtures" / "phase9" / "sec" / "GOOGL" / "companyfacts.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    expected = module._independent_total_debt(raw, "2025-12-31")
+    assert expected["status"] == "resolved"
+    assert expected["value"] == "48543000000"
+
+    db = Database(googl_db, create=False)
+    try:
+        baseline = module.audit_issuer(db, "GOOGL", raw)
+        debt_check = next(check for check in baseline["checks"] if check["name"] == "total_debt")
+        assert debt_check["status"] == "pass"
+        assert debt_check["outcome"] == "correctly_resolved"
+
+        original = module._independent_total_debt
+
+        def wrong_expected(raw_payload, period_end):
+            result = dict(original(raw_payload, period_end))
+            result["value"] = "999999999999"
+            return result
+
+        module._independent_total_debt = wrong_expected
+        try:
+            tampered = module.audit_issuer(db, "GOOGL", raw)
+        finally:
+            module._independent_total_debt = original
+    finally:
+        db.close()
+    assert tampered["status"] == "fail"
+    tampered_check = next(
+        check for check in tampered["checks"] if check["name"] == "total_debt"
+    )
+    assert tampered_check["status"] == "fail"
+    assert tampered_check["outcome"] == "incorrect_resolution"
+    assert "999999999999" in tampered_check["reason"]

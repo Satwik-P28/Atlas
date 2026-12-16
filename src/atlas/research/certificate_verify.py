@@ -444,48 +444,325 @@ def period_assignment(bindings: list[Mapping[str, Any]]) -> dict[str, Any]:
     return {"period_assignment": status, "details": details}
 
 
+EXPECTED_DEBT_SCOPE = "gross_borrowings_excluding_lease_liabilities"
+
+_DEBT_CONCEPT_ROLES = {
+    "reported_total_debt": "reported_total_debt",
+    "long_term_debt_total": "long_term_debt_including_current",
+    "long_term_debt": "long_term_debt_noncurrent",
+    "long_term_debt_current": "current_maturities",
+    "short_term_borrowings": "short_term_borrowings_aggregate",
+    "other_short_term_borrowings": "other_short_term_borrowings",
+    "commercial_paper": "commercial_paper",
+    "debt_including_capital_leases": "aggregate_including_leases",
+    "finance_lease_liability": "finance_lease_liability",
+    "capital_lease_obligation": "capital_lease_obligation",
+    "operating_lease_liability": "operating_lease_liability",
+}
+
+_DEBT_SOURCE_ROLES = {
+    "debtlongtermandshorttermcombinedamount": "reported_total_debt",
+    "longtermdebt": "long_term_debt_including_current",
+    "longtermdebtnoncurrent": "long_term_debt_noncurrent",
+    "longtermdebtcurrent": "current_maturities",
+    "shorttermborrowings": "short_term_borrowings_aggregate",
+    "othershorttermborrowings": "other_short_term_borrowings",
+    "commercialpaper": "commercial_paper",
+    "debtandcapitalleaseobligations": "aggregate_including_leases",
+    "longtermdebtandcapitalleaseobligations": "aggregate_including_leases",
+    "debtandfinanceleaseobligations": "aggregate_including_leases",
+    "longtermdebtandfinanceleaseobligations": "aggregate_including_leases",
+    "financeleaseliability": "finance_lease_liability",
+    "capitalleaseobligations": "capital_lease_obligation",
+    "capitalleaseobligation": "capital_lease_obligation",
+    "operatingleaseliability": "operating_lease_liability",
+}
+_DEBT_LEASE_ROLES = {
+    "aggregate_including_leases",
+    "finance_lease_liability",
+    "capital_lease_obligation",
+    "operating_lease_liability",
+}
+
+
+def _source_concept_token(source_concept: Any) -> str:
+    text = str(source_concept or "").strip().lower()
+    if ":" in text:
+        text = text.rsplit(":", 1)[-1]
+    return text.replace("_", "").replace("-", "").strip()
+
+
+def _debt_component_role(component: Mapping[str, Any]) -> tuple[str | None, str | None]:
+    """Resolve a debt component's authoritative role from its concept and source concept."""
+    concept = str(component.get("concept") or "").strip().lower()
+    claimed = str(component.get("aggregation_role") or "").strip().lower()
+    source_concept = component.get("source_concept")
+    if not concept:
+        return None, "debt aggregation component has no concept"
+    concept_role = _DEBT_CONCEPT_ROLES.get(concept)
+    if concept_role is None:
+        return None, f"unknown debt concept {concept!r}"
+    source_role = None
+    if source_concept not in (None, ""):
+        source_role = _DEBT_SOURCE_ROLES.get(_source_concept_token(source_concept))
+        if source_role is None:
+            return None, f"unknown debt source concept {source_concept!r}"
+    authoritative = source_role or concept_role
+    if source_role is not None and concept_role != source_role:
+        return None, (
+            f"concept {concept!r} (role {concept_role!r}) disagrees with authoritative "
+            f"source_concept {source_concept!r} (role {source_role!r})"
+        )
+    if not claimed or claimed != authoritative:
+        return None, (
+            f"aggregation_role {claimed or None!r} for {concept!r} does not match the "
+            f"authoritative role {authoritative!r} of its source concept"
+        )
+    return authoritative, None
+
+
 def _debt_aggregation_non_overlapping(components: Any) -> tuple[bool, str | None]:
-    """Reject debt component structures that establish double counting."""
+    """Reject debt structures with inconsistent roles, leases or double counting."""
     if not isinstance(components, list):
         return False, "debt aggregation components must be a list"
     concepts: list[str] = []
+    roles: list[str] = []
     evidence_ids: list[str] = []
     for component in components:
         if not isinstance(component, Mapping):
             return False, "debt aggregation component is not an object"
         concept = str(component.get("concept") or "").strip().lower()
-        role = str(component.get("aggregation_role") or "").strip().lower()
         evidence_id = str(component.get("evidence_id") or "").strip()
-        if not concept:
-            return False, "debt aggregation component has no concept"
-        if "lease" in concept or "lease" in role:
-            return False, f"lease component {concept!r} is outside the borrowings-only debt scope"
+        role, detail = _debt_component_role(component)
+        if role is None:
+            return False, detail
+        if role in _DEBT_LEASE_ROLES or "lease" in concept:
+            return False, (
+                f"lease-related component {concept!r} (role {role!r}) is outside the "
+                "borrowings-only debt scope"
+            )
         concepts.append(concept)
+        roles.append(role)
         if evidence_id:
             evidence_ids.append(evidence_id)
     if len(concepts) != len(set(concepts)):
         return False, f"duplicate debt component concept(s): {concepts!r}"
     if len(evidence_ids) != len(set(evidence_ids)):
         return False, f"duplicate debt evidence component(s): {evidence_ids!r}"
-    concept_set = set(concepts)
-    if "reported_total_debt" in concept_set and len(concepts) > 1:
+    if len(roles) != len(set(roles)):
+        return False, f"duplicate debt component role(s): {roles!r}"
+    role_set = set(roles)
+    if "reported_total_debt" in role_set and len(roles) > 1:
         return False, "a reported total-debt aggregate cannot be included beside component debt values"
-    if "long_term_debt_total" in concept_set and concept_set & {
-        "long_term_debt", "long_term_debt_current"
+    if "long_term_debt_including_current" in role_set and role_set & {
+        "long_term_debt_noncurrent", "current_maturities"
     }:
         return False, (
             "LongTermDebt already includes current maturities and cannot be included "
             "beside its noncurrent/current split"
         )
-    if "short_term_borrowings" in concept_set and concept_set & {
+    if "short_term_borrowings_aggregate" in role_set and role_set & {
         "commercial_paper", "other_short_term_borrowings"
     }:
         return False, (
             "ShortTermBorrowings aggregate cannot be included beside commercial paper or "
             "other short-term borrowings"
         )
-    if "debt_including_capital_leases" in concept_set:
-        return False, "lease-included debt aggregate is outside the borrowings-only debt scope"
+    return True, None
+
+
+def _debt_aggregation_scope_valid(
+    aggregation: Mapping[str, Any],
+    requirement: Mapping[str, Any],
+    result: Mapping[str, Any],
+) -> tuple[bool, str | None]:
+    """Require the documented borrowings-only scope and lease exclusion treatment."""
+    scope = _normalise(aggregation.get("scope"))
+    if scope != EXPECTED_DEBT_SCOPE:
+        return False, f"debt aggregation scope {scope!r} is not {EXPECTED_DEBT_SCOPE!r}"
+    requirement_scope = requirement.get("scope")
+    if requirement_scope not in (None, "") and _normalise(requirement_scope) != EXPECTED_DEBT_SCOPE:
+        return False, f"requirement scope {requirement_scope!r} is not {EXPECTED_DEBT_SCOPE!r}"
+    result_scope = result.get("scope")
+    if result_scope not in (None, "") and _normalise(result_scope) != EXPECTED_DEBT_SCOPE:
+        return False, f"result scope {result_scope!r} is not {EXPECTED_DEBT_SCOPE!r}"
+    policies = aggregation.get("policies")
+    if not isinstance(policies, Mapping):
+        return False, "debt aggregation policies are missing"
+    lease_policy = str(policies.get("lease_liabilities") or "").lower()
+    if "lease" not in lease_policy or "exclud" not in lease_policy:
+        return False, "debt aggregation policies do not state lease-liability exclusion"
+    description = str(aggregation.get("scope_description") or "").lower()
+    if description and ("lease" not in description or "exclud" not in description):
+        return False, "debt scope_description does not state lease-liability exclusion"
+    return True, None
+
+
+def _debt_value(component: Mapping[str, Any]) -> Decimal | None:
+    raw = component.get("value_exact")
+    if raw in (None, ""):
+        raw = component.get("value")
+    if raw in (None, ""):
+        return None
+    try:
+        value = Decimal(str(raw))
+    except Exception:  # noqa: BLE001 - malformed value is a structural failure
+        return None
+    return value if value.is_finite() else None
+
+
+def _debt_components_comparable(
+    left: Mapping[str, Any], right: Mapping[str, Any]
+) -> bool:
+    left_period = _normalise(left.get("period_end"))
+    right_period = _normalise(right.get("period_end"))
+    if left_period and right_period and left_period != right_period:
+        return False
+    left_unit = _normalise(left.get("unit") or left.get("currency"))
+    right_unit = _normalise(right.get("unit") or right.get("currency"))
+    if left_unit and right_unit and left_unit != right_unit:
+        return False
+    left_accession = _normalise(left.get("accession_number") or left.get("accession"))
+    right_accession = _normalise(right.get("accession_number") or right.get("accession"))
+    if left_accession and right_accession and left_accession != right_accession:
+        return False
+    return True
+
+
+def _single_comparable_value(
+    components: list[Mapping[str, Any]], reference: Mapping[str, Any], role: str
+) -> tuple[Decimal | None, str | None]:
+    comparable = [item for item in components if _debt_components_comparable(item, reference)]
+    values = {_debt_value(item) for item in comparable}
+    if None in values:
+        return None, f"excluded {role} component has no valid numeric value"
+    if not values:
+        return None, None
+    if len(values) > 1:
+        return None, f"excluded {role} components carry conflicting values {sorted(str(v) for v in values)}"
+    return next(iter(values)), None
+
+
+def _debt_aggregation_excluded_consistent(
+    included: Any, excluded: Any
+) -> tuple[bool, str | None]:
+    """Reject excluded debt evidence that contradicts an included aggregate."""
+    if excluded in (None, []):
+        return True, None
+    if not isinstance(excluded, list) or not all(isinstance(item, Mapping) for item in excluded):
+        return False, "debt excluded_components must be a list of objects"
+    if not isinstance(included, list):
+        return False, "debt included_components must be a list"
+    included_by_role: dict[str, Mapping[str, Any]] = {}
+    for component in included:
+        if not isinstance(component, Mapping):
+            return False, "debt included component is not an object"
+        role, detail = _debt_component_role(component)
+        if role is None:
+            return False, detail
+        included_by_role[role] = component
+    excluded_by_role: dict[str, list[Mapping[str, Any]]] = {}
+    for component in excluded:
+        role, detail = _debt_component_role(component)
+        if role is None:
+            return False, f"excluded debt component is structurally invalid: {detail}"
+        excluded_by_role.setdefault(role, []).append(component)
+
+    if "long_term_debt_including_current" in included_by_role:
+        aggregate = included_by_role["long_term_debt_including_current"]
+        noncurrent = excluded_by_role.get("long_term_debt_noncurrent", [])
+        current = excluded_by_role.get("current_maturities", [])
+        if noncurrent and current:
+            aggregate_value = _debt_value(aggregate)
+            if aggregate_value is None:
+                return False, "included LongTermDebt aggregate has no valid numeric value"
+            noncurrent_value, error = _single_comparable_value(
+                noncurrent, aggregate, "LongTermDebtNoncurrent"
+            )
+            if error:
+                return False, error
+            current_value, error = _single_comparable_value(
+                current, aggregate, "LongTermDebtCurrent"
+            )
+            if error:
+                return False, error
+            if noncurrent_value is not None and current_value is not None:
+                split_total = noncurrent_value + current_value
+                if split_total != aggregate_value:
+                    return False, (
+                        f"included LongTermDebt aggregate {aggregate_value} contradicts excluded "
+                        f"complete split {noncurrent_value} + {current_value} = {split_total}"
+                    )
+
+    if "reported_total_debt" in included_by_role:
+        aggregate = included_by_role["reported_total_debt"]
+        aggregate_value = _debt_value(aggregate)
+        if aggregate_value is None:
+            return False, "included reported total-debt aggregate has no valid numeric value"
+        lt_value: Decimal | None = None
+        lt_aggregate = excluded_by_role.get("long_term_debt_including_current", [])
+        if lt_aggregate:
+            lt_value, error = _single_comparable_value(
+                lt_aggregate, aggregate, "LongTermDebt"
+            )
+            if error:
+                return False, error
+        else:
+            noncurrent = excluded_by_role.get("long_term_debt_noncurrent", [])
+            current = excluded_by_role.get("current_maturities", [])
+            if noncurrent and current:
+                noncurrent_value, error = _single_comparable_value(
+                    noncurrent, aggregate, "LongTermDebtNoncurrent"
+                )
+                if error:
+                    return False, error
+                current_value, error = _single_comparable_value(
+                    current, aggregate, "LongTermDebtCurrent"
+                )
+                if error:
+                    return False, error
+                if noncurrent_value is not None and current_value is not None:
+                    lt_value = noncurrent_value + current_value
+        st_parts: list[Mapping[str, Any]] = []
+        for role in ("short_term_borrowings_aggregate", "other_short_term_borrowings", "commercial_paper"):
+            st_parts.extend(excluded_by_role.get(role, []))
+        st_value: Decimal | None = None
+        if st_parts:
+            values: list[Decimal] = []
+            for part in st_parts:
+                if not _debt_components_comparable(part, aggregate):
+                    continue
+                value = _debt_value(part)
+                if value is None:
+                    return False, "excluded short-term debt component has no valid numeric value"
+                values.append(value)
+            if values:
+                st_value = sum(values, Decimal("0"))
+        if lt_value is not None and st_value is not None:
+            derived = lt_value + st_value
+            if derived != aggregate_value:
+                return False, (
+                    f"included reported total-debt aggregate {aggregate_value} contradicts "
+                    f"excluded components total {derived}"
+                )
+
+    if "short_term_borrowings_aggregate" in included_by_role:
+        aggregate = included_by_role["short_term_borrowings_aggregate"]
+        aggregate_value = _debt_value(aggregate)
+        if aggregate_value is None:
+            return False, "included ShortTermBorrowings aggregate has no valid numeric value"
+        for role in ("commercial_paper", "other_short_term_borrowings"):
+            for component in excluded_by_role.get(role, []):
+                if not _debt_components_comparable(component, aggregate):
+                    continue
+                value = _debt_value(component)
+                if value is None:
+                    return False, f"excluded {role} component has no valid numeric value"
+                if value > aggregate_value:
+                    return False, (
+                        f"excluded {role} component {value} exceeds included ShortTermBorrowings "
+                        f"aggregate {aggregate_value}"
+                    )
     return True, None
 
 
@@ -1088,6 +1365,24 @@ def verify_payload(payload: Mapping[str, Any], *, evidence: TrustedEvidence | No
                 overlap_detail or "debt components establish overlapping coverage",
             ):
                 return report.as_dict()
+            scope_ok, scope_detail = _debt_aggregation_scope_valid(
+                aggregation, requirement, result
+            )
+            if not report.add(
+                "debt_aggregation_scope",
+                scope_ok,
+                scope_detail or "debt aggregation scope is not the expected borrowings-only scope",
+            ):
+                return report.as_dict()
+            excluded_ok, excluded_detail = _debt_aggregation_excluded_consistent(
+                included_components, aggregation.get("excluded_components")
+            )
+            if not report.add(
+                "debt_aggregation_excluded_consistency",
+                excluded_ok,
+                excluded_detail or "excluded debt components contradict included aggregates",
+            ):
+                return report.as_dict()
         concept_ok = (
             _normalise(requirement.get("concept")) == _normalise(aggregation.get("metric"))
             and all(
@@ -1158,10 +1453,11 @@ def verify_payload(payload: Mapping[str, Any], *, evidence: TrustedEvidence | No
             and isinstance(computation.get("aggregation"), Mapping)
             and _normalise(computation["aggregation"].get("metric")) == "total_debt"):
         report.limitations.append(
-            "Debt aggregation verification is arithmetic and structural only. Known overlapping "
-            "component roles in the structured certificate are rejected, but without trusted source "
-            "evidence the verifier cannot establish that components are complete, correctly scoped, "
-            "source-verified or non-overlapping beyond those structural rules."
+            "Debt aggregation verification is arithmetic and structural only. Authoritative "
+            "source-concept roles, overlap, the expected borrowings-only scope, and excluded "
+            "component contradictions in the structured certificate are checked, but without "
+            "trusted source evidence the verifier cannot establish that components are complete, "
+            "source-verified, or economically correct beyond those structural rules."
         )
 
     for name in ("operator_version", "execution_fingerprint"):

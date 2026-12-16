@@ -76,12 +76,15 @@ def test_coverage_and_valuation_are_reported_separately(phase9):
     assert readiness["JPM"]["eligibility"] == "unsupported_methodology"
     assert readiness["GS"]["eligibility"] == "unsupported_methodology"
     assert readiness["GS"]["financial_institution"] is True
-    # Phase 9.1 adds valid institution methods: JPM and GS execute residual income
-    # alongside the three industrial DCFs. The generic DCF is still rejected for them.
-    assert coverage["valuation_executes"] == 5
-    assert coverage["dcf_executes"] == 3
+    # Phase 9.1 adds valid institution methods: JPM and GS execute residual income.
+    # AMZN's latest split conflicts with its reported aggregate, so its industrial DCF
+    # is controlled-refused rather than valued from contradictory evidence.
+    assert readiness["AMZN"]["valuation_executes"] is False
+    assert "incompatible_operands" in (readiness["AMZN"]["reason"] or "")
+    assert coverage["valuation_executes"] == 4
+    assert coverage["dcf_executes"] == 2
     assert coverage["institution_models_execute"] == 2
-    assert coverage["valuation_economically_supported"] == 3
+    assert coverage["valuation_economically_supported"] == 2
     assert coverage["methodology_rejected"] == 2
     assert coverage["with_prices"] == 0
 
@@ -157,8 +160,15 @@ def test_share_denominator_fallbacks_are_labelled_and_limited(phase9):
 
 
 def test_negative_dcf_value_is_preserved_without_tuning(phase9):
-    analysis = _service(phase9).analyse("AMZN")
+    service = _service(phase9)
+    unresolved = service.analyse("AMZN")["valuation"]
+    assert unresolved["status"] == "unsupported_data"
+    assert "incompatible_operands" in unresolved["reason"]
+    # An explicit user debt assumption is required because the reported split is
+    # unresolved; it is labelled as an assumption, not substituted into defaults.
+    analysis = service.analyse("AMZN", assumptions={"debt": 69291000000.0})
     valuation = analysis["valuation"]
+    assert valuation["defaults"].get("debt") is None
     assert valuation["status"] == "supported"
     assert valuation["dcf"]["outputs"]["value_per_share"] < 0
     assert valuation["audit"]["arithmetic_valid"] is True
@@ -362,8 +372,8 @@ def test_api_exposes_coverage_report_and_package(phase9):
     assert coverage.status_code == 200
     payload = coverage.json()
     assert payload["issuers"] == len(TICKERS)
-    assert payload["valuation_executes"] == 5
-    assert payload["dcf_executes"] == 3
+    assert payload["valuation_executes"] == 4
+    assert payload["dcf_executes"] == 2
     assert payload["institution_models_execute"] == 2
 
     workspace = client.get("/api/equity/AAPL/workspace")

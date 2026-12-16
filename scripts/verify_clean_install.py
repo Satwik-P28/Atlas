@@ -33,7 +33,9 @@ from atlas.storage.db import Database  # noqa: E402
 
 def build_package(db: Database) -> tuple[dict, bytes]:
     service = EquityResearchService(db)
-    created = service.create_package("AAPL", as_of="2025-06-30")
+    # Use a historical cutoff before the later conflicting comparative debt vintage;
+    # at that cutoff the older consistent 10-K accession is the applicable evidence.
+    created = service.create_package("AAPL", as_of="2024-12-01")
     payload = created["payload"]
     package = read_package(payload)
     return {

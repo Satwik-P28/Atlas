@@ -74,8 +74,21 @@ missing feature.
   available; price reconstructions are filtered by session date and reported as `unverified` at the
   cutoff rather than claimed as historically published values.
 
-## Total-debt compatibility limit (ATL-FIX-003)
+## Total-debt limits (ATL-FIX-003)
 
+- **Multi-accession debt refuses on the latest complete contradictory vintage.** When several
+  filing vintages report the same period, the latest applicable complete vintage decides. If
+  that vintage reports an aggregate that conflicts with its complete component split, total
+  debt refuses with `incompatible_operands` and discloses the contradiction. An older consistent
+  filing is used only when explicitly selected by accession or when it is the latest applicable
+  vintage at a historical cutoff.
+- **Scale validation applies to mapping inputs only.** `SelectedFact` has no scale field. Real
+  SEC `companyfacts` evidence reaches the resolver in normalized whole USD units: ingestion
+  parses exact decimal values from the source unit (`USD`), rejects unit-kind mismatches, stores
+  `unit=USD` and `currency=USD`, and preserves `accession_number`, `raw_doc_id` and
+  `evidence_id` provenance. Evidence in scaled presentation units such as `USD millions` is
+  refused as a unit mismatch rather than rescaled implicitly. Mapping inputs can carry an
+  explicit `scale` field and any non-zero scale is refused.
 - **Pre-ATL-FIX-003 SQLite databases fail closed on total debt.** Older databases can carry
   stale materialized metric snapshots (`atlas.materialized_metrics.v2` or earlier) or debt
   evidence without the accession-vintage coverage that the current resolver requires. Atlas

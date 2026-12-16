@@ -126,7 +126,20 @@ def main() -> int:
         "passed": insurer["institution"]["partial"] is True,
     })
 
-    amazon = service.valuation("AMZN")
+    amazon_default = service.valuation("AMZN")
+    checks.append({
+        "ticker": "AMZN",
+        "check": "unresolved_debt_split_controlled_refusal",
+        "model": amazon_default["status"],
+        "passed": (
+            amazon_default["status"] == "unsupported_data"
+            and "incompatible_operands" in (amazon_default.get("reason") or "")
+            and amazon_default.get("dcf") is None
+        ),
+    })
+    # Explicit user debt assumption is required because the reported split is
+    # unresolved; it does not alter the stored evidence or defaults.
+    amazon = service.valuation("AMZN", assumptions={"debt": 69291000000.0})
     checks.append({
         "ticker": "AMZN",
         "check": "negative_dcf_preserved",

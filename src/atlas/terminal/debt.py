@@ -51,6 +51,12 @@ def debt_summary(
     resolution = resolve_total_debt(
         debt_facts, period_end=target, contradictions=result.contradictions
     )
+    resolver_contradictions = [dict(item) for item in (resolution.get("contradictions") or [])]
+    kernel_contradictions = [
+        dict(item)
+        for item in (result.contradictions or [])
+        if item not in resolver_contradictions
+    ]
     payload = dict(resolution)
     payload.update(
         {
@@ -67,7 +73,7 @@ def debt_summary(
             "completeness": result.completeness,
             "excluded_not_yet_available": result.excluded_not_yet_available,
             "excluded_unknown_availability": result.excluded_unknown_availability,
-            "contradictions": result.contradictions,
+            "contradictions": resolver_contradictions + kernel_contradictions,
         }
     )
     if include_certificate:

@@ -134,6 +134,7 @@ class SelectedFact:
     availability_precision: str
     availability_basis: str | None
     observed_at: str
+    raw_doc_id: str | None
     accession_number: str | None
     form_type: str | None
     revision_kind: str
@@ -903,6 +904,7 @@ class EvidenceKernel:
             availability_precision=record.availability_precision,
             availability_basis=record.availability_basis,
             observed_at=record.observed_at,
+            raw_doc_id=record.raw_doc_id,
             accession_number=record.accession_number,
             form_type=record.form_type,
             revision_kind=record.revision_kind,
