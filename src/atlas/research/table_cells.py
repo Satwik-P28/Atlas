@@ -270,9 +270,20 @@ _UNIT_FILLER = re.compile(
     r"except|data)\b", re.IGNORECASE)
 _PERIOD_FILLER = re.compile(
     r"\b(?:for|the|fiscal|years?|year[- ]ended?|ended|ending|end|as|of|at|on|periods?|"
-    r"date|reporting|annual|full|twelve|months?|" + _MONTHS + r"|amounts?|figures?|values?|"
+    r"date|reporting|annual|full|twelve|months?|amounts?|figures?|values?|"
     r"numbers?|are|were|is|was|stated|presented|reported|shown|in|applicable|to|this|"
-    r"table|herein|statements?|financial)\b|\b\d{1,2}\b", re.IGNORECASE)
+    r"table|herein|statements?|financial)\b", re.IGNORECASE)
+_DATE_EXPR = re.compile(
+    r"\b(" + _MONTHS + r")\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s*((?:19|20)\d{2}))?\b",
+    re.IGNORECASE,
+)
+_MONTH_REFERENCE = re.compile(r"\b(" + _MONTHS + r")\b", re.IGNORECASE)
+_INSTANT_DATE = re.compile(
+    r"\b(?:as\s+of|at\s+(?:" + _MONTHS + r"))\b", re.IGNORECASE)
+_DURATION_PERIOD = re.compile(
+    r"\b(?:year|years|period|periods)\b.*\b(?:ended|ending|end)\b|"
+    r"\bfor\s+the\s+(?:fiscal\s+)?year\b|\bfiscal\s+year\b|\bannual\s+period\b|"
+    r"\btwelve\s+months\b|\bfull\s+year\b", re.IGNORECASE)
 
 
 def _normalise_marker(marker: Any) -> str:
@@ -524,6 +535,7 @@ def _clauses(text: str) -> list[str]:
 def _unit_clause_compatible(clause: str, *, scale: int | None, currency: str | None,
                             raw: str, row_label: str) -> bool:
     """Can a unit/scale clause be reconciled with the cell's own interpretation?"""
+    """Can a unit/scale clause be reconciled with the cell's own interpretation?"""
     residual = clause
     scale_hits = [match.group(1).lower() for match in _NOTE_SCALE.finditer(residual)]
     if scale_hits:
@@ -568,8 +580,9 @@ def _unit_clause_compatible(clause: str, *, scale: int | None, currency: str | N
     return not re.search(r"[A-Za-z0-9]", residual)
 
 
-def _period_clause_compatible(clause: str, *, period: str | None) -> bool:
-    """Can a period/date clause be reconciled with the cell's reporting period?"""
+def _period_clause_compatible(clause: str, *, period: str | None,
+                              period_context: str = "") -> bool:
+    """Can a period/date clause be reconciled with the cell's printed reporting period?"""
     if _PARTIAL_PERIOD.search(clause):
         return False
     if not (_PERIOD_REFERENCE.search(clause) or _YEAR_RE.search(clause)):
@@ -578,14 +591,45 @@ def _period_clause_compatible(clause: str, *, period: str | None) -> bool:
     years = set(_YEAR_RE.findall(clause))
     if not years or not period or years != {str(period)}:
         return False
-    residual = _YEAR_RE.sub(" ", clause)
+    context = _norm(period_context).lower()
+    dates = list(_DATE_EXPR.finditer(clause))
+    if dates:
+        if not context:
+            return False
+        for match in dates:
+            month = match.group(1).lower()
+            day = str(int(match.group(2)))
+            date_year = match.group(3)
+            if date_year and date_year != str(period):
+                return False
+            if not re.search(rf"\b{re.escape(month)}\s+0?{day}\b", context, re.IGNORECASE):
+                return False
+        if _INSTANT_DATE.search(clause):
+            if not re.search(r"\bas\s+of\b|\bat\s+", context, re.IGNORECASE):
+                return False
+        elif _DURATION_PERIOD.search(clause):
+            if not _DURATION_PERIOD.search(context):
+                return False
+        residual = _DATE_EXPR.sub(" ", clause)
+    else:
+        months = _MONTH_REFERENCE.findall(clause)
+        if months:
+            if not context:
+                return False
+            for month in months:
+                if not re.search(rf"\b{re.escape(month.lower())}\b", context, re.IGNORECASE):
+                    return False
+            residual = _MONTH_REFERENCE.sub(" ", clause)
+        else:
+            residual = clause
+    residual = _YEAR_RE.sub(" ", residual)
     residual = _PERIOD_FILLER.sub(" ", residual)
     return not re.search(r"[A-Za-z0-9]", residual)
 
 
 def _note_compatible(text: str, *, scale: int | None, period: str | None,
                      currency: str | None, row_label: str, entity_scope: str | None,
-                     raw: str) -> tuple[str | None, str | None]:
+                     raw: str, period_context: str = "") -> tuple[str | None, str | None]:
     """Return (status, reason) for footnote prose after fail-closed classification."""
     if _NOTE_POINTER.fullmatch(text):
         return "unresolved", "footnote_unresolved"
@@ -600,7 +644,8 @@ def _note_compatible(text: str, *, scale: int | None, period: str | None,
             return "qualified", "footnote_qualification"
         if _PARTIAL_PERIOD.search(checked) or _PERIOD_REFERENCE.search(checked) \
                 or _YEAR_RE.search(checked):
-            if not _period_clause_compatible(checked, period=period):
+            if not _period_clause_compatible(checked, period=period,
+                                             period_context=period_context):
                 return "qualified", "footnote_qualification"
             continue
         if _NOTE_SCALE.search(checked) or _NOTE_CURRENCY.search(checked) \
@@ -622,7 +667,8 @@ def _note_compatible(text: str, *, scale: int | None, period: str | None,
 def assess_footnotes(markers: Iterable[str], definitions: Mapping[str, str], *,
                      scale: int | None = None, period: str | None = None,
                      currency: str | None = None, row_label: str = "",
-                     entity_scope: str | None = None, raw: str = ""
+                     entity_scope: str | None = None, raw: str = "",
+                     period_context: str = ""
                      ) -> tuple[list[dict[str, str]], list[str], str, bool, str | None]:
     """Resolve markers on one cell and decide whether they support an unqualified answer.
 
@@ -657,7 +703,8 @@ def assess_footnotes(markers: Iterable[str], definitions: Mapping[str, str], *,
     for entry in content:
         status, reason = _note_compatible(
             _norm(entry["text"]), scale=scale, period=period, currency=currency,
-            row_label=row_label, entity_scope=entity_scope, raw=raw)
+            row_label=row_label, entity_scope=entity_scope, raw=raw,
+            period_context=period_context)
         if status != "resolved":
             return content, [], status or "qualified", False, reason
     return content, [], "resolved", True, None
@@ -705,6 +752,34 @@ def _looks_numeric(row: Iterable[str]) -> float:
     numeric = sum(1 for cell in cells if _NUMBER.match(_norm(cell))
                   and not re.fullmatch(r"(19|20)\d{2}", _norm(cell)))
     return numeric / len(cells)
+
+
+def printed_period_context(rows: list[list[str]], row_index: int,
+                           *leading_texts: str) -> str:
+    """Printed date/period wording that governs a data row, for footnote comparison."""
+    parts = [_norm(str(text)) for text in leading_texts if _norm(str(text))]
+    header_indices: list[int] = []
+    for index in range(0, min(row_index, len(rows), 3)):
+        row = rows[index]
+        cells = [_norm(str(cell)) for cell in row if _norm(str(cell))]
+        if not cells:
+            continue
+        low_numeric = _looks_numeric(cells) <= 0.34
+        if low_numeric and any(_periods(cell) for cell in cells):
+            header_indices.append(index)
+        elif (header_indices and low_numeric
+              and not _norm(str(row[0])) if row else False):
+            header_indices.append(index)
+    if not header_indices:
+        for index in range(0, min(row_index, len(rows))):
+            row = rows[index]
+            cells = [_norm(str(cell)) for cell in row if _norm(str(cell))]
+            if cells and _looks_numeric(cells) <= 0.34 and any(_periods(cell) for cell in cells):
+                header_indices.append(index)
+                break
+    for index in header_indices:
+        parts.extend(_norm(str(cell)) for cell in rows[index] if _norm(str(cell)))
+    return " ".join(parts)
 
 
 def extract_cells(
@@ -824,6 +899,8 @@ def extract_cells(
         row_periods = (printed_periods
                        if printed_periods
                        and len(numeric_columns) == len(printed_periods) else [])
+        period_context = printed_period_context(
+            rows, row_index, table.get("caption") or "", table.get("units") or "")
         for column in range(1, width):
             raw = _norm(row[column]) if column < len(row) else ""
             if not raw:
@@ -868,7 +945,8 @@ def extract_cells(
             footnote_content, footnote_missing, footnote_status, supported, footnote_reason = (
                 assess_footnotes(cell_markers, definitions, scale=scale, period=cell_period,
                                  currency=currency, row_label=label,
-                                 entity_scope=table.get("entity_scope"), raw=raw))
+                                 entity_scope=table.get("entity_scope"), raw=raw,
+                                 period_context=period_context))
             status, cell_reason = "verified", None
             if periods:
                 period = cell_period
@@ -982,6 +1060,6 @@ __all__ = [
     "Cell", "CONTRACT_VERSION", "FootnoteDefinitions", "assess_footnotes", "cell_as_of",
     "cell_footnote_markers", "classify_statement", "classify_table", "combine_footnote_markers",
     "detect_scale", "footnote_definitions", "footnote_definitions_from_rows", "parse_number",
-    "printed_column_header", "extract_cells",
+    "printed_column_header", "printed_period_context", "extract_cells",
     "split_footnote", "split_footnote_markers",
 ]

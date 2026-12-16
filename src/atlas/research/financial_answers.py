@@ -32,12 +32,7 @@ from .financial_verification import (
 )
 from .table_cells import (
     Cell,
-    assess_footnotes,
-    cell_footnote_markers,
     extract_cells,
-    footnote_definitions,
-    footnote_definitions_from_rows,
-    printed_column_header,
     split_footnote_markers,
 )
 
@@ -200,7 +195,8 @@ class FinancialAnswerEngine:
         """Revalidate a resolved binding against the store before any arithmetic."""
         problems: list[str] = []
         document = self.db.query_one(
-            "SELECT document_id, issuer_id, accession, availability_time, rights "
+            "SELECT document_id, issuer_id, accession, availability_time, "
+            "availability_precision, rights, sha256 "
             "FROM knowledge_document WHERE document_id = ?", (binding.document_id,))
         if document is None:
             return ["document_missing"]
@@ -212,7 +208,8 @@ class FinancialAnswerEngine:
         if not available or available > cutoff:
             problems.append("future_evidence")
         table = self.db.query_one(
-            "SELECT sha256, unit_id, rows_json, footnotes FROM knowledge_table WHERE table_id = ?",
+            "SELECT table_id, document_id, unit_id, section_path, caption, units, "
+            "sha256, rows_json, footnotes FROM knowledge_table WHERE table_id = ?",
             (binding.table_id,))
         if table is None:
             problems.append("table_missing")
@@ -222,44 +219,62 @@ class FinancialAnswerEngine:
             if table["unit_id"] != binding.unit_id:
                 problems.append("unit_mismatch")
             rows = json.loads(table["rows_json"] or "[]")
+            valid_coordinates = (0 <= binding.row < len(rows)
+                                 and 0 <= binding.column < len(rows[binding.row]))
             sourced = False
-            if 0 <= binding.row < len(rows) and 0 <= binding.column < len(rows[binding.row]):
+            if valid_coordinates:
                 sourced = " ".join(rows[binding.row][binding.column].split()) == binding.raw
             if not sourced:
                 problems.append("cell_not_in_source")
             printed = set(re.findall(r"(?:19|20)\d{2}", table["rows_json"] or ""))
             if not binding.period or binding.period not in printed:
                 problems.append("period_mismatch")
-            # Revalidate footnote references and content from the stored table, not from the
-            # binding's own claims. A binding that drops its footnote evidence must not answer.
-            stored_row_label = binding.row_label
-            if 0 <= binding.row < len(rows) and rows[binding.row] and rows[binding.row][0]:
-                stored_row_label = " ".join(str(rows[binding.row][0]).split())
-            stored_column_label = (printed_column_header(rows, binding.row, binding.column)
-                                   or binding.column_label)
-            definitions = footnote_definitions(table["footnotes"],
-                                               footnote_definitions_from_rows(rows))
-            cell_markers = cell_footnote_markers(binding.raw, stored_row_label,
-                                                 stored_column_label)
-            content, _missing, footnote_status, supported, footnote_reason = assess_footnotes(
-                cell_markers, definitions, scale=binding.scale, period=binding.period,
-                currency=binding.currency, row_label=stored_row_label,
-                entity_scope=getattr(binding, "entity_scope", None), raw=binding.raw)
-            binding_refs = list(getattr(binding, "footnotes", ()) or ())
-            binding_content = [dict(entry) for entry in
-                               (getattr(binding, "footnote_content", ()) or ())]
-            if binding_refs != cell_markers:
-                problems.append("footnote_references_mismatch")
-            if binding_content != content:
-                problems.append("footnote_content_mismatch")
-            if cell_markers:
-                if footnote_status == "unresolved":
-                    problems.append("footnote_unresolved")
-                elif footnote_status == "qualified":
-                    problems.append(footnote_reason or "footnote_qualification")
-                if (getattr(binding, "interpretation_supported", True) is not supported
-                        or getattr(binding, "footnote_status", "none") != footnote_status):
-                    problems.append("footnote_interpretation_mismatch")
+            if valid_coordinates:
+                # Re-derive scale, currency, period, scope and footnote evidence from the
+                # stored table and its surrounding units. Never trust the binding's declared
+                # metadata to classify its own footnote qualifiers.
+                source_units = {unit["unit_id"]: dict(unit) for unit in self.db.query(
+                    "SELECT unit_id, ordinal, heading, body FROM knowledge_unit "
+                    "WHERE document_id = ?", (binding.document_id,))}
+                source_table = dict(table)
+                source_table["rows"] = rows
+                source_table.update(_statement_context(source_units, source_table))
+                source_cells = extract_cells(source_table, document=dict(document))
+                source_cell = next(
+                    (candidate for candidate in source_cells
+                     if candidate.row == binding.row and candidate.column == binding.column),
+                    None)
+                if source_cell is not None:
+                    if source_cell.period != binding.period:
+                        problems.append("period_mismatch")
+                    if source_cell.scale != binding.scale:
+                        problems.append("scale_mismatch")
+                    if source_cell.currency != binding.currency:
+                        problems.append("currency_mismatch")
+                    if ((source_cell.entity_scope or "unknown")
+                            != (getattr(binding, "entity_scope", None) or "unknown")):
+                        problems.append("entity_scope_mismatch")
+                    cell_markers = list(source_cell.footnotes)
+                    content = [dict(entry) for entry in source_cell.footnote_content]
+                    footnote_status = source_cell.footnote_status
+                    supported = source_cell.interpretation_supported
+                    footnote_reason = source_cell.interpretation_reason
+                    binding_refs = list(getattr(binding, "footnotes", ()) or ())
+                    binding_content = [dict(entry) for entry in
+                                       (getattr(binding, "footnote_content", ()) or ())]
+                    if binding_refs != cell_markers:
+                        problems.append("footnote_references_mismatch")
+                    if binding_content != content:
+                        problems.append("footnote_content_mismatch")
+                    if cell_markers:
+                        if footnote_status == "unresolved":
+                            problems.append("footnote_unresolved")
+                        elif footnote_status == "qualified":
+                            problems.append(footnote_reason or "footnote_qualification")
+                        if (getattr(binding, "interpretation_supported", True) is not supported
+                                or getattr(binding, "footnote_status", "none")
+                                != footnote_status):
+                            problems.append("footnote_interpretation_mismatch")
         try:
             unit = self.engine.unit(binding.unit_id)
         except Exception:  # noqa: BLE001

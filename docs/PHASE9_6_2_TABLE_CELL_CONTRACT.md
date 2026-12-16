@@ -50,9 +50,11 @@ Anything else is `unresolved` with a reason: `dash_not_zero`, `empty_cell`, `unp
   accounting basis (GAAP, non-GAAP, adjusted, restated, as reported), measurement basis
   (nominal, constant currency, inflation-adjusted), and pointer-only notes. A recognised
   qualifier is allowed only when its compatibility with the cell's scale, period and currency
-  is established; unrecognised prose is never assumed immaterial and fails closed as
-  `footnote_qualification`. This is a conservative classification, not general semantic
-  understanding of filing prose.
+  is established. Period compatibility compares the full printed date expression (month, day
+  and year, and instant versus duration wording) against the governing table header, not only
+  the year, so a same-year reporting-date change refuses. Unrecognised prose is never assumed
+  immaterial and fails closed as `footnote_qualification`. This is a conservative
+  classification, not general semantic understanding of filing prose.
 * When the stored extractor drops an empty row-label header cell, the header is realigned only
   if it is short by a leading label; other shape mismatches stay unresolved.
 

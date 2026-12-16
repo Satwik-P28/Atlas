@@ -21,10 +21,12 @@ compatibility.
 availability is not after the cutoff, table exists, table hash matches, unit id matches, the bound
 period appears in the stored table, the stored cell at (row, column) equals the bound raw text, the
 unit hash exists and the bound value equals the parse of the raw text (recognised footnote markers
-separated, raw text unchanged). It also re-derives footnote references, content and qualification
-from the stored table and rejects a binding that dropped or changed them. Any problem yields
-`input_unverified` with the problem list in `context.problems`; footnote-specific problems yield
-`footnote_unresolved`, `footnote_qualification` or `footnote_scope_change`.
+separated, raw text unchanged). It re-derives scale, currency, period and reporting scope from
+stored tables and units, and rejects a binding whose declared metadata disagrees with the source.
+It also re-derives footnote references, content and qualification from the stored source and
+rejects a binding that dropped or changed them. Any problem yields `input_unverified` with the
+problem list in `context.problems`; footnote-specific problems yield `footnote_unresolved`,
+`footnote_qualification` or `footnote_scope_change`.
 
 Certificates retain the original printed raw text with markers, the parsed value, the matched
 footnote content and interpretation-support status in `input_bindings`. Source manifests derive
@@ -34,8 +36,10 @@ not from a caller-supplied binding's declared claims.
 Strict certificate verification reconstructs the evidence binding from the trusted snapshot
 instead of trusting declared content: printed cell text, row/column coordinates and row label,
 markers on the value, row label or column header, associated footnote text and printed location,
-units/scale/currency, reporting period, parsed value, and source/table digests. Conflicting
-definitions for one marker are refused regardless of order. A re-fingerprinted certificate or
+units/scale/currency, reporting period, reporting scope (from the snapshot title, caption and
+table content), parsed value, and source/table digests. A declared scope that contradicts the
+snapshot scope makes verification INVALID. Conflicting definitions for one marker are refused
+regardless of order. A re-fingerprinted certificate or
 manifest with a forged, conflicting or qualifying note therefore fails source verification. Arithmetic-only verification (no trusted
 snapshot) checks declared footnote content for internal consistency only and reports it as
 `declared_only_not_source_verified`; it never claims footnote authenticity, association,

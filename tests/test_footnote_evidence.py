@@ -24,7 +24,7 @@ from atlas.research.certificate_verify import (
     verify_payload,
 )
 from atlas.research.financial_answers import FinancialAnswerEngine
-from atlas.research.financial_concepts import ConceptResolver, bind
+from atlas.research.financial_concepts import ConceptResolver, Resolution, bind
 from atlas.research.financial_verification import VerificationError, parse_raw
 from atlas.research.knowledge import KnowledgeEngine
 from atlas.research.table_cells import extract_cells, parse_number
@@ -47,6 +47,7 @@ def _synthetic_html(
     unit_text: str = "($ in millions)",
     row_label: str = "Gross profit",
     column_header: str = "2023",
+    statement_title: str = "CONSOLIDATED STATEMENTS OF INCOME",
 ) -> bytes:
     rows = [
         f"<tr><td>Year ended December 31,</td><td>{column_header}</td><td>2022</td></tr>",
@@ -65,7 +66,7 @@ def _synthetic_html(
     return f"""<!DOCTYPE html><html><head><title>{SYNTHETIC_MARK}</title></head>
 <body><p>{SYNTHETIC_MARK}</p>
 <p>Item 8. Financial Statements</p>
-<p>CONSOLIDATED STATEMENTS OF INCOME</p>
+<p>{statement_title}</p>
 <p>{unit_text}</p>
 <table>
 {''.join(rows)}
@@ -83,12 +84,14 @@ def _ingest(
     unit_text: str = "($ in millions)",
     row_label: str = "Gross profit",
     column_header: str = "2023",
+    statement_title: str = "CONSOLIDATED STATEMENTS OF INCOME",
     path: str | Path = ":memory:",
     issuer: str = ISSUER,
 ) -> tuple[Database, bytes]:
     html = _synthetic_html(cell=cell, footnotes=footnotes, extra_rows=extra_rows,
                            footnote_location=footnote_location, unit_text=unit_text,
-                           row_label=row_label, column_header=column_header)
+                           row_label=row_label, column_header=column_header,
+                           statement_title=statement_title)
     database = Database(path)
     database.migrate()
     now = iso(utcnow())
@@ -930,3 +933,134 @@ def test_footnote_with_compatible_currency_symbol_does_not_block_answer(
     assert cell.footnote_status == "resolved"
     assert answer["outcome"] == "answered"
     assert answer["value"] == "21690.00"
+
+
+@pytest.mark.parametrize("note", [
+    "Amounts are for the year ended June 30, 2023.",
+    "Amounts are as of January 1, 2023.",
+])
+def test_same_year_reporting_date_contradiction_is_refused(note: str) -> None:
+    database, html = _ingest(cell="21,690 (a)", footnotes=(("a", note),))
+    cell, binding, answer = _answer(database)
+    assert cell.footnote_status == "qualified"
+    assert cell.interpretation_supported is False
+    assert answer["outcome"] == "abstained"
+    assert answer["reason"] == "footnote_qualification"
+    direct = FinancialAnswerEngine(KnowledgeEngine(database)).lookup(
+        ISSUER, CUTOFF, metric="Gross profit", period="2023")
+    assert direct["outcome"] == "abstained"
+    assert direct["reason"] == "footnote_qualification"
+
+    manifest = build_source_manifest(database, [binding], generated_at="2024-01-01T00:00:00Z")
+    pinned = next(iter(manifest["documents"].values()))["cells"][0]
+    assert pinned["footnote_status"] == "qualified"
+    assert pinned["interpretation_supported"] is False
+
+    template = _neutral_template_answer(cell="21,690 (a)")
+    certificate, forged_manifest = _forged_source_certificate_and_manifest(
+        database, binding, html, template=template)
+    strict = verify_payload(
+        certificate,
+        evidence=TrustedEvidence(manifest=manifest, snapshots={ACCESSION: html}))
+    assert strict["level"] == VerificationLevel.INVALID.value
+    snapshot_check = verify_payload(
+        certificate,
+        evidence=TrustedEvidence(manifest=forged_manifest, snapshots={ACCESSION: html}))
+    assert snapshot_check["level"] == VerificationLevel.INVALID.value
+
+
+@pytest.mark.parametrize("unit_text,note,field,forged,expected_scale,expected_currency,expected_period", [
+    ("($ in thousands)", "Amounts are stated in millions.", "scale", 6, 3, "USD", "2023"),
+    ("($ in millions)", "Amounts are for 2022.", "period", "2022", 6, "USD", "2023"),
+    ("($ in thousands)", "Amounts are stated in € thousands.", "currency", "EUR", 3, "USD", "2023"),
+])
+def test_tampered_binding_scale_period_or_currency_cannot_bypass_refusal(
+    unit_text: str, note: str, field: str, forged: object,
+    expected_scale: int, expected_currency: str, expected_period: str,
+) -> None:
+    import dataclasses
+
+    database, _html = _ingest(unit_text=unit_text, footnotes=(("a", note),))
+    cell, binding, answer = _answer(database)
+    assert cell.footnote_status == "qualified"
+    assert cell.interpretation_supported is False
+    assert answer["outcome"] == "abstained"
+    assert answer["reason"] == "footnote_qualification"
+
+    tampered = dataclasses.replace(
+        binding,
+        **{field: forged},
+        footnote_status="resolved",
+        interpretation_supported=True,
+        interpretation_reason=None,
+    )
+    refused = FinancialAnswerEngine(KnowledgeEngine(database)).lookup_bound(
+        tampered, CUTOFF)
+    assert refused["outcome"] == "abstained"
+    assert refused["reason"] == "footnote_qualification"
+
+    manifest = build_source_manifest(database, [tampered],
+                                     generated_at="2024-01-01T00:00:00Z")
+    pinned = next(iter(manifest["documents"].values()))["cells"][0]
+    assert pinned["scale"] == expected_scale
+    assert pinned["currency"] == expected_currency
+    assert pinned["period"] == expected_period
+    assert pinned["footnote_status"] == "qualified"
+    assert pinned["interpretation_supported"] is False
+
+
+def test_snapshot_scope_contradiction_is_refused_and_invalid() -> None:
+    import dataclasses
+
+    database, html = _ingest(
+        cell="21,690 (a)",
+        footnotes=(("a", "Reported on the consolidated basis."),),
+        statement_title="SEGMENT INFORMATION",
+    )
+    engine = KnowledgeEngine(database)
+    cells = FinancialAnswerEngine(engine).cells(ISSUER, CUTOFF)
+    cell = next(candidate for candidate in cells
+                if candidate.row_label == "Gross profit" and candidate.period == "2023")
+    binding = bind(
+        Resolution(status="resolved", concept="gross_profit", period="2023", cell=cell, score=1.0),
+        ISSUER, "gross_profit")
+    assert binding is not None
+    answer = FinancialAnswerEngine(engine).lookup_bound(binding, CUTOFF)
+    assert cell.entity_scope == "segment"
+    assert cell.footnote_status == "qualified"
+    assert cell.interpretation_supported is False
+    assert answer["outcome"] == "abstained"
+    assert answer["reason"] == "footnote_scope_change"
+
+    tampered = dataclasses.replace(
+        binding,
+        entity_scope="consolidated",
+        footnote_status="resolved",
+        interpretation_supported=True,
+        interpretation_reason=None,
+    )
+    refused = FinancialAnswerEngine(KnowledgeEngine(database)).lookup_bound(
+        tampered, CUTOFF)
+    assert refused["outcome"] == "abstained"
+    assert refused["reason"] == "footnote_scope_change"
+
+    template = _neutral_template_answer(cell="21,690 (a)")
+    certificate = _certificate_for(database, tampered, template)
+    manifest = build_source_manifest(database, [binding],
+                                     generated_at="2024-01-01T00:00:00Z")
+    forged_manifest = copy.deepcopy(manifest)
+    pinned = next(iter(forged_manifest["documents"].values()))["cells"][0]
+    pinned.update({
+        "footnote_status": "resolved",
+        "interpretation_supported": True,
+        "interpretation_reason": None,
+    })
+    strict = verify_payload(
+        certificate,
+        evidence=TrustedEvidence(manifest=manifest, snapshots={ACCESSION: html}))
+    assert strict["level"] == VerificationLevel.INVALID.value
+    snapshot_check = verify_payload(
+        certificate,
+        evidence=TrustedEvidence(manifest=forged_manifest, snapshots={ACCESSION: html}))
+    assert snapshot_check["level"] == VerificationLevel.INVALID.value
+    assert any(reason.startswith("source_entity_scope") for reason in snapshot_check["reasons"])

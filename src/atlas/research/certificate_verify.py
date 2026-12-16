@@ -54,10 +54,10 @@ from .certificate import SCHEMA, fingerprint
 from .table_cells import (
     assess_footnotes,
     cell_footnote_markers,
-    footnote_definitions,
-    footnote_definitions_from_rows,
+    extract_cells,
     parse_number,
     printed_column_header,
+    printed_period_context,
     split_footnote_markers,
 )
 
@@ -242,6 +242,23 @@ class TrustedEvidence:
         return payload, "sec_live" if payload is not None else "unavailable"
 
 
+def _stored_source_cell(db: Any, document: Mapping[str, Any], table: Mapping[str, Any],
+                        rows: list[list[str]], row_index: int,
+                        column_index: int) -> Any:
+    """Reconstruct one stored table cell from the ingested source and its units."""
+    from .financial_answers import _statement_context
+
+    units = {unit["unit_id"]: dict(unit) for unit in db.query(
+        "SELECT unit_id, ordinal, heading, body FROM knowledge_unit WHERE document_id = ?",
+        (document["document_id"],))}
+    payload = dict(table)
+    payload["rows"] = rows
+    payload.update(_statement_context(units, payload))
+    cells = extract_cells(payload, document=dict(document))
+    return next((cell for cell in cells
+                 if cell.row == row_index and cell.column == column_index), None)
+
+
 def build_source_manifest(db: Any, bindings: list[Any], *,
                           generated_at: str | None = None) -> dict[str, Any]:
     """Pin the cells a certificate will cover, from the store and the resolver.
@@ -253,14 +270,16 @@ def build_source_manifest(db: Any, bindings: list[Any], *,
     documents: dict[str, Any] = {}
     for binding in bindings:
         document = db.query_one(
-            "SELECT accession, sha256, form_type, primary_document_url, availability_time, issuer_id"
-            " FROM knowledge_document WHERE document_id = ?", (binding.document_id,))
+            "SELECT document_id, accession, sha256, form_type, primary_document_url, "
+            "availability_time, availability_precision, rights, issuer_id "
+            "FROM knowledge_document WHERE document_id = ?", (binding.document_id,))
         if document is None:
             raise VerificationError(f"unknown document for binding {binding.document_id}")
         issuer = db.query_one("SELECT legal_name, cik FROM issuer WHERE issuer_id = ?",
                               (document["issuer_id"],))
         table = db.query_one(
-            "SELECT sha256, rows_json, footnotes FROM knowledge_table WHERE table_id = ?",
+            "SELECT table_id, document_id, unit_id, section_path, caption, units, "
+            "sha256, rows_json, footnotes FROM knowledge_table WHERE table_id = ?",
             (binding.table_id,))
         if table is None:
             raise VerificationError(f"binding {binding.table_id} is not backed by a stored table")
@@ -292,30 +311,29 @@ def build_source_manifest(db: Any, bindings: list[Any], *,
         parsed_value, _sign, parsed_reason = parse_number(printed)
         if parsed_value is None or parsed_reason not in {"parsed", "percent"}:
             raise VerificationError(f"stored cell does not parse: {printed!r}")
-        definitions = footnote_definitions(table["footnotes"],
-                                           footnote_definitions_from_rows(rows))
-        row_label = (" ".join(str(rows[row_index][0]).split())
-                     if rows[row_index] else str(binding.row_label))
-        stored_column_label = (printed_column_header(rows, row_index, column_index)
-                               or binding.column_label)
-        markers = cell_footnote_markers(printed, row_label, stored_column_label)
-        content, _missing, footnote_status, interpretation_supported, reason = assess_footnotes(
-            markers, definitions, scale=binding.scale, period=binding.period,
-            currency=binding.currency, row_label=row_label,
-            entity_scope=getattr(binding, "entity_scope", None), raw=printed)
+        source_cell = _stored_source_cell(
+            db, document, table, rows, row_index, column_index)
+        if source_cell is None:
+            raise VerificationError(
+                f"stored cell ({row_index}, {column_index}) could not be reconstructed")
+        markers = list(source_cell.footnotes)
+        content = [dict(entry) for entry in source_cell.footnote_content]
+        footnote_status = source_cell.footnote_status
+        interpretation_supported = source_cell.interpretation_supported
+        reason = source_cell.interpretation_reason
         cell_record = {
             "table_sha256": table["sha256"],
             "row": row_index,
             "column": column_index,
             "raw": printed,
             "value": str(parsed_value),
-            "row_label": row_label or binding.row_label,
-            "column_label": binding.column_label,
-            "period": binding.period,
-            "scale": binding.scale,
-            "currency": binding.currency,
+            "row_label": source_cell.row_label,
+            "column_label": source_cell.column_label,
+            "period": source_cell.period,
+            "scale": source_cell.scale,
+            "currency": source_cell.currency,
             "concept": binding.concept,
-            "statement_family": binding.statement_family,
+            "statement_family": source_cell.statement_family,
             "availability_time": binding.availability_time or document["availability_time"],
         }
         if markers:
@@ -591,6 +609,53 @@ def _snapshot_scale_currency(units: list[dict[str, Any]], table_index: int,
     return scale, next(iter(currencies)) if currencies else None, "detected"
 
 
+def _snapshot_entity_scope(units: list[dict[str, Any]], table_index: int,
+                           rows: list[list[str]]) -> str:
+    """Reconstruct reporting scope from the snapshot title, caption and table content."""
+    from .statement_scope import classify
+
+    for row in rows[:3]:
+        for text in row[:3]:
+            found = classify(str(text))
+            if found.family not in {"unknown", "note"}:
+                return found.scope
+    caption = str(units[table_index].get("caption") or "").strip()
+    if caption:
+        found = classify(caption)
+        if found.family != "unknown":
+            return found.scope
+    for offset in range(table_index - 1, max(-1, table_index - 5), -1):
+        unit = units[offset]
+        if unit.get("kind") == "table":
+            break
+        texts = [str(unit.get("heading") or "")]
+        for line in str(unit.get("body") or "").splitlines()[:8]:
+            if 0 < len(line) <= 130 and not line.rstrip().endswith((".", ";", ":")):
+                texts.append(line)
+        for text in texts:
+            found = classify(text)
+            if found.family not in {"unknown", "note"}:
+                return found.scope
+    return "unknown"
+
+
+def _snapshot_period_context(units: list[dict[str, Any]], table_index: int,
+                             rows: list[list[str]], row_index: int,
+                             column_index: int) -> str:
+    extras: list[str] = []
+    caption = str(units[table_index].get("caption") or "").strip()
+    if caption:
+        extras.append(caption)
+    for offset in range(table_index - 1, max(-1, table_index - 3), -1):
+        unit = units[offset]
+        if unit.get("kind") == "table":
+            break
+        body = " ".join(str(unit.get("body") or "").split())
+        if body and len(body) <= 130:
+            extras.append(body)
+    return printed_period_context(rows, row_index, *extras)
+
+
 def _snapshot_period(rows: list[list[str]], row_index: int, column_index: int) -> str | None:
     header: list[str] | None = None
     best_key = (0, 0)
@@ -775,7 +840,9 @@ def verify_payload(payload: Mapping[str, Any], *, evidence: TrustedEvidence | No
                     currency=binding.get("currency"),
                     row_label=str(binding.get("row_label") or ""),
                     entity_scope=str(binding.get("entity_scope") or "") or None,
-                    raw=raw_text))
+                    raw=raw_text,
+                    period_context=" ".join(str(binding.get(name) or "")
+                                            for name in ("statement_title", "column_label"))))
             interpretation_ok = (expected_status == "resolved" and expected_supported
                                  and binding.get("footnote_status") == "resolved"
                                  and binding.get("interpretation_supported") is True)
@@ -1169,6 +1236,16 @@ def verify_payload(payload: Mapping[str, Any], *, evidence: TrustedEvidence | No
                 f"Source period reconstruction was not determinate for binding {index}; the "
                 f"declared period {binding.get('period')!r} is not independently confirmed.")
 
+        # Reporting scope is reconstructed from the snapshot itself; a binding cannot declare a
+        # segment disclosure to be a consolidated statement to bypass a scope qualifier.
+        source_scope = _snapshot_entity_scope(units, table_index, rows)
+        if source_scope != "unknown":
+            if not report.add(f"source_entity_scope_{index}",
+                              _normalise(source_scope) == _normalise(binding.get("entity_scope")),
+                              f"snapshot gives entity scope {source_scope!r}, certificate claims "
+                              f"{binding.get('entity_scope')!r}"):
+                return report.as_dict()
+
         snapshot_row_label = _normalise(rows[row][0]) if rows[row] else ""
         snapshot_column_label = (printed_column_header(rows, row, column)
                                  or str(binding.get("column_label") or ""))
@@ -1234,8 +1311,10 @@ def verify_payload(payload: Mapping[str, Any], *, evidence: TrustedEvidence | No
                     period=source_period or str(binding.get("period") or "") or None,
                     currency=source_currency,
                     row_label=_normalise(rows[row][0]) if rows[row] else "",
-                    entity_scope=str(binding.get("entity_scope") or "") or None,
-                    raw=printed))
+                    entity_scope=source_scope if source_scope != "unknown" else None,
+                    raw=printed,
+                    period_context=_snapshot_period_context(
+                        units, table_index, rows, row, column)))
             if not report.add(f"source_footnote_interpretation_{index}",
                               source_status == "resolved" and source_supported,
                               f"snapshot footnote classification {source_status!r}"
