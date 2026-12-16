@@ -577,8 +577,13 @@ def run_scenario(context: ToolContext, arguments: dict[str, Any]) -> dict[str, A
     return _bound({
         "schema": f"{SCHEMA_PREFIX}.scenario_analysis.v1",
         "scenarios": payload,
+        "debt_basis": payload.get("debt_basis"),
+        "valuation_context": payload.get("valuation_context"),
+        "currency": payload.get("currency", "USD"),
+        "units": payload.get("units"),
         "note": "scenario outputs are model-conditional; they are not forecasts and carry no "
-                "probability. Assumption changes are reported with every result.",
+                "probability. Assumption changes are reported with every result, and "
+                "user-supplied debt is disclosed as a hypothetical assumption.",
     })
 
 

@@ -1062,9 +1062,14 @@ class EquityResearchService:
                 "context": {"eligibility": eligibility},
             }
         try:
-            defaults = fec_valuation.defaults_from_metrics(metrics)
+            supplied = dict(assumptions or {})
+            explicit_debt = "debt" in supplied and supplied["debt"] is not None
+            defaults = fec_valuation.defaults_from_metrics(
+                metrics, allow_unresolved_debt=explicit_debt
+            )
+            defaults.pop("debt_status", None)
             merged = dict(defaults)
-            merged.update(assumptions or {})
+            merged.update(supplied)
             dcf = fec_valuation.run_dcf(
                 self.db, issuer["issuer_id"], merged, as_of=as_of, mode=mode, persist=False
             )

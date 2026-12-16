@@ -26,8 +26,8 @@ const FIELD_HELP: Record<string, string> = {
   shares: 'Share count used for per-share value.',
 }
 
-function numberFields(defaults: Record<string, any>) {
-  return {
+function numberFields(defaults: Record<string, any>): Record<string, number> {
+  const fields: Record<string, number> = {
     revenue: Number(defaults.revenue ?? 0),
     operating_margin: Number(defaults.operating_margin ?? 0.18),
     tax_rate: Number(defaults.tax_rate ?? 0.21),
@@ -37,9 +37,14 @@ function numberFields(defaults: Record<string, any>) {
     wacc: Number(defaults.wacc ?? 0.09),
     terminal_growth: Number(defaults.terminal_growth ?? 0.025),
     cash: Number(defaults.cash ?? 0),
-    debt: Number(defaults.debt ?? 0),
     shares: Number(defaults.shares ?? 0),
   }
+  // Never turn a null or missing debt into an automatic zero. Only a finite
+  // evidence-derived number is seeded into the field; null stays unresolved.
+  if (typeof defaults.debt === 'number' && Number.isFinite(defaults.debt)) {
+    fields.debt = defaults.debt
+  }
+  return fields
 }
 
 export default function Studio() {
@@ -50,6 +55,11 @@ export default function Studio() {
   const [asOfMode, setAsOfMode] = useState<'public_available' | 'atlas_ingested'>('public_available')
   const [defaults, setDefaults] = useState<Record<string, any> | null>(null)
   const [assumptions, setAssumptions] = useState<Record<string, number>>({})
+  const [debtInput, setDebtInput] = useState('')
+  const [debtMode, setDebtMode] = useState<'unresolved' | 'evidence' | 'user' | 'invalid'>('unresolved')
+  const [debtLoading, setDebtLoading] = useState(true)
+  const [defaultDebtStatus, setDefaultDebtStatus] = useState<Record<string, any> | null>(null)
+  const [evidenceDebtDefault, setEvidenceDebtDefault] = useState<number | null>(null)
   const [growth, setGrowth] = useState('5, 5, 5, 4, 4')
   const [dcf, setDcf] = useState<Record<string, any> | null>(null)
   const [scenarios, setScenarios] = useState<Record<string, any> | null>(null)
@@ -100,33 +110,134 @@ export default function Studio() {
     if (rates?.length) setGrowth(rates.map((value) => (value * 100).toFixed(2)).join(', '))
   }
 
+  const clearDebtAssumption = () => {
+    if (evidenceDebtDefault !== null) {
+      setDebtInput(String(evidenceDebtDefault))
+      setDebtMode('evidence')
+      setAssumptions((current) => ({ ...current, debt: evidenceDebtDefault }))
+      return
+    }
+    setDebtInput('')
+    setDebtMode('unresolved')
+    setAssumptions((current) => {
+      const next = { ...current }
+      delete next.debt
+      return next
+    })
+  }
+
+  const updateDebtInput = (raw: string) => {
+    setDebtInput(raw)
+    const trimmed = raw.trim()
+    if (!trimmed) {
+      clearDebtAssumption()
+      return
+    }
+    const numeric = Number(trimmed)
+    if (!Number.isFinite(numeric) || numeric < 0) {
+      setDebtMode('invalid')
+      setAssumptions((current) => {
+        const next = { ...current }
+        delete next.debt
+        return next
+      })
+      return
+    }
+    setDebtMode('user')
+    setAssumptions((current) => ({ ...current, debt: numeric }))
+  }
+
   useEffect(() => {
     if (!issuer) return
     setBusy(true)
+    setDebtLoading(true)
     api.valuationDefaults(issuer, asOf, asOfMode)
       .then((payload) => {
         setDefaults(payload.defaults)
+        const status = payload.debt_status ?? payload.defaults?.debt_status ?? null
+        setDefaultDebtStatus(status)
+        const defaultDebt = typeof payload.defaults?.debt === 'number'
+          && Number.isFinite(payload.defaults.debt) ? payload.defaults.debt : null
+        const unresolved = defaultDebt === null || status?.status === 'unresolved'
+        setEvidenceDebtDefault(unresolved ? null : defaultDebt)
         const restored = restoreRef.current
-        applyAssumptions(restored ?? payload.defaults)
+        if (restored) {
+          applyAssumptions(restored)
+          if (Object.prototype.hasOwnProperty.call(restored, 'debt')
+            && restored.debt !== null && restored.debt !== undefined
+            && Number.isFinite(Number(restored.debt))) {
+            const savedDebt = Number(restored.debt)
+            setDebtInput(String(savedDebt))
+            setAssumptions((current) => ({ ...current, debt: savedDebt }))
+            const sameEvidence = !unresolved && defaultDebt !== null
+              && Math.abs(savedDebt - defaultDebt) < 0.005
+            setDebtMode(sameEvidence ? 'evidence' : 'user')
+          } else if (unresolved) {
+            setDebtInput('')
+            setDebtMode('unresolved')
+            setAssumptions((current) => {
+              const next = { ...current }
+              delete next.debt
+              return next
+            })
+          } else if (defaultDebt !== null) {
+            setDebtInput(String(defaultDebt))
+            setDebtMode('evidence')
+            setAssumptions((current) => ({ ...current, debt: defaultDebt }))
+          }
+        } else if (unresolved) {
+          setDebtInput('')
+          setDebtMode('unresolved')
+          setAssumptions((current) => {
+            const next = { ...current }
+            delete next.debt
+            return next
+          })
+        } else if (defaultDebt !== null) {
+          applyAssumptions(payload.defaults)
+          setDebtInput(String(defaultDebt))
+          setDebtMode('evidence')
+        }
         restoreRef.current = null
         setError(null)
       })
       .catch((err: Error) => setError(err.message))
-      .finally(() => setBusy(false))
+      .finally(() => {
+        setDebtLoading(false)
+        setBusy(false)
+      })
   }, [issuer, asOf, asOfMode])
 
   const refreshSaved = () => {
     api.researchObjects().then((payload) => setSaved(payload.items)).catch(() => undefined)
   }
 
+  const debtBlocked = debtLoading || debtMode === 'unresolved' || debtMode === 'invalid' || debtInput.trim() === ''
+  const debtReasonCode = String(defaultDebtStatus?.reason_code || 'missing_input')
+  const debtReason = String(
+    defaultDebtStatus?.reason
+    || 'total debt coverage is unresolved; Atlas will not substitute zero debt',
+  )
+  const debtWarning = debtLoading
+    ? null
+    : debtMode === 'unresolved'
+      ? `Blocking warning: total debt coverage is unresolved (${debtReasonCode}). ${debtReason}. Enter an explicit US-dollar debt assumption before running the valuation.`
+      : debtMode === 'invalid'
+        ? 'Blocking warning: debt must be a finite, non-negative US-dollar amount.'
+        : debtBlocked
+          ? 'Blocking warning: enter a debt value in US dollars before running the valuation.'
+          : null
+
   const payload = (): Record<string, unknown> => {
     const horizon = growth.split(',').map((value) => Number(value.trim()) / 100).filter((value) => Number.isFinite(value))
+    const debtAssumptions = { ...assumptions }
+    if (debtBlocked) delete debtAssumptions.debt
     return {
       issuer,
       as_of: asOf ?? undefined,
       mode: asOfMode,
       assumptions: {
-        ...assumptions,
+        ...debtAssumptions,
         revenue: assumptions.revenue || defaults?.revenue,
         revenue_growth: horizon.length ? horizon : [0.05],
         horizon: horizon.length || 5,
@@ -148,7 +259,12 @@ export default function Studio() {
     }
   }
 
+  const requireDebtReady = () => {
+    if (debtBlocked) throw new Error(debtWarning ?? 'Enter an explicit debt assumption before running the valuation.')
+  }
+
   const runDcf = () => run(async () => {
+    requireDebtReady()
     const result = await api.valuationDcf(payload())
     setDcf(result)
     setScenarios(null)
@@ -158,6 +274,7 @@ export default function Studio() {
   })
 
   const runAnalysis = () => run(async () => {
+    requireDebtReady()
     const [scenarioResult, sensitivityResult] = await Promise.all([
       api.valuationScenarios(payload()),
       api.valuationSensitivity(payload()),
@@ -167,6 +284,7 @@ export default function Studio() {
   })
 
   const runReverse = () => run(async () => {
+    requireDebtReady()
     const target = Number(reverseTarget)
     if (!target) throw new Error('Enter a dated observed price first')
     const result = await api.valuationReverse({
@@ -347,7 +465,10 @@ export default function Studio() {
   })
 
   const auditEvidence = (dcf?.audit?.evidence_ids ?? []) as string[]
-  const fieldEntries = useMemo(() => Object.entries(assumptions).filter(([key]) => FIELD_HELP[key]), [assumptions])
+  const fieldEntries = useMemo(
+    () => Object.entries(assumptions).filter(([key]) => FIELD_HELP[key] && key !== 'debt'),
+    [assumptions],
+  )
   const applications = useMemo(() => saved.filter((item) => item.kind === 'application'), [saved])
 
   return (
@@ -420,6 +541,38 @@ export default function Studio() {
             <p className="small muted" style={{ marginTop: 4 }}>Observed inputs are evidence-linked; the rest are explicitly labelled assumptions.</p>
             <label className="small muted" style={{ display: 'block', marginTop: 14 }}>Revenue growth % by year</label>
             <input value={growth} onChange={(event) => setGrowth(event.target.value)} style={inputStyle} />
+            <div style={{ marginTop: 10 }}>
+              <label htmlFor="studio-debt" className="small muted" style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span>debt (USD)</span>
+                <span className="mono">{debtMode === 'evidence' ? 'evidence-derived' : debtMode === 'user' ? 'user-provided assumption' : debtMode === 'unresolved' ? 'unresolved' : 'invalid'}</span>
+              </label>
+              <input id="studio-debt" data-testid="studio-debt" aria-label="Debt (USD)" type="number" step="0.001"
+                value={debtInput} placeholder={debtMode === 'unresolved' ? 'Enter an explicit USD debt assumption' : undefined}
+                onChange={(event) => updateDebtInput(event.target.value)} style={inputStyle} />
+              <div className="small muted" style={{ fontSize: 11 }}>{FIELD_HELP.debt}</div>
+              {debtMode === 'evidence' && (
+                <div data-testid="studio-debt-source" className="small muted" style={{ marginTop: 4 }}>
+                  Evidence-derived debt: {debtInput} USD. Provenance is attached in the valuation audit.
+                </div>
+              )}
+              {debtMode === 'user' && (
+                <div data-testid="studio-debt-assumption-note" className="small" style={{ marginTop: 4, color: 'var(--warning, #9a6700)' }}>
+                  User-provided assumption: this debt value is not a source-verified financial fact. It is a hypothetical input; only the arithmetic is verified.
+                </div>
+              )}
+              {debtWarning && (
+                <div data-testid="studio-debt-warning" role="alert" className="small"
+                  style={{ marginTop: 6, padding: 8, border: '1px solid var(--negative)', borderRadius: 5, color: 'var(--negative)' }}>
+                  {debtWarning}
+                </div>
+              )}
+              {debtMode === 'user' && (
+                <button type="button" data-testid="studio-debt-clear" onClick={clearDebtAssumption}
+                  className="small" style={{ marginTop: 6, ...tinyStyle }}>
+                  Clear debt assumption
+                </button>
+              )}
+            </div>
             {fieldEntries.map(([key, value]) => (
               <div key={key} style={{ marginTop: 10 }}>
                 <label className="small muted" style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -433,15 +586,15 @@ export default function Studio() {
               </div>
             ))}
             <div style={{ display: 'flex', gap: 8, marginTop: 16, flexWrap: 'wrap' }}>
-              <button onClick={runDcf} disabled={busy} style={buttonStyle}>Run DCF</button>
-              <button onClick={runAnalysis} disabled={busy} style={secondaryStyle}>Scenarios + sensitivity</button>
+              <button onClick={runDcf} disabled={busy || debtBlocked} style={buttonStyle}>Run DCF</button>
+              <button onClick={runAnalysis} disabled={busy || debtBlocked} style={secondaryStyle}>Scenarios + sensitivity</button>
             </div>
             <div style={{ marginTop: 18, borderTop: '1px solid var(--border)', paddingTop: 14 }}>
               <h4>Reverse DCF</h4>
               <p className="small muted">Observed price, then solve implied perpetual growth.</p>
               <input value={reverseTarget} onChange={(event) => setReverseTarget(event.target.value)}
                 placeholder={defaults?.price ? `Observed ${defaults.price}` : 'Observed price'} style={inputStyle} />
-              <button onClick={runReverse} disabled={busy} style={secondaryStyle}>Solve implied growth</button>
+              <button onClick={runReverse} disabled={busy || debtBlocked} style={secondaryStyle}>Solve implied growth</button>
               {reverse && (
                 <pre className="mono small" style={preStyle}>{JSON.stringify(reverse, null, 2)}</pre>
               )}

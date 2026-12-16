@@ -154,7 +154,7 @@ def _decimal(value: Any) -> Decimal | None:
 
 
 def _exact(value: Decimal) -> str:
-    return format(value, "f")
+    return format(value.normalize(), "f")
 
 
 def _fact_payload(
@@ -174,7 +174,8 @@ def _fact_payload(
         "value": _exact(value),
         "value_exact": _exact(value),
         "unit": unit,
-        "currency": unit,
+        "currency": str(_field(fact, "currency") or unit),
+        "scale": 0,
         "period_end": _field(fact, "period_end"),
         "fiscal_year": _field(fact, "fiscal_year"),
         "evidence_id": str(_field(fact, "evidence_id") or ""),
@@ -201,6 +202,7 @@ def _refusal(
     unit: str = "USD",
     context: Mapping[str, Any] | None = None,
     excluded: Sequence[Mapping[str, Any]] = (),
+    contradictions: Sequence[Mapping[str, Any]] = (),
 ) -> dict[str, Any]:
     assert code in DEBT_REFUSAL_CODES, code
     return {
@@ -217,6 +219,7 @@ def _refusal(
         "components": [],
         "excluded": list(excluded),
         "aggregation": None,
+        "contradictions": [dict(item) for item in contradictions],
         "refusal": {
             "code": code,
             "reason": reason,
@@ -252,6 +255,7 @@ def _resolved(
         "rule_id": DEBT_RULE_ID,
         "components": components,
         "excluded": excluded,
+        "contradictions": [],
         "aggregation": {
             "rule_id": DEBT_RULE_ID,
             "formula": "sum(included debt components; current maturities counted once; lease liabilities excluded)",
@@ -318,6 +322,7 @@ def resolve_total_debt(
     *,
     period_end: str | None = None,
     contradictions: Iterable[Mapping[str, Any]] | None = None,
+    _check_split_consistency: bool = True,
 ) -> dict[str, Any]:
     """Resolve total debt for one instant from selected evidence facts.
 
@@ -424,6 +429,41 @@ def resolve_total_debt(
                     "flags": flags,
                 },
             )
+        # Unit, currency and scale are independent facts. A present unit must never
+        # mask a conflicting currency or an unsupported scale.
+        fact_unit = _unit_for(fact)
+        fact_currency = _field(fact, "currency")
+        if fact_currency not in (None, ""):
+            currency_text = str(fact_currency).strip()
+            if currency_text.upper() != fact_unit.upper():
+                return _refusal(
+                    "unit_mismatch",
+                    "debt component unit and currency disagree",
+                    period_end=target,
+                    context={
+                        "concept": concept,
+                        "evidence_id": _field(fact, "evidence_id"),
+                        "reason": "unit_currency_mismatch",
+                        "unit": fact_unit,
+                        "currency": currency_text,
+                    },
+                )
+        fact_scale = _field(fact, "scale", None)
+        if fact_scale is not None:
+            scale_value = _decimal(fact_scale)
+            if scale_value is None or scale_value != 0:
+                return _refusal(
+                    "unit_mismatch",
+                    "debt component scale is not the supported whole-unit scale",
+                    period_end=target,
+                    context={
+                        "concept": concept,
+                        "evidence_id": _field(fact, "evidence_id"),
+                        "reason": "unsupported_scale",
+                        "scale": fact_scale,
+                        "supported_scales": [0],
+                    },
+                )
         facts_at_period.append(fact)
 
     # Period mismatch when a concept present in another period is missing here is
@@ -474,6 +514,7 @@ def resolve_total_debt(
                 group + other_periods,
                 period_end=target,
                 contradictions=contradictions,
+                _check_split_consistency=False,
             )
             if resolution["status"] == "resolved":
                 latest_availability = max(
@@ -824,6 +865,113 @@ def resolve_total_debt(
     def component_total(parts: list[_Candidate]) -> Decimal:
         return sum((item.value for item in parts), Decimal("0"))
 
+    def source_identity(candidate: _Candidate) -> tuple[str, str] | None:
+        if candidate.accession:
+            return ("accession", candidate.accession)
+        # Without an accession, only an explicit document identity can establish
+        # comparability. A source id or evidence id alone is not filing identity.
+        for field_name in ("raw_doc_id", "document_id", "source_document_id"):
+            value = _field(candidate.fact, field_name)
+            if value:
+                return ("document", str(value))
+        return None
+
+    def aggregate_split_consistency(
+        label: str,
+        aggregate: _Candidate,
+        parts: list[_Candidate],
+    ) -> dict[str, Any] | None:
+        identities = [source_identity(aggregate), *(source_identity(item) for item in parts)]
+        base_context = {
+            "comparison": "aggregate_vs_complete_component_split",
+            "metric": label,
+            "period_end": target,
+            "unit": unit,
+            "aggregate": {
+                "concept": aggregate.concept,
+                "source_concept": _field(aggregate.fact, "source_concept"),
+                "value_exact": _exact(aggregate.value),
+                "evidence_id": aggregate.evidence_id,
+                "accession_number": aggregate.accession,
+            },
+            "components": [
+                {
+                    "concept": item.concept,
+                    "source_concept": _field(item.fact, "source_concept"),
+                    "value_exact": _exact(item.value),
+                    "evidence_id": item.evidence_id,
+                    "accession_number": item.accession,
+                }
+                for item in parts
+            ],
+        }
+        if any(identity is None for identity in identities) or len(set(identities)) != 1:
+            return _refusal(
+                "incompatible_operands",
+                f"cannot compare the {label} aggregate with its component split: period, "
+                "unit, scope or source comparability is not established",
+                period_end=target,
+                context={
+                    **base_context,
+                    "classification": "scope_or_source_not_comparable",
+                    "reason": "source identity is missing or differs between aggregate and split",
+                    "source_identities": [
+                        list(identity) if identity is not None else None
+                        for identity in identities
+                    ],
+                },
+                excluded=excluded,
+            )
+        parts_total = component_total(parts)
+        # Decimal equality is exact after numeric normalization. No percentage or
+        # undocumented slack is applied; evidence carries no declared rounding unit
+        # that would justify a wider tolerance.
+        if aggregate.value == parts_total:
+            return None
+        contradiction = {
+            "kind": "aggregate_component_mismatch",
+            "metric": label,
+            "period_end": target,
+            "unit": unit,
+            "aggregate": base_context["aggregate"],
+            "components": base_context["components"],
+            "component_total": _exact(parts_total),
+            "difference": _exact(aggregate.value - parts_total),
+            "tolerance": {
+                "basis": "exact_normalized_decimal",
+                "applied": False,
+                "note": "No rounding tolerance is applied without documented source precision.",
+            },
+            "note": (
+                f"Reported {label} aggregate {_exact(aggregate.value)} {unit} conflicts "
+                f"with the complete component split total {_exact(parts_total)} {unit}."
+            ),
+        }
+        return _refusal(
+            "incompatible_operands",
+            contradiction["note"],
+            period_end=target,
+            context={**base_context, "contradiction": contradiction},
+            excluded=excluded,
+            contradictions=[contradiction],
+        )
+
+    # Check reported aggregates against complete, comparable component splits before
+    # selecting either representation. A contradiction is disclosed and refused.
+    if _check_split_consistency:
+        if lt_total is not None and lt_noncurrent is not None and current is not None:
+            conflict = aggregate_split_consistency(
+                "long_term_borrowings", lt_total, [lt_noncurrent, current]
+            )
+            if conflict is not None:
+                return conflict
+        if st_total is not None and st_other and cp:
+            conflict = aggregate_split_consistency(
+                "short_term_borrowings", st_total, [*st_other, *cp]
+            )
+            if conflict is not None:
+                return conflict
+
     # Directly reported complete aggregate: accepted only if scope matches and no
     # independently derivable component total disagrees.
     if direct_total is not None:
@@ -844,6 +992,31 @@ def resolve_total_debt(
                 derived_value = component_total(lt_included + st_included)
 
         if derived_value is not None and derived_value != direct_total.value:
+            contradiction = {
+                "kind": "aggregate_component_mismatch",
+                "metric": "total_debt_aggregate",
+                "period_end": target,
+                "unit": unit,
+                "aggregate": {
+                    "concept": direct_total.concept,
+                    "source_concept": _field(direct_total.fact, "source_concept"),
+                    "value_exact": _exact(direct_total.value),
+                    "evidence_id": direct_total.evidence_id,
+                    "accession_number": direct_total.accession,
+                },
+                "component_total": _exact(derived_value),
+                "difference": _exact(direct_total.value - derived_value),
+                "tolerance": {
+                    "basis": "exact_normalized_decimal",
+                    "applied": False,
+                    "note": "No rounding tolerance is applied without documented source precision.",
+                },
+                "note": (
+                    f"Reported total-debt aggregate {_exact(direct_total.value)} {unit} "
+                    f"conflicts with the separately reported component total "
+                    f"{_exact(derived_value)} {unit}."
+                ),
+            }
             return _refusal(
                 "vintage_conflict",
                 "a directly reported total-debt aggregate conflicts with the separately "
@@ -853,8 +1026,10 @@ def resolve_total_debt(
                     "reported_total": _exact(direct_total.value),
                     "derived_component_total": _exact(derived_value),
                     "reported_source_concept": _field(direct_total.fact, "source_concept"),
+                    "contradiction": contradiction,
                 },
                 excluded=excluded,
+                contradictions=[contradiction],
             )
 
         components = [payload(direct_total, included=True)]
@@ -912,16 +1087,25 @@ def resolve_total_debt(
     excluded.extend(lt_skipped)
     excluded.extend(st_skipped)
 
-    # Comparability across included components: same accession when reported.
-    accessions = {item.accession for item in included_candidates if item.accession}
-    if len(accessions) > 1:
+    # Comparability across included components: one filing accession, or one explicit
+    # alternative document identity for every component. A missing accession beside an
+    # accession-tagged component refuses rather than assuming they share a source.
+    included_identities = [source_identity(item) for item in included_candidates]
+    if any(identity is None for identity in included_identities) or len(set(included_identities)) > 1:
         return _refusal(
             "incompatible_operands",
-            "included debt components come from different source accessions; the same filing "
-            "vintage is required to establish comparability",
+            "included debt components do not share one established source identity; the same "
+            "filing accession or explicit document identity is required for comparability",
             period_end=target,
             context={
-                "accessions": sorted(accessions),
+                "classification": "source_identity_not_established",
+                "accessions": sorted(
+                    {item.accession for item in included_candidates if item.accession}
+                ),
+                "source_identities": [
+                    list(identity) if identity is not None else None
+                    for identity in included_identities
+                ],
                 "components": [
                     {
                         "concept": item.concept,

@@ -110,7 +110,7 @@ Apple reports `NetIncomeLoss`, which maps to `net_income`; Atlas does not substi
 | Concept | Rule id | Inputs | Definition |
 |---|---|---|---|
 | `gross_profit` | `atlas.derived.gross_profit.v1` | `revenue`, `cost_of_revenue` | `revenue − cost_of_revenue`, same unit and period only |
-| `total_debt` | `atlas.derived.total_debt.v1` | debt coverage components | Evidence-covered gross borrowings resolved by `atlas.core.debt`: current maturities counted once, short-term borrowings included once, missing components refused, lease liabilities excluded by policy, and direct aggregates accepted only when scope matches |
+| `total_debt` | `atlas.derived.total_debt.v1` | debt coverage components | Evidence-covered gross borrowings resolved by `atlas.core.debt`: current maturities counted once, short-term borrowings included once, missing components refused, lease liabilities excluded by policy, reported aggregates checked against complete component splits (exact normalized equality; contradictions refused), and direct aggregates accepted only when scope matches |
 | `free_cash_flow` | `atlas.derived.free_cash_flow.v1` | `operating_cash_flow`, `capex` | `operating_cash_flow − capex` (simple definition, not universal) |
 
 Derived values carry `derivation_kind = derived_calculation`, the rule id, and the input
@@ -133,10 +133,15 @@ period always outranks them.
 * **Cash** — the fallback element includes restricted cash.
 * **Debt** — the least comparable balance-sheet concept. `LongTermDebtNoncurrent`
   excludes current maturities while `LongTermDebt` already includes them, so they are
-  separate concepts and are never added together. Short-term components are heterogeneous
-  (`ShortTermBorrowings`, `OtherShortTermBorrowings`, `CommercialPaper`); missing components
-  are refused rather than read as zero, and lease liabilities are excluded by explicit
-  policy. See `atlas.core.debt` and the ATL-FIX-003 regression suite.
+  separate concepts and are never added together. A reported aggregate and a complete
+  current/noncurrent split are compared before either is selected; a mismatch is disclosed
+  as a contradiction and refused with no rounding slack unless documented source precision
+  justifies it (whole-unit facts use exact equality). Components must share one accession
+  or explicit document identity, and unit, currency and scale are validated independently.
+  Short-term components are heterogeneous (`ShortTermBorrowings`,
+  `OtherShortTermBorrowings`, `CommercialPaper`); missing components are refused rather
+  than read as zero, and lease liabilities are excluded by explicit policy. See
+  `atlas.core.debt` and the ATL-FIX-003 regression suite.
 * **Shares outstanding** — `dei:` cover-page figure dated at the filing date, not a
   balance-sheet share count.
 

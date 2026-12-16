@@ -444,6 +444,51 @@ def period_assignment(bindings: list[Mapping[str, Any]]) -> dict[str, Any]:
     return {"period_assignment": status, "details": details}
 
 
+def _debt_aggregation_non_overlapping(components: Any) -> tuple[bool, str | None]:
+    """Reject debt component structures that establish double counting."""
+    if not isinstance(components, list):
+        return False, "debt aggregation components must be a list"
+    concepts: list[str] = []
+    evidence_ids: list[str] = []
+    for component in components:
+        if not isinstance(component, Mapping):
+            return False, "debt aggregation component is not an object"
+        concept = str(component.get("concept") or "").strip().lower()
+        role = str(component.get("aggregation_role") or "").strip().lower()
+        evidence_id = str(component.get("evidence_id") or "").strip()
+        if not concept:
+            return False, "debt aggregation component has no concept"
+        if "lease" in concept or "lease" in role:
+            return False, f"lease component {concept!r} is outside the borrowings-only debt scope"
+        concepts.append(concept)
+        if evidence_id:
+            evidence_ids.append(evidence_id)
+    if len(concepts) != len(set(concepts)):
+        return False, f"duplicate debt component concept(s): {concepts!r}"
+    if len(evidence_ids) != len(set(evidence_ids)):
+        return False, f"duplicate debt evidence component(s): {evidence_ids!r}"
+    concept_set = set(concepts)
+    if "reported_total_debt" in concept_set and len(concepts) > 1:
+        return False, "a reported total-debt aggregate cannot be included beside component debt values"
+    if "long_term_debt_total" in concept_set and concept_set & {
+        "long_term_debt", "long_term_debt_current"
+    }:
+        return False, (
+            "LongTermDebt already includes current maturities and cannot be included "
+            "beside its noncurrent/current split"
+        )
+    if "short_term_borrowings" in concept_set and concept_set & {
+        "commercial_paper", "other_short_term_borrowings"
+    }:
+        return False, (
+            "ShortTermBorrowings aggregate cannot be included beside commercial paper or "
+            "other short-term borrowings"
+        )
+    if "debt_including_capital_leases" in concept_set:
+        return False, "lease-included debt aggregate is outside the borrowings-only debt scope"
+    return True, None
+
+
 def _instant(value: Any) -> datetime | None:
     """Parse offset-aware ISO timestamps to UTC before comparison."""
     if not isinstance(value, str) or not value.strip():
@@ -1035,6 +1080,14 @@ def verify_payload(payload: Mapping[str, Any], *, evidence: TrustedEvidence | No
             f"{result.get('period_end')!r}",
         ):
             return report.as_dict()
+        if _normalise(aggregation.get("metric")) == "total_debt":
+            overlap_ok, overlap_detail = _debt_aggregation_non_overlapping(included_components)
+            if not report.add(
+                "debt_aggregation_no_overlap",
+                overlap_ok,
+                overlap_detail or "debt components establish overlapping coverage",
+            ):
+                return report.as_dict()
         concept_ok = (
             _normalise(requirement.get("concept")) == _normalise(aggregation.get("metric"))
             and all(
@@ -1101,6 +1154,15 @@ def verify_payload(payload: Mapping[str, Any], *, evidence: TrustedEvidence | No
         "Requirement, computation, concept, scope and result metadata are checked for internal "
         "agreement only. Agreeing with each other does not establish that the concept or period is "
         "the economically correct reading of the statement.")
+    if (isinstance(computation, Mapping)
+            and isinstance(computation.get("aggregation"), Mapping)
+            and _normalise(computation["aggregation"].get("metric")) == "total_debt"):
+        report.limitations.append(
+            "Debt aggregation verification is arithmetic and structural only. Known overlapping "
+            "component roles in the structured certificate are rejected, but without trusted source "
+            "evidence the verifier cannot establish that components are complete, correctly scoped, "
+            "source-verified or non-overlapping beyond those structural rules."
+        )
 
     for name in ("operator_version", "execution_fingerprint"):
         if not report.add(name, bool(computation.get(name)), f"{name} missing"):

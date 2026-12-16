@@ -74,6 +74,21 @@ missing feature.
   available; price reconstructions are filtered by session date and reported as `unverified` at the
   cutoff rather than claimed as historically published values.
 
+## Total-debt compatibility limit (ATL-FIX-003)
+
+- **Pre-ATL-FIX-003 SQLite databases fail closed on total debt.** Older databases can carry
+  stale materialized metric snapshots (`atlas.materialized_metrics.v2` or earlier) or debt
+  evidence without the accession-vintage coverage that the current resolver requires. Atlas
+  does not return a mixed-vintage or automatically zero-filled debt value from those
+  databases. Total debt resolves as a typed refusal, and valuation defaults return `debt:
+  null` with a machine-readable unresolved status and reason. This is an intentional
+  fail-closed compatibility limit; no in-place SQL migration rewrites stored evidence or
+  snapshots. Supported recovery is to rebuild the database with the current code, for example
+  `python scripts/build_terminal_db.py --db <path> --force`, or to re-ingest the issuer's SEC
+  evidence and re-materialize its metrics (the model-version bump invalidates old metric
+  snapshots). After recovery, unresolved issuers still require an explicit user debt
+  assumption for DCF execution.
+
 ## Open-data and financial-normalisation limits (v0.3.0-beta.1)
 
 - **No open-data bulk release has been published or restored.** The committed artefacts describe

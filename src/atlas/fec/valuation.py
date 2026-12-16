@@ -56,7 +56,7 @@ def _number(value: Any, name: str) -> float:
 
 def _normalise(assumptions: dict[str, Any] | None) -> dict[str, Any]:
     supplied = dict(assumptions or {})
-    unknown = sorted(set(supplied) - ASSUMPTION_KEYS - {"revenue", "provenance"})
+    unknown = sorted(set(supplied) - ASSUMPTION_KEYS - {"revenue", "provenance", "debt_status"})
     if unknown:
         raise ValidationError("unknown valuation assumptions", assumptions=unknown,
                               supported=sorted(ASSUMPTION_KEYS))
@@ -83,6 +83,9 @@ def _normalise(assumptions: dict[str, Any] | None) -> dict[str, Any]:
                 "nwc_pct_revenue", "wacc", "terminal_growth", "exit_multiple", "cash",
                 "debt", "shares"):
         merged[key] = _number(merged[key], key)
+    if merged["debt"] < 0:
+        raise ValidationError("debt must be a finite non-negative number", field="debt",
+                              value=merged["debt"])
     if not 0 <= merged["tax_rate"] <= 1:
         raise ValidationError("tax_rate must be between 0 and 1")
     if not 0.001 <= merged["wacc"] <= 1:
@@ -107,7 +110,8 @@ def _normalise(assumptions: dict[str, Any] | None) -> dict[str, Any]:
 
 def build_dcf_spec(assumptions: dict[str, Any], *, name: str = "Unlevered DCF",
                    as_of: str | None = None, mode: str = "public_available",
-                   evidence_ids: list[str] | None = None) -> dict[str, Any]:
+                   evidence_ids: list[str] | None = None,
+                   debt_basis: dict[str, Any] | None = None) -> dict[str, Any]:
     a = _normalise(assumptions)
     nodes: list[dict[str, Any]] = []
 
@@ -137,6 +141,25 @@ def build_dcf_spec(assumptions: dict[str, Any], *, name: str = "Unlevered DCF",
     node("equity_value", "sub", ["equity_bridge_cash", "debt"])
     node("value_per_share", "div", ["equity_value", "shares"])
 
+    assumption_rows = [
+        {"key": key, "value": a[key], "kind": "assumption"}
+        for key in ("wacc", "terminal_growth", "operating_margin", "tax_rate",
+                    "da_pct_revenue", "capex_pct_revenue", "nwc_pct_revenue",
+                    "terminal_method", "convention")
+    ]
+    if debt_basis is not None and not debt_basis.get("evidence_derived"):
+        assumption_rows.append({
+            "key": "debt",
+            "value": a["debt"],
+            "kind": "user_assumption",
+            "source": "user_supplied_hypothetical_assumption",
+            "evidence_derived": False,
+            "hypothetical": True,
+            "currency": "USD",
+            "units": "USD (one unit = one US dollar)",
+            "valuation_context": debt_basis.get("valuation_context"),
+            "note": "Not a source-verified financial fact; arithmetic verification only.",
+        })
     return {
         "schema_version": "atlas.model.v1",
         "name": name,
@@ -144,6 +167,11 @@ def build_dcf_spec(assumptions: dict[str, Any], *, name: str = "Unlevered DCF",
         "interface": "graph",
         "as_of": as_of,
         "mode": mode,
+        "currency": "USD",
+        "units": {"revenue_and_bridge": "USD (one unit = one US dollar)",
+                  "per_share": "USD/share"},
+        "valuation_context": (debt_basis or {}).get("valuation_context"),
+        "debt_basis": debt_basis,
         "inputs": [
             {"name": "revenue", "type": "Money[USD]", "required": True},
             {"name": "revenue_growth", "type": "Series[Rate]", "required": True},
@@ -170,12 +198,7 @@ def build_dcf_spec(assumptions: dict[str, Any], *, name: str = "Unlevered DCF",
             "revenue_forecast": "revenue_forecast",
         },
         "evidence_ids": list(evidence_ids or []),
-        "assumptions": [
-            {"key": key, "value": a[key], "kind": "assumption"}
-            for key in ("wacc", "terminal_growth", "operating_margin", "tax_rate",
-                        "da_pct_revenue", "capex_pct_revenue", "nwc_pct_revenue",
-                        "terminal_method", "convention")
-        ],
+        "assumptions": assumption_rows,
     }
 
 
@@ -209,9 +232,10 @@ def defaults_from_metrics(
 ) -> dict[str, Any]:
     """Derive editable defaults from evidenced history, labelling every assumption.
 
-    ``allow_unresolved_debt`` is used only by the editable defaults endpoint: when total
-    debt coverage is unresolved it returns a zero debt assumption instead of failing the
-    whole defaults response. DCF execution keeps the strict default and refuses.
+    ``allow_unresolved_debt`` keeps the editable defaults endpoint available when debt
+    coverage is unresolved: ``debt`` is returned as ``None`` with a machine-readable
+    ``debt_status`` reason. It never substitutes zero. DCF execution keeps the strict
+    default and refuses unless the caller supplies an explicit debt assumption.
     """
     values = metrics.get("metrics", {})
     revenue = values.get("revenue", {}).get("value")
@@ -222,20 +246,25 @@ def defaults_from_metrics(
     capex = values.get("capex", {}).get("value")
     cash = values.get("cash_and_equivalents", {}).get("value")
     debt = values.get("total_debt", {}).get("value")
+    debt_resolution = metrics.get("debt")
+    debt_reason_code: str | None = None
+    debt_reason: str | None = None
     if debt is None:
-        if allow_unresolved_debt:
-            debt = 0.0
-        else:
+        refusal = (debt_resolution or {}).get("refusal") if isinstance(debt_resolution, dict) else None
+        refusal = refusal if isinstance(refusal, dict) else {}
+        debt_reason_code = str(refusal.get("code") or "missing_input")
+        debt_reason = str(
+            refusal.get("reason")
+            or "total debt evidence is missing; Atlas refuses to substitute zero"
+        )
+        if not allow_unresolved_debt:
             from ..core.debt import refusal_error
 
-            debt_resolution = metrics.get("debt")
             if isinstance(debt_resolution, dict):
                 raise refusal_error(
                     debt_resolution,
                     issuer=metrics.get("issuer", {}).get("issuer_id"),
                 )
-            from ..core.errors import MissingDataError
-
             error = MissingDataError(
                 "total debt evidence is missing; valuation refuses rather than assume zero debt",
                 refusal_code="missing_input",
@@ -302,10 +331,12 @@ def defaults_from_metrics(
         "operating_margin": float(margin) if margin is not None else 0.15,
         "capex_pct_revenue": abs(float(capex) / float(revenue)) if capex and revenue else 0.05,
         "cash": float(cash or 0),
-        "debt": float(debt),
+        "debt": float(debt) if debt is not None else 0.0,
         "shares": float(shares),
     })
     base["revenue"] = float(revenue)
+    if debt is None:
+        base["debt"] = None
     base["provenance"] = {
         key: {
             "value": values[key].get("value"),
@@ -318,9 +349,9 @@ def defaults_from_metrics(
         }
         for key in ("revenue", "operating_margin", "revenue_growth", "capex",
                     "cash_and_equivalents", "total_debt", "shares_outstanding")
-        if key in values
+        if key in values and (key != "total_debt" or debt is not None)
     }
-    if isinstance(metrics.get("debt"), dict) and metrics["debt"].get("status") == "resolved":
+    if debt is not None and isinstance(debt_resolution, dict) and debt_resolution.get("status") == "resolved":
         base["provenance"].setdefault(
             "total_debt",
             {
@@ -329,38 +360,93 @@ def defaults_from_metrics(
                 "evidence_ids": values.get("total_debt", {}).get("evidence_ids", []),
                 "formula": values.get("total_debt", {}).get("formula"),
                 "period_end": values.get("total_debt", {}).get("period_end"),
-                "debt_coverage": metrics["debt"],
+                "debt_coverage": debt_resolution,
             },
         )
     if shares_provenance is not None:
         base["provenance"]["shares_outstanding"] = shares_provenance
+    base["debt_status"] = {
+        "status": "unresolved" if debt is None else "resolved",
+        "reason_code": debt_reason_code if debt is None else None,
+        "reason": debt_reason if debt is None else None,
+        "value": None if debt is None else float(debt),
+        "evidence_derived": debt is not None,
+        "currency": "USD",
+        "units": "USD (one unit = one US dollar)",
+        "scale": 0,
+        "scope": (debt_resolution or {}).get("scope") if isinstance(debt_resolution, dict) else None,
+    }
     return base
 
 
 def _audit(metrics: dict[str, Any], assumptions: dict[str, Any], result: dict[str, Any],
-           evidence_ids: list[str]) -> dict[str, Any]:
+           evidence_ids: list[str], debt_basis: dict[str, Any] | None = None) -> dict[str, Any]:
     provenance = assumptions.get("provenance", {})
+    assumption_rows = [
+        {"key": key, "value": assumptions[key], "source": "user assumption",
+         "note": "not an observed market fact"}
+        for key in ("wacc", "terminal_growth", "operating_margin", "tax_rate",
+                    "da_pct_revenue", "capex_pct_revenue", "nwc_pct_revenue",
+                    "terminal_method", "convention")
+    ]
+    limitations = [
+        "D&A, tax, working-capital and WACC inputs default to explicit assumptions when not reported.",
+        "The terminal value uses the final forecast FCFF, not an EBITDA multiple, for the Gordon method.",
+        "This is an unlevered FCFF valuation; it is not a free-cash-flow-to-equity model.",
+    ]
+    if debt_basis is not None and not debt_basis.get("evidence_derived"):
+        assumption_rows.append({
+            "key": "debt",
+            "value": assumptions["debt"],
+            "source": "user-supplied hypothetical assumption",
+            "kind": "user_assumption",
+            "evidence_derived": False,
+            "hypothetical": True,
+            "currency": "USD",
+            "units": "USD (one unit = one US dollar)",
+            "valuation_context": debt_basis.get("valuation_context"),
+            "note": (
+                "Not a source-verified financial fact. The user supplied this debt value; "
+                "only the arithmetic is verified, with this assumption disclosed."
+            ),
+        })
+        limitations.append(
+            "Debt is a user-supplied hypothetical assumption, not an evidence-derived fact. "
+            "The valuation is arithmetically verified under disclosed assumptions only."
+        )
     return {
         "evidence_ids": evidence_ids,
         "observed_inputs": provenance,
-        "assumptions": [
-            {"key": key, "value": assumptions[key], "source": "user assumption",
-             "note": "not an observed market fact"}
-            for key in ("wacc", "terminal_growth", "operating_margin", "tax_rate",
-                        "da_pct_revenue", "capex_pct_revenue", "nwc_pct_revenue",
-                        "terminal_method", "convention")
-        ],
+        "debt_basis": debt_basis,
+        "currency": "USD",
+        "units": {"revenue_and_bridge": "USD (one unit = one US dollar)",
+                  "per_share": "USD/share"},
+        "valuation_context": (debt_basis or {}).get("valuation_context"),
+        "assumptions": assumption_rows,
         "formula": "FCFF = NOPAT + D&A − capex − ΔNWC; EV = PV(FCFF) + PV(terminal); equity = EV + cash − debt",
         "calculation_version": result["manifest"]["compiler_version"],
         "operator_versions": result["manifest"]["operator_versions"],
         "as_of": result["manifest"]["as_of"],
         "trace": result["trace"],
         "xray": f"/api/evidence/{evidence_ids[0]}" if evidence_ids else None,
-        "limitations": [
-            "D&A, tax, working-capital and WACC inputs default to explicit assumptions when not reported.",
-            "The terminal value uses the final forecast FCFF, not an EBITDA multiple, for the Gordon method.",
-            "This is an unlevered FCFF valuation; it is not a free-cash-flow-to-equity model.",
-        ],
+        "limitations": limitations,
+    }
+
+
+def _valuation_context(metrics: dict[str, Any], mode: str | None) -> dict[str, Any]:
+    return {
+        "model": "unlevered_fcff_dcf",
+        "valuation_stage": "enterprise_to_equity_bridge",
+        "bridge_formula": "equity_value = enterprise_value + cash - debt",
+        "currency": "USD",
+        "units": "USD (one unit = one US dollar)",
+        "per_share_units": "USD/share",
+        "scale": 0,
+        "information_cutoff": metrics.get("as_of"),
+        "period_end": metrics.get("period_end"),
+        "mode": metrics.get("mode") or mode or "public_available",
+        "price_as_of": metrics.get("price_as_of"),
+        "scope": "consolidated_firm",
     }
 
 
@@ -372,22 +458,105 @@ def run_dcf(
     as_of: str | None = None,
     mode: str | None = None,
     persist: bool = True,
+    _debt_basis_override: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     issuer = read_models.resolve_company(db, issuer_identifier)
     metrics = get_issuer_metrics(db, issuer["issuer_id"], as_of=as_of, mode=mode)
-    defaults = defaults_from_metrics(metrics)
+    supplied = dict(assumptions or {})
+    explicit_debt = "debt" in supplied and supplied["debt"] is not None
+    if explicit_debt:
+        debt_value = _number(supplied["debt"], "debt")
+        if debt_value < 0:
+            raise ValidationError("debt must be a finite non-negative number", field="debt",
+                                  value=supplied["debt"])
+    allow_unresolved = explicit_debt or (
+        _debt_basis_override is not None
+        and not _debt_basis_override.get("evidence_derived", True)
+    )
+    defaults = defaults_from_metrics(metrics, allow_unresolved_debt=allow_unresolved)
     merged = dict(defaults)
-    merged.update(assumptions or {})
+    merged.pop("debt_status", None)
+    merged.update(supplied)
     normalised = _normalise(merged)
     normalised["revenue"] = float(merged["revenue"])
-    normalised["provenance"] = defaults.get("provenance", {})
+    provenance = dict(defaults.get("provenance", {}))
+    evidence_debt_provenance = provenance.get("total_debt")
+    if isinstance(metrics.get("debt"), dict) and metrics["debt"].get("status") == "resolved":
+        if evidence_debt_provenance is None:
+            evidence_debt_provenance = {
+                "value": normalised["debt"],
+                "kind": metrics.get("metrics", {}).get("total_debt", {}).get("kind"),
+                "evidence_ids": metrics.get("metrics", {}).get("total_debt", {}).get("evidence_ids", []),
+                "period_end": metrics.get("period_end"),
+                "debt_coverage": metrics["debt"],
+            }
+    context = _valuation_context(metrics, mode)
+    if _debt_basis_override is not None:
+        debt_basis = dict(_debt_basis_override)
+        debt_basis["value"] = float(normalised["debt"])
+        debt_basis["valuation_context"] = context
+        if debt_basis.get("evidence_derived"):
+            if evidence_debt_provenance is not None:
+                debt_basis["provenance"] = evidence_debt_provenance
+        else:
+            provenance.pop("total_debt", None)
+            debt_basis["evidence_derived"] = False
+            debt_basis["hypothetical"] = True
+            debt_basis["source"] = "user_supplied_assumption"
+            debt_basis["status"] = "hypothetical_assumption"
+    elif explicit_debt:
+        replaced = None
+        if evidence_debt_provenance is not None:
+            replaced = {
+                "value": evidence_debt_provenance.get("value"),
+                "evidence_ids": evidence_debt_provenance.get("evidence_ids", []),
+                "period_end": evidence_debt_provenance.get("period_end"),
+            }
+        provenance.pop("total_debt", None)
+        debt_basis = {
+            "source": "user_supplied_assumption",
+            "status": "hypothetical_assumption",
+            "hypothetical": True,
+            "evidence_derived": False,
+            "value": float(normalised["debt"]),
+            "currency": "USD",
+            "units": "USD (one unit = one US dollar)",
+            "scale": 0,
+            "valuation_context": context,
+            "replaced_evidence_default": replaced,
+            "note": (
+                "Debt is a user-supplied hypothetical assumption, not a source-verified "
+                "financial fact. The calculation receives arithmetic verification only, "
+                "with this assumption disclosed."
+            ),
+        }
+    else:
+        debt_basis = {
+            "source": "evidence",
+            "status": "evidence_resolved",
+            "hypothetical": False,
+            "evidence_derived": True,
+            "value": float(normalised["debt"]),
+            "currency": "USD",
+            "units": "USD (one unit = one US dollar)",
+            "scale": 0,
+            "valuation_context": context,
+            "provenance": evidence_debt_provenance or {
+                "value": normalised["debt"],
+                "evidence_ids": [],
+                "period_end": metrics.get("period_end"),
+            },
+            "note": "Debt is derived from selected evidence at the stated cutoff.",
+        }
+    normalised["provenance"] = provenance
     evidence_ids = sorted({
         item for value in normalised["provenance"].values()
-        for item in value.get("evidence_ids", [])
+        for item in (value.get("evidence_ids", []) if isinstance(value, dict) else [])
     })
     spec = build_dcf_spec(
         normalised, name=f"DCF · {issuer['legal_name']}", as_of=as_of,
         mode=mode or "public_available", evidence_ids=evidence_ids,
+        debt_basis=debt_basis,
     )
     model = compile_model(spec)
     engine = ExecutionEngine(db, use_cache=True)
@@ -398,12 +567,20 @@ def run_dcf(
         "model_spec": spec,
         "model": model.to_dict(),
         "assumptions": normalised,
-        "audit": _audit(metrics, normalised, result, evidence_ids),
+        "debt_basis": debt_basis,
+        "currency": "USD",
+        "units": {"revenue_and_bridge": "USD (one unit = one US dollar)",
+                  "per_share": "USD/share"},
+        "valuation_context": context,
+        "audit": _audit(metrics, normalised, result, evidence_ids, debt_basis),
         "data_status": {
             "period_end": metrics.get("period_end"),
             "price_as_of": metrics.get("price_as_of"),
             "price": metrics.get("price"),
             "price_source": metrics.get("price_source"),
+            "currency": "USD",
+            "units": "USD (one unit = one US dollar)",
+            "debt_basis": debt_basis,
         },
     })
     return result
@@ -474,6 +651,10 @@ def reverse_dcf(
             "target_price": target,
             "bounds": [low, high],
             "base_value_per_share": result["outputs"]["value_per_share"],
+            "debt_basis": result.get("debt_basis"),
+            "valuation_context": result.get("valuation_context"),
+            "currency": "USD",
+            "units": "USD per share",
             "note": "The model is not forced to a market-implied answer when none exists.",
         }
     if len(sign_changes) > 1:
@@ -484,6 +665,10 @@ def reverse_dcf(
             "target_price": target,
             "bounds": [low, high],
             "candidates": [list(item) for item in sign_changes],
+            "debt_basis": result.get("debt_basis"),
+            "valuation_context": result.get("valuation_context"),
+            "currency": "USD",
+            "units": "USD per share",
         }
     left, right = sign_changes[0]
     f_left = f(left)
@@ -510,6 +695,10 @@ def reverse_dcf(
         "iterations": iterations,
         "bounds": [float(bounds[0]), float(bounds[1])],
         "base_value_per_share": result["outputs"]["value_per_share"],
+        "debt_basis": result.get("debt_basis"),
+        "valuation_context": result.get("valuation_context"),
+        "currency": "USD",
+        "units": "USD per share",
         "method": "bounded bisection with a 21-point sign-change scan",
         "note": "A market-implied value is one point on an underdetermined inverse problem, not management guidance.",
         "audit": result["audit"],
@@ -542,14 +731,23 @@ def scenarios(
     for name, override in overrides.items():
         changed = dict(base_assumptions)
         changed.update(override)
+        basis_override = None if "debt" in override else base.get("debt_basis")
         try:
-            run = run_dcf(db, issuer_identifier, changed, as_of=as_of, mode=mode, persist=False)
+            run = run_dcf(
+                db, issuer_identifier, changed, as_of=as_of, mode=mode,
+                persist=False, _debt_basis_override=basis_override,
+            )
             results[name] = {
                 "value_per_share": run["outputs"]["value_per_share"],
                 "equity_value": run["outputs"]["equity_value"],
                 "enterprise_value": run["outputs"]["enterprise_value"],
                 "assumptions": {key: changed[key] for key in (
                     "revenue_growth", "operating_margin", "wacc", "terminal_growth")},
+                "debt_basis": run.get("debt_basis"),
+                "valuation_context": run.get("valuation_context"),
+                "currency": "USD",
+                "units": {"value_per_share": "USD/share",
+                          "enterprise_value_and_equity_value": "USD"},
                 "delta_vs_base": run["outputs"]["value_per_share"] - base["outputs"]["value_per_share"],
             }
         except ValidationError as exc:
@@ -557,6 +755,11 @@ def scenarios(
     return {
         "issuer": base["issuer"], "scenarios": results, "base": "base",
         "schema": VALUATION_SCHEMA,
+        "debt_basis": base.get("debt_basis"),
+        "valuation_context": base.get("valuation_context"),
+        "currency": "USD",
+        "units": {"value_per_share": "USD/share",
+                  "enterprise_value_and_equity_value": "USD"},
         "note": "Scenario overrides branch from one shared model definition.",
     }
 
@@ -586,7 +789,10 @@ def sensitivity(
             changed = dict(a)
             changed["wacc"] = wacc
             changed["terminal_growth"] = growth
-            run = run_dcf(db, issuer_identifier, changed, as_of=as_of, mode=mode, persist=False)
+            run = run_dcf(
+                db, issuer_identifier, changed, as_of=as_of, mode=mode,
+                persist=False, _debt_basis_override=base.get("debt_basis"),
+            )
             row.append(run["outputs"]["value_per_share"])
         matrix.append(row)
     return {
@@ -597,6 +803,9 @@ def sensitivity(
         "row_labels": [f"{value:.2%}" for value in waccs],
         "column_labels": [f"{value:.2%}" for value in growths],
         "units": "USD per share",
+        "debt_basis": base.get("debt_basis"),
+        "valuation_context": base.get("valuation_context"),
+        "currency": "USD",
         "schema": VALUATION_SCHEMA,
         "note": "Each cell is a complete compiler execution of the same canonical model.",
     }

@@ -201,6 +201,51 @@ try {
   evidence.assertions.push(`A6 exported ${download.suggestedFilename()}`)
   evidence.package_path = 'artifacts/phase9_2_jpm_application.atlas'
 
+  // Unresolved debt must stay null and block Studio execution until the user
+  // supplies an explicit assumption; clearing it restores the blocking state.
+  const unresolvedDefaults = await page.request.get(
+    `${BASE}/api/valuation/defaults/ISS-CIK0000019617?mode=public_available`,
+  )
+  assert(unresolvedDefaults.status() === 200, `unresolved defaults returned ${unresolvedDefaults.status()}`)
+  const unresolvedPayload = await unresolvedDefaults.json()
+  assert(unresolvedPayload.defaults.debt === null, 'unresolved debt default was not null')
+  assert(unresolvedPayload.debt === null, 'top-level unresolved debt was not null')
+  assert(unresolvedPayload.debt_status?.status === 'unresolved', 'unresolved debt status is missing')
+  assert(unresolvedPayload.debt_status?.reason_code === 'missing_input',
+    `unexpected unresolved reason code: ${unresolvedPayload.debt_status?.reason_code}`)
+  assert(typeof unresolvedPayload.debt_status?.reason === 'string'
+    && unresolvedPayload.debt_status.reason.length > 0, 'unresolved debt reason is missing')
+
+  await page.goto(`${BASE}/studio`, { waitUntil: 'networkidle' })
+  await page.getByRole('heading', { name: 'Studio' }).waitFor()
+  await page.locator('#studio-issuer').selectOption('ISS-CIK0000019617')
+  const debtWarning = page.getByTestId('studio-debt-warning')
+  await debtWarning.waitFor({ timeout: 30000 })
+  const warningText = await debtWarning.innerText()
+  assert(/unresolved/i.test(warningText), `Studio did not show blocking unresolved warning: ${warningText}`)
+  assert(/missing_input/.test(warningText), `Studio warning is missing reason code: ${warningText}`)
+  const debtField = page.getByTestId('studio-debt')
+  assert(await debtField.inputValue() === '', 'Studio prefilled a debt value while debt was unresolved')
+  const runDcfButton = page.getByRole('button', { name: 'Run DCF' })
+  assert(await runDcfButton.isDisabled(), 'Run DCF is not blocked while debt is unresolved')
+
+  await debtField.fill('1000000000')
+  const assumptionNote = page.getByTestId('studio-debt-assumption-note')
+  await assumptionNote.waitFor({ timeout: 15000 })
+  assert(/user-provided assumption/i.test(await assumptionNote.innerText()),
+    'user-supplied debt is not labelled as a user-provided assumption')
+  assert(!(await runDcfButton.isDisabled()), 'Run DCF stayed blocked after debt was supplied')
+  await runDcfButton.click()
+  await page.getByTestId('value-per-share').waitFor({ timeout: 30000 })
+
+  await page.getByTestId('studio-debt-clear').click()
+  await debtWarning.waitFor({ timeout: 15000 })
+  assert(await debtField.inputValue() === '', 'clearing debt did not empty the field')
+  assert(await runDcfButton.isDisabled(), 'clearing debt did not restore execution blocking')
+  evidence.assertions.push(
+    'A7 unresolved debt returns 200 with null/status/reason; Studio warns, leaves debt empty, blocks execution, labels user assumption and blocks again when cleared',
+  )
+
   const routes = ['/', '/studio', '/lab', '/lab/learning', '/lab/economic', '/applications', '/equity', '/markets']
   evidence.routes = []
   for (const route of routes) {
@@ -211,7 +256,7 @@ try {
     assert(length > 100, `${route} rendered an empty page`)
     evidence.routes.push({ route, heading, text_length: length })
   }
-  evidence.assertions.push('A7 research surfaces render')
+  evidence.assertions.push('A8 research surfaces render')
 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(`${BASE}/equity`, { waitUntil: 'networkidle' })
@@ -251,7 +296,7 @@ try {
   assert(await page.getByTestId('equity-market-context').isVisible(), 'mobile market card is not visible')
   await page.screenshot({ path: path.join(OUT, 'phase9_2_jpm_mobile.png'), fullPage: true })
   evidence.mobile = mobile
-  evidence.assertions.push('A8 390x844 no overflow, no clipped values, tables reachable')
+  evidence.assertions.push('A9 390x844 no overflow, no clipped values, tables reachable')
 
   const knownGaps = httpErrors.filter((item) => item.status === 422
     && item.url.includes('/api/economic/panel'))

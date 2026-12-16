@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import copy
 import io
 import json
 import subprocess
@@ -29,6 +30,7 @@ from atlas.ingestion.sec_sync import (
 )
 from atlas.market.bars import Bar, BarStore
 from atlas.mcp.server import AtlasMCPServer, MCPServerConfig
+from atlas.research.certificate import fingerprint
 from atlas.research.certificate_verify import verify_payload
 from atlas.research.equity import EquityResearchService
 from atlas.storage.db import Database
@@ -397,6 +399,130 @@ def test_multiple_filing_vintages_select_latest_complete_accession() -> None:
     assert incomplete["refusal"]["code"] == "incompatible_operands"
 
 
+def test_conflicting_aggregate_and_complete_split_are_refused_with_contradiction() -> None:
+    facts = [
+        _fact("long_term_debt_total", "100", source_concept="us-gaap:LongTermDebt"),
+        _fact("long_term_debt", "80", source_concept="us-gaap:LongTermDebtNoncurrent"),
+        _fact(
+            "long_term_debt_current",
+            "30",
+            source_concept="us-gaap:LongTermDebtCurrent",
+        ),
+        _fact("commercial_paper", "0", source_concept="us-gaap:CommercialPaper"),
+    ]
+    resolution = resolve_total_debt(facts)
+    assert resolution["status"] == "refused"
+    assert resolution["value"] is None
+    assert resolution["value_exact"] is None
+    assert resolution["refusal"]["code"] == "incompatible_operands"
+    contradiction = resolution["contradictions"][0]
+    assert contradiction["kind"] == "aggregate_component_mismatch"
+    assert contradiction["aggregate"]["value_exact"] == "100"
+    assert contradiction["component_total"] == "110"
+    assert contradiction["difference"] == "-10"
+    assert contradiction["tolerance"] == {
+        "basis": "exact_normalized_decimal",
+        "applied": False,
+        "note": "No rounding tolerance is applied without documented source precision.",
+    }
+    assert resolution["refusal"]["context"]["contradiction"] == contradiction
+
+    # Exact equality after decimal normalization is accepted.
+    equal = resolve_total_debt(
+        [
+            _fact("long_term_debt_total", "100.00", source_concept="us-gaap:LongTermDebt"),
+            _fact("long_term_debt", "70", source_concept="us-gaap:LongTermDebtNoncurrent"),
+            _fact(
+                "long_term_debt_current",
+                "30.0",
+                source_concept="us-gaap:LongTermDebtCurrent",
+            ),
+            _fact("commercial_paper", "0", source_concept="us-gaap:CommercialPaper"),
+        ]
+    )
+    assert equal["status"] == "resolved"
+    assert equal["value_exact"] == "100"
+    assert equal["contradictions"] == []
+
+
+def test_unit_currency_and_scale_are_validated_independently_and_source_identity_is_required() -> None:
+    currency_mismatch = resolve_total_debt(
+        [
+            _fact(
+                "long_term_debt_total",
+                "100",
+                unit="USD",
+                source_concept="us-gaap:LongTermDebt",
+            )
+            | {"currency": "EUR"},
+            _fact("commercial_paper", "0", source_concept="us-gaap:CommercialPaper"),
+        ]
+    )
+    assert currency_mismatch["status"] == "refused"
+    assert currency_mismatch["refusal"]["code"] == "unit_mismatch"
+    assert currency_mismatch["refusal"]["context"]["reason"] == "unit_currency_mismatch"
+
+    scale_mismatch = resolve_total_debt(
+        [
+            _fact(
+                "long_term_debt_total",
+                "100",
+                unit="USD",
+                source_concept="us-gaap:LongTermDebt",
+            )
+            | {"scale": 1},
+            _fact("commercial_paper", "0", source_concept="us-gaap:CommercialPaper"),
+        ]
+    )
+    assert scale_mismatch["status"] == "refused"
+    assert scale_mismatch["refusal"]["code"] == "unit_mismatch"
+    assert scale_mismatch["refusal"]["context"]["reason"] == "unsupported_scale"
+
+    mixed_accession = resolve_total_debt(
+        [
+            _fact(
+                "long_term_debt_total",
+                "100",
+                accession="ACC-2020",
+                source_concept="us-gaap:LongTermDebt",
+            ),
+            _fact(
+                "commercial_paper",
+                "0",
+                accession=None,
+                source_concept="us-gaap:CommercialPaper",
+            ),
+        ]
+    )
+    assert mixed_accession["status"] == "refused"
+    assert mixed_accession["refusal"]["code"] == "incompatible_operands"
+    assert mixed_accession["refusal"]["context"]["classification"] == (
+        "source_identity_not_established"
+    )
+
+    # A common explicit document identity is an acceptable alternative to an accession.
+    same_document = resolve_total_debt(
+        [
+            _fact(
+                "long_term_debt_total",
+                "100",
+                accession=None,
+                source_concept="us-gaap:LongTermDebt",
+            )
+            | {"raw_doc_id": "DOC-1"},
+            _fact(
+                "commercial_paper",
+                "0",
+                accession=None,
+                source_concept="us-gaap:CommercialPaper",
+            )
+            | {"raw_doc_id": "DOC-1"},
+        ]
+    )
+    assert same_document["status"] == "resolved"
+    assert same_document["value_exact"] == "100"
+
+
 def test_conflicting_reported_aggregates_are_refused() -> None:
     facts = [
         _fact(
@@ -646,8 +772,17 @@ def test_valuation_defaults_returns_200_when_debt_coverage_is_unresolved(
         )
         assert response.status_code == 200, response.text
         payload = response.json()
-        assert payload["defaults"]["debt"] == 0.0
+        assert payload["defaults"]["debt"] is None
+        assert payload["debt"] is None
         assert "total_debt" not in payload["defaults"]["provenance"]
+        status = payload["debt_status"]
+        assert status["status"] == "unresolved"
+        assert status["reason_code"] == refusal_code
+        assert isinstance(status["reason"], str) and status["reason"]
+        assert status["value"] is None
+        assert status["evidence_derived"] is False
+        assert payload["defaults"]["debt_status"] == status
+        assert payload["currency"] == "USD"
         assert any(
             "Total debt coverage is unresolved" in note and refusal_code in note
             for note in payload["notes"]
@@ -835,6 +970,140 @@ def _mcp_call(path: Path, name: str, arguments: dict) -> dict:
     return response["result"]
 
 
+def test_dcf_and_mcp_scenario_accept_explicit_debt_only_when_user_supplies_it(
+    jpm_cost_db: Path,
+) -> None:
+    path = jpm_cost_db
+    client = TestClient(create_app(path))
+    issuer = "ISS-CIK0000019617"
+
+    # Missing and null debt assumptions cannot execute an unresolved valuation.
+    for assumptions in ({}, {"debt": None}):
+        http_response = client.post(
+            "/api/valuation/dcf",
+            json={"issuer": issuer, "mode": "public_available", "assumptions": assumptions},
+        )
+        assert http_response.status_code == 422
+        assert http_response.json()["error"]["code"] == "missing_input"
+        mcp_response = _mcp_call(
+            path,
+            "run_scenario",
+            {"identifier": issuer, "mode": "public_available", "assumptions": assumptions},
+        )
+        assert mcp_response["isError"] is True
+        assert mcp_response["structuredContent"]["error"]["code"] == "missing_input"
+
+    # Explicit zero is allowed only as a hypothetical user assumption.
+    zero_http = client.post(
+        "/api/valuation/dcf",
+        json={
+            "issuer": issuer,
+            "mode": "public_available",
+            "assumptions": {"debt": 0.0},
+        },
+    )
+    assert zero_http.status_code == 200, zero_http.text
+    zero = zero_http.json()
+    assert zero["assumptions"]["debt"] == 0.0
+    assert zero["debt_basis"]["source"] == "user_supplied_assumption"
+    assert zero["debt_basis"]["hypothetical"] is True
+    assert zero["debt_basis"]["evidence_derived"] is False
+    assert zero["debt_basis"]["value"] == 0.0
+    assert zero["debt_basis"]["currency"] == "USD"
+    assert zero["debt_basis"]["units"] == "USD (one unit = one US dollar)"
+    assert zero["debt_basis"]["valuation_context"]["currency"] == "USD"
+    assert "total_debt" not in zero["audit"]["observed_inputs"]
+    assert any(
+        item["key"] == "debt"
+        and item["kind"] == "user_assumption"
+        and item["evidence_derived"] is False
+        for item in zero["audit"]["assumptions"]
+    )
+    assert any(
+        item.get("key") == "debt" and item.get("kind") == "user_assumption"
+        for item in zero["model_spec"]["assumptions"]
+    )
+    assert zero["audit"]["debt_basis"]["evidence_derived"] is False
+
+    # Valid positive override succeeds through HTTP and MCP and is clearly disclosed.
+    positive_http = client.post(
+        "/api/valuation/dcf",
+        json={
+            "issuer": issuer,
+            "mode": "public_available",
+            "assumptions": {"debt": 123456789.0},
+        },
+    )
+    assert positive_http.status_code == 200, positive_http.text
+    positive = positive_http.json()
+    assert positive["debt_basis"]["value"] == 123456789.0
+    assert positive["debt_basis"]["source"] == "user_supplied_assumption"
+    assert positive["debt_basis"]["hypothetical"] is True
+    assert positive["debt_basis"]["evidence_derived"] is False
+    assert positive["debt_basis"]["valuation_context"]["model"] == "unlevered_fcff_dcf"
+    assert positive["outputs"]["equity_value"] == pytest.approx(
+        zero["outputs"]["equity_value"] - 123456789.0, rel=1e-9
+    )
+    for key in {"value_per_share", "equity_value", "enterprise_value"}:
+        assert key in positive["outputs"]
+    for key in {"debt_basis", "valuation_context", "currency", "units"}:
+        assert key in positive
+
+    positive_mcp = _mcp_call(
+        path,
+        "run_scenario",
+        {
+            "identifier": issuer,
+            "mode": "public_available",
+            "assumptions": {"debt": 123456789.0},
+        },
+    )
+    assert positive_mcp["isError"] is False
+    scenario_payload = positive_mcp["structuredContent"]["scenarios"]
+    assert scenario_payload["debt_basis"]["evidence_derived"] is False
+    assert scenario_payload["debt_basis"]["source"] == "user_supplied_assumption"
+    assert scenario_payload["debt_basis"]["value"] == 123456789.0
+    assert scenario_payload["scenarios"]["base"]["debt_basis"]["hypothetical"] is True
+    assert scenario_payload["currency"] == "USD"
+    assert scenario_payload["valuation_context"]["currency"] == "USD"
+    assert positive_mcp["structuredContent"]["debt_basis"]["evidence_derived"] is False
+
+    zero_mcp = _mcp_call(
+        path,
+        "run_scenario",
+        {
+            "identifier": issuer,
+            "mode": "public_available",
+            "assumptions": {"debt": 0.0},
+        },
+    )
+    assert zero_mcp["isError"] is False
+    assert zero_mcp["structuredContent"]["scenarios"]["debt_basis"]["value"] == 0.0
+    assert zero_mcp["structuredContent"]["scenarios"]["debt_basis"]["hypothetical"] is True
+
+    # Invalid debt assumptions are rejected across both surfaces.
+    for invalid in (-1.0, "not-a-number", True):
+        http_bad = client.post(
+            "/api/valuation/dcf",
+            json={
+                "issuer": issuer,
+                "mode": "public_available",
+                "assumptions": {"debt": invalid},
+            },
+        )
+        assert http_bad.status_code == 422, http_bad.text
+        mcp_bad = _mcp_call(
+            path,
+            "run_scenario",
+            {
+                "identifier": issuer,
+                "mode": "public_available",
+                "assumptions": {"debt": invalid},
+            },
+        )
+        assert mcp_bad["isError"] is True
+
+
 def test_consistent_debt_answers_and_refusals_across_cli_http_mcp_and_certificate(
     googl_db: Path, tmp_path: Path
 ) -> None:
@@ -917,6 +1186,75 @@ def test_consistent_debt_answers_and_refusals_across_cli_http_mcp_and_certificat
     verified = verify_payload(certificate)
     assert verified["level"] == "ARITHMETIC_VERIFIED"
     assert not [check for check in verified["checks"] if not check.get("passed")]
+    assert any(
+        "arithmetic and structural only" in limitation
+        for limitation in verified["limitations"]
+    )
+
+    # A structured certificate that double counts an overlapping component is rejected.
+    overlapping = copy.deepcopy(certificate)
+    duplicate_binding = copy.deepcopy(overlapping["input_bindings"][0])
+    duplicate_component = copy.deepcopy(
+        overlapping["typed_computation"]["aggregation"]["included_components"][0]
+    )
+    overlapping["input_bindings"].append(duplicate_binding)
+    overlapping["typed_computation"]["aggregation"]["included_components"].append(
+        duplicate_component
+    )
+    overlapping["selected_sources"].append(
+        copy.deepcopy(overlapping["selected_sources"][0])
+    )
+    overlapping["financial_concepts"].append(duplicate_binding["concept"])
+    doubled = "30638000000"
+    overlapping["result"]["value"] = 30638000000
+    overlapping["result"]["value_exact"] = doubled
+    overlapping["result"]["economic_amount"] = 30638000000
+    overlapping["certificate_fingerprint"] = fingerprint(
+        {key: value for key, value in overlapping.items() if key != "certificate_fingerprint"}
+    )
+    invalid = verify_payload(overlapping)
+    assert invalid["level"] == "INVALID"
+    failed = {check["check"] for check in invalid["checks"] if not check.get("passed")}
+    assert "debt_aggregation_no_overlap" in failed
+
+    # Same scenario with an explicit current-maturities overlap is also rejected.
+    overlap_current = copy.deepcopy(certificate)
+    extra_binding = copy.deepcopy(overlap_current["input_bindings"][0])
+    extra_binding["concept"] = "long_term_debt_current"
+    extra_binding["source_concept"] = "us-gaap:LongTermDebtCurrent"
+    extra_binding["raw"] = "999000000"
+    extra_binding["value"] = 999000000
+    extra_binding["value_exact"] = "999000000"
+    extra_binding["evidence_id"] = "EV-CURRENT-DUPLICATE"
+    extra_component = copy.deepcopy(
+        overlap_current["typed_computation"]["aggregation"]["included_components"][0]
+    )
+    extra_component["concept"] = "long_term_debt_current"
+    extra_component["source_concept"] = "us-gaap:LongTermDebtCurrent"
+    extra_component["value"] = "999000000"
+    extra_component["value_exact"] = "999000000"
+    extra_component["evidence_id"] = "EV-CURRENT-DUPLICATE"
+    overlap_current["input_bindings"].insert(1, extra_binding)
+    overlap_current["typed_computation"]["aggregation"]["included_components"].insert(
+        1, extra_component
+    )
+    overlap_current["selected_sources"].insert(
+        1, copy.deepcopy(overlap_current["selected_sources"][0])
+    )
+    overlap_current["financial_concepts"].append("long_term_debt_current")
+    overlap_current["result"]["value"] = 16318000000
+    overlap_current["result"]["value_exact"] = "16318000000"
+    overlap_current["result"]["economic_amount"] = 16318000000
+    overlap_current["certificate_fingerprint"] = fingerprint(
+        {key: value for key, value in overlap_current.items()
+         if key != "certificate_fingerprint"}
+    )
+    invalid_current = verify_payload(overlap_current)
+    assert invalid_current["level"] == "INVALID"
+    failed_current = {
+        check["check"] for check in invalid_current["checks"] if not check.get("passed")
+    }
+    assert "debt_aggregation_no_overlap" in failed_current
 
     # Certificate verification through the CLI verifies the same artifact.
     cert_path = tmp_path / "googl-debt-certificate.json"

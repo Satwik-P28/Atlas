@@ -1621,22 +1621,28 @@ def create_app(db_path: str | Path | None = None, *, web_dist: str | Path | None
         defaults = fec_valuation.defaults_from_metrics(
             metrics, allow_unresolved_debt=True
         )
+        debt_status = defaults.get("debt_status") or {}
         notes = [
             "Revenue, margin, capex, cash and shares are evidence-linked defaults; debt is "
-            "evidence-linked when total-debt coverage resolves.",
+            "evidence-linked only when total-debt coverage resolves.",
             "WACC, tax, D&A and working-capital assumptions remain explicit user assumptions.",
         ]
         if debt_unresolved:
             refusal = (debt_resolution or {}).get("refusal") or {}
             notes.append(
                 "Total debt coverage is unresolved "
-                f"({refusal.get('code') or 'missing_input'}); the debt default is 0 and is "
-                "not evidence-linked. Supply debt explicitly or inspect the debt endpoint "
-                "for the refusal detail."
+                f"({refusal.get('code') or 'missing_input'}); debt is null and is not "
+                "evidence-linked. Supply an explicit US-dollar debt assumption (zero is "
+                "allowed only as a hypothetical assumption) or inspect the debt endpoint for "
+                "the refusal detail."
             )
         return {
             "issuer": {"issuer_id": issuer["issuer_id"], "legal_name": issuer["legal_name"]},
             "defaults": defaults,
+            "debt": defaults.get("debt"),
+            "debt_status": debt_status,
+            "currency": "USD",
+            "units": "USD (one unit = one US dollar)",
             "metrics": metrics.get("metrics", {}),
             "period_end": metrics.get("period_end"),
             "price": metrics.get("price"),
