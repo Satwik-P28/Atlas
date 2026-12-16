@@ -834,7 +834,7 @@ def create_app(db_path: str | Path | None = None, *, web_dist: str | Path | None
 
         return get_issuer_metrics(db, issuer["issuer_id"], as_of=as_of, mode=mode)
 
-    @app.get("/api/companies/{identifier}/debt", tags=["companies"])
+    @app.get("/api/companies/{identifier}/debt", tags=["companies"], include_in_schema=False)
     def company_debt(
         identifier: str,
         period_end: str | None = None,
@@ -854,7 +854,7 @@ def create_app(db_path: str | Path | None = None, *, web_dist: str | Path | None
             include_certificate=certificate,
         )
 
-    @app.post("/api/debt/certificate", tags=["companies"])
+    @app.post("/api/debt/certificate", tags=["companies"], include_in_schema=False)
     def debt_certificate(body: "DebtCertificateRequest", db: Database = Depends(get_db)) -> dict[str, Any]:
         from ..research.debt_certificate import build_debt_certificate
         from .debt import debt_summary

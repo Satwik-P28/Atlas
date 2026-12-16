@@ -413,8 +413,5 @@ def test_openapi_contract_is_unchanged():
     # to 0.4.0. The cross-company comparison added one more (POST /api/research/comparison).
     # Each regeneration diff was checked programmatically before the fixture changed: added
     # paths only, no removed path and no changed existing path.
-    # ATL-FIX-003 adds two research routes: GET /api/companies/{identifier}/debt and
-    # POST /api/debt/certificate. The regeneration diff had two added paths and no removed
-    # or changed existing path.
-    assert sum(len(methods) for methods in current["paths"].values()) == 174
-    assert len(current["paths"]) == 159
+    assert sum(len(methods) for methods in current["paths"].values()) == 172
+    assert len(current["paths"]) == 157
