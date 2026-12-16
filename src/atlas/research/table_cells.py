@@ -21,7 +21,7 @@ import hashlib
 import re
 from dataclasses import asdict, dataclass, field
 from decimal import Decimal, InvalidOperation
-from typing import Any, Iterable
+from typing import Any, Iterable, Mapping
 
 CONTRACT_VERSION = "9.6.2"
 
@@ -55,7 +55,17 @@ class Cell:
     sign_convention: str
     raw: str
     value: str | None
+    #: Footnote reference markers printed on this value (for example ``a`` for ``21,690 (a)``).
     footnotes: list[str] = field(default_factory=list)
+    #: Only the available footnote definitions whose marker is on this cell.
+    footnote_content: list[dict[str, str]] = field(default_factory=list)
+    #: Markers on this cell whose definition was not found in the table evidence.
+    footnote_missing: list[str] = field(default_factory=list)
+    #: ``none``, ``resolved``, ``unresolved`` or ``qualified``.
+    footnote_status: str = "none"
+    #: False when a footnote qualifier or missing footnote blocks an unqualified answer.
+    interpretation_supported: bool = True
+    interpretation_reason: str | None = None
     status: str = "unresolved"
     reason: str | None = None
     extraction_method: str = "html_row_column_v1"
@@ -121,6 +131,9 @@ def parse_number(raw: str) -> tuple[Decimal | None, str, str]:
     if text.lower() in _DASHES:
         # A dash is not zero. Nil, not-applicable and not-disclosed are indistinguishable here.
         return None, "none", "dash_not_zero"
+    numeric_text, _markers = split_footnote_markers(text)
+    if _markers:
+        text = numeric_text
     percent = text.endswith("%")
     candidate = text.rstrip("%").strip()
     negative = False
@@ -141,16 +154,241 @@ def parse_number(raw: str) -> tuple[Decimal | None, str, str]:
     return value, "parentheses_negative" if negative else "plain", "percent" if percent else "parsed"
 
 
-_FOOTNOTE = re.compile(r"\s*(?:\(([a-z]{1,2}|\d{1,2})\)|([*\u2020\u2021]+))\s*$", re.IGNORECASE)
+# A footnote marker is a short parenthesised letter/digit or a symbol run. A parenthesised
+# word such as "(unaudited)" or a longer number such as "(1,234)" is not a marker: stripping
+# those would turn malformed or qualified text into a confident value.
+_MARKER_BODY = r"(?:\(\s*(?:[a-z]{1,2}|\d{1,2})\s*\)|[*\u2020\u2021]+)"
+_MARKER_TOKEN = re.compile(r"\(\s*([a-z]{1,2}|\d{1,2})\s*\)|([*\u2020\u2021]+)", re.IGNORECASE)
+_FOOTNOTE_SUFFIX = re.compile(rf"(?:\s*[,;]?\s*{_MARKER_BODY})+\s*$", re.IGNORECASE)
+_FOOTNOTE_STRIP = re.compile(rf"^(?P<numeric>.+?)(?P<suffix>(?:\s*[,;]?\s*{_MARKER_BODY})+)\s*$",
+                             re.IGNORECASE)
+_NOTE_MARKER_ONLY = re.compile(
+    r"^\s*(?:\(\s*([a-z]{1,2}|\d{1,2})\s*\)|([a-z]{1,2}|\d{1,2})[.)]|([*\u2020\u2021]+))\s*$",
+    re.IGNORECASE,
+)
+_NOTE_DEFINITION = re.compile(
+    r"^\s*(?:note\s+)?(?:\(\s*([a-z]{1,2}|\d{1,2})\s*\)|([a-z]{1,2}|\d{1,2})[.):]|"
+    r"([*\u2020\u2021]+))\s*(?:[:.\-\u2013\u2014]\s*)?(.*)$",
+    re.IGNORECASE,
+)
+_NOTE_LABEL = re.compile(r"^\s*note\s+([a-z]{1,2}|\d{1,2})\b[\s:.\-\u2013\u2014]*(.*)$",
+                         re.IGNORECASE)
+_NOTE_EMPTY = {"", "-", "--", "\u2013", "\u2014", "n/a", "na", "none", "nil"}
+_NOTE_SAFE = re.compile(
+    r"\b(?:no\s+(?:adjustment|impact|effect|change|reclass\w*)|does not\s+(?:affect|change|alter)|"
+    r"not\s+material|immaterial|as\s+reported|as\s+presented|without\s+adjustment|"
+    r"no\s+effect)\b",
+    re.IGNORECASE,
+)
+_NOTE_SCOPE = re.compile(
+    r"\b(?:segments?|geographic|regions?|regional|north america|south america|emea|europe|"
+    r"asia|americas|international|domestic|foreign\s+operations|subsidiar(?:y|ies)|"
+    r"parent\s+company|parent[- ]only|affiliates?|variable\s+interest|vies?|"
+    r"joint\s+venture|non[- ]?controlling|components?|divisions?|includes?\s+only|"
+    r"only\s+includes?|exclud(?:es|ed|ing)|does\s+not\s+include|not\s+included|"
+    r"partial(?:ly)?\s+owned|carve[- ]?out|consolidated\s+(?:only|group|basis\s+only))\b",
+    re.IGNORECASE,
+)
+_NOTE_QUALIFIER = re.compile(
+    r"\b(?:unaudited|pro[- ]?forma|reclassif\w*|reclassed|recast\w*|restat\w*|revis\w*|"
+    r"adjust(?:ed|ment|ments)?|estimates?|estimated|approximat\w*|preliminary|"
+    r"discontinued\s+operations|continuing\s+operations|predecessor|successor|"
+    r"short\s+period|partial\s+period|subsequent\s+events?|subsequent\s+to|"
+    r"business\s+combination|acquisition\s+date|since\s+acquisition|"
+    r"from\s+acquisition|not\s+comparable|does\s+not\s+reflect|"
+    r"may\s+not\s+be\s+comparable|net\s+of|gross\s+of|before\s+(?:income\s+)?tax|"
+    r"after\s+tax|impairment|one[- ]time|non[- ]recurring|non[- ]?gaap|"
+    r"includes?|included|comprised?\s+of|comprises|consists?\s+of|see\s+note|"
+    r"refer\s+to|accompanying\s+notes?|for\s+further|subject\s+to|pending|contingent)\b",
+    re.IGNORECASE,
+)
+_NOTE_POINTER = re.compile(
+    r"^\s*(?:see|see\s+also|refer\s+to)?\s*(?:the\s+)?(?:accompanying\s+)?"
+    r"notes?(?:\s+[a-z0-9().\-\u2013\u2014]+)?\s*[.;]?\s*$",
+    re.IGNORECASE,
+)
+
+
+def _normalise_marker(marker: Any) -> str:
+    text = str(marker or "").strip()
+    return text.lower() if re.fullmatch(r"[A-Za-z0-9]{1,2}", text) else text
+
+
+def split_footnote_markers(raw: str) -> tuple[str, list[str]]:
+    """Separate trailing footnote markers from a printed value.
+
+    Returns ``(numeric_text, markers)``. Only the short, recognised marker vocabulary is
+    removed; any other trailing text stays in ``numeric_text`` so parsing refuses it instead of
+    partially reading the number. More than one marker is preserved in printed order.
+    """
+    text = _norm(raw)
+    match = _FOOTNOTE_STRIP.match(text)
+    if not match:
+        return text, []
+    numeric = match.group("numeric").strip()
+    if not numeric:
+        # A cell that only prints "(1)" is the accounting negative number -1, not a marker.
+        return text, []
+    markers: list[str] = []
+    for token in _MARKER_TOKEN.finditer(match.group("suffix")):
+        marker = _normalise_marker(token.group(1) or token.group(2) or "")
+        if marker and marker not in markers:
+            markers.append(marker)
+    if not markers:
+        return text, []
+    return numeric, markers
 
 
 def split_footnote(raw: str) -> tuple[str, str | None]:
-    """Separate a trailing footnote marker from the value, keeping the marker for provenance."""
-    match = _FOOTNOTE.search(raw)
-    if not match:
+    """Backward-compatible single-string view of :func:`split_footnote_markers`.
+
+    A single marker is returned as itself. Multiple markers are joined with commas in the
+    marker field; callers that need the list use ``split_footnote_markers`` or ``Cell.footnotes``.
+    """
+    numeric, markers = split_footnote_markers(raw)
+    if not markers:
         return raw, None
-    marker = match.group(1) or match.group(2) or ""
-    return raw[:match.start()].strip(), marker
+    return numeric, markers[0] if len(markers) == 1 else ",".join(markers)
+
+
+def _footnote_items(value: Any) -> list[Any]:
+    if value is None:
+        return []
+    if isinstance(value, str):
+        text = value.strip()
+        if not text:
+            return []
+        try:
+            parsed = __import__("json").loads(text)
+        except (ValueError, TypeError):
+            parsed = None
+        if isinstance(parsed, list):
+            return parsed
+        if isinstance(parsed, dict):
+            return [parsed]
+        parts = re.split(r"\s*\|\s*|\n+", text)
+        return [part.strip() for part in parts if part.strip()]
+    if isinstance(value, Mapping):
+        return [value]
+    if isinstance(value, Iterable):
+        expanded: list[Any] = []
+        for item in value:
+            if isinstance(item, str) and " | " in item:
+                expanded.extend(part.strip() for part in item.split(" | ") if part.strip())
+            else:
+                expanded.append(item)
+        return expanded
+    return [value]
+
+
+def _parse_note_definition(value: Any) -> tuple[str, str] | None:
+    if isinstance(value, Mapping):
+        marker = _normalise_marker(value.get("marker") or value.get("key") or "")
+        text = _norm(str(value.get("text") or value.get("content") or value.get("body") or ""))
+        return (marker, text) if marker else None
+    text = _norm(str(value))
+    if not text:
+        return None
+    marker_only = _NOTE_MARKER_ONLY.fullmatch(text)
+    if marker_only:
+        marker = _normalise_marker(marker_only.group(1) or marker_only.group(2)
+                                   or marker_only.group(3) or "")
+        return (marker, "") if marker else None
+    labeled = _NOTE_LABEL.match(text)
+    if labeled:
+        return _normalise_marker(labeled.group(1)), _norm(labeled.group(2))
+    defined = _NOTE_DEFINITION.match(text)
+    if defined:
+        marker = _normalise_marker(defined.group(1) or defined.group(2)
+                                   or defined.group(3) or "")
+        if marker:
+            return marker, _norm(defined.group(4))
+    return None
+
+
+def footnote_definitions(*sources: Any) -> dict[str, str]:
+    """Map marker -> available footnote text from stored notes and table rows.
+
+    Anything without a recognisable marker is not attached to any cell: guessing that a
+    footnote belongs to a neighbouring value is exactly the incorrect association this module
+    must avoid.
+    """
+    definitions: dict[str, str] = {}
+    for source in sources:
+        for item in _footnote_items(source):
+            parsed = _parse_note_definition(item)
+            if parsed is None:
+                continue
+            marker, text = parsed
+            if marker not in definitions or (not definitions[marker] and text):
+                definitions[marker] = text
+    return definitions
+
+
+def _row_footnote_definitions(rows: list[list[str]]) -> dict[str, str]:
+    found: dict[str, str] = {}
+    for row in rows:
+        cells = [_norm(cell) for cell in row if _norm(cell)]
+        if not cells:
+            continue
+        if len(cells) >= 2 and _NOTE_MARKER_ONLY.fullmatch(cells[0]):
+            content = " ".join(cells[1:])
+            if re.search(r"[A-Za-z]", content):
+                parsed = _parse_note_definition(f"{cells[0]} {content}")
+                if parsed and parsed[1]:
+                    found.setdefault(parsed[0], parsed[1])
+            continue
+        parsed = _parse_note_definition(cells[0])
+        if parsed and parsed[1] and (len(cells) == 1 or not _NOTE_MARKER_ONLY.fullmatch(cells[0])):
+            # A single-cell note or a row whose first cell carries "(a) text".
+            if parsed[1] not in _NOTE_EMPTY:
+                found.setdefault(parsed[0], parsed[1])
+    return found
+
+
+def footnote_definitions_from_rows(rows: list[list[str]]) -> dict[str, str]:
+    """Public wrapper for footnote definitions printed inside table rows."""
+    return _row_footnote_definitions(rows)
+
+
+def assess_footnotes(markers: Iterable[str], definitions: Mapping[str, str]
+                     ) -> tuple[list[dict[str, str]], list[str], str, bool, str | None]:
+    """Resolve markers on one cell and decide whether they support an unqualified answer.
+
+    Returns ``(content, missing, status, interpretation_supported, reason)``. Missing content and
+    material or potentially material qualifiers are fail-closed; neutral content is retained on
+    the evidence and the answer may proceed.
+    """
+    refs: list[str] = []
+    for marker in markers:
+        normalised = _normalise_marker(marker)
+        if normalised and normalised not in refs:
+            refs.append(normalised)
+    if not refs:
+        return [], [], "none", True, None
+    content: list[dict[str, str]] = []
+    missing: list[str] = []
+    for marker in refs:
+        text = _norm(str(definitions.get(marker) or ""))
+        if not text or text.lower() in _NOTE_EMPTY:
+            missing.append(marker)
+        else:
+            content.append({"marker": marker, "text": text})
+    if missing:
+        return content, missing, "unresolved", False, "footnote_unresolved"
+    for entry in content:
+        text = _norm(entry["text"])
+        if _NOTE_POINTER.fullmatch(text) and text:
+            return content, [], "unresolved", False, "footnote_unresolved"
+    for entry in content:
+        checked = _NOTE_SAFE.sub(" ", entry["text"])
+        if _NOTE_SCOPE.search(checked):
+            return content, [], "qualified", False, "footnote_scope_change"
+    for entry in content:
+        checked = _NOTE_SAFE.sub(" ", entry["text"])
+        if _NOTE_QUALIFIER.search(checked):
+            return content, [], "qualified", False, "footnote_qualification"
+    return content, [], "resolved", True, None
 
 
 def _periods(header: str) -> list[str]:
@@ -159,7 +397,8 @@ def _periods(header: str) -> list[str]:
 
 def numeric_text_parses(raw: str) -> bool:
     """True when a cell holds a number (so a period question is meaningful for it)."""
-    value, _sign, reason = parse_number(split_footnote(raw)[0])
+    numeric, _markers = split_footnote_markers(raw)
+    value, _sign, reason = parse_number(numeric)
     return reason in {"parsed", "percent"} and value is not None
 
 
@@ -215,8 +454,10 @@ def extract_cells(
             footnotes_value = _json.loads(footnotes_value)
         except ValueError:
             footnotes_value = [footnotes_value]
+    if isinstance(footnotes_value, dict):
+        footnotes_value = [footnotes_value]
     if not isinstance(footnotes_value, list):
-        footnotes_value = []
+        footnotes_value = [footnotes_value] if footnotes_value else []
     if not isinstance(rows, list) or len(rows) < 2:
         return []
     header_rows: list[int] = []
@@ -240,6 +481,7 @@ def extract_cells(
                                                table.get("units") or "",
                                                *header_texts)
     body_start = max(header_rows) + 1
+    definitions = footnote_definitions(footnotes_value, _row_footnote_definitions(rows))
 
     # --- grid reconstruction -------------------------------------------------
     # SEC tables often put "$" in its own column and leave empty spacer columns between
@@ -299,7 +541,8 @@ def extract_cells(
             text = _norm(row[candidate]) if candidate < len(row) else ""
             if not text:
                 continue
-            _v, _s, candidate_reason = parse_number(split_footnote(text)[0])
+            numeric_candidate, _candidate_markers = split_footnote_markers(text)
+            _v, _s, candidate_reason = parse_number(numeric_candidate)
             if candidate_reason in {"parsed", "percent"}:
                 numeric_columns.append(candidate)
         row_periods = (printed_periods
@@ -338,8 +581,10 @@ def extract_cells(
             elif row_periods and column in numeric_columns:
                 geometry = "row_sequence"
                 periods = [row_periods[numeric_columns.index(column)]]
-            numeric_text, marker = split_footnote(raw)
+            numeric_text, markers = split_footnote_markers(raw)
             value, sign, reason = parse_number(numeric_text)
+            footnote_content, footnote_missing, footnote_status, supported, footnote_reason = (
+                assess_footnotes(markers, definitions))
             status, cell_reason = "verified", None
             if periods:
                 period = periods[0] if len(set(periods)) == 1 else None
@@ -372,7 +617,10 @@ def extract_cells(
                 period=period, currency=currency, unit="USD" if currency == "USD" else table.get("units"),
                 scale=scale if status == "verified" else None, sign_convention=sign,
                 raw=raw, value=str(value) if status == "verified" and value is not None else None,
-                footnotes=([*footnotes_value, marker] if marker else footnotes_value), status=status, reason=cell_reason,
+                footnotes=markers, footnote_content=footnote_content,
+                footnote_missing=footnote_missing, footnote_status=footnote_status,
+                interpretation_supported=supported, interpretation_reason=footnote_reason,
+                status=status, reason=cell_reason,
                 confidence="high" if status == "verified" else "low",
                 geometry=geometry if status == "verified" else "unresolved",
                 statement_title=table.get("statement_title"),
@@ -447,6 +695,8 @@ def cell_as_of(cell: Cell, cutoff: str) -> bool:
 
 
 __all__ = [
-    "Cell", "CONTRACT_VERSION", "classify_statement", "classify_table", "detect_scale", "parse_number",
-    "extract_cells", "cell_as_of", "split_footnote",
+    "Cell", "CONTRACT_VERSION", "assess_footnotes", "classify_statement", "classify_table",
+    "detect_scale", "footnote_definitions", "footnote_definitions_from_rows", "parse_number",
+    "extract_cells", "cell_as_of",
+    "split_footnote", "split_footnote_markers",
 ]

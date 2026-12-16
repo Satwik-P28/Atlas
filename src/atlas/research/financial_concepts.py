@@ -342,12 +342,9 @@ class Resolution:
     resolver_version: str = RESOLVER_VERSION
 
     def as_dict(self) -> dict[str, Any]:
-        return {
-            "status": self.status, "concept": self.concept, "period": self.period,
-            "reason": self.reason, "candidates": self.candidates, "vintage": self.vintage,
-            "score": round(self.score, 3), "resolver_version": self.resolver_version,
-            "xbrl_status": self.xbrl_status,
-            "cell": None if self.cell is None else {
+        cell_payload: dict[str, Any] | None = None
+        if self.cell is not None:
+            cell_payload = {
                 "cell_id": self.cell.cell_id, "row_label": self.cell.row_label,
                 "column_label": self.cell.column_label, "raw": self.cell.raw,
                 "value": self.cell.value, "period": self.cell.period,
@@ -356,7 +353,21 @@ class Resolution:
                 "table_id": self.cell.table_id, "row": self.cell.row,
                 "column": self.cell.column, "section_path": self.cell.section_path,
                 "source_sha256": self.cell.source_sha256,
-            },
+            }
+            if self.cell.footnotes:
+                cell_payload.update({
+                    "footnotes": list(self.cell.footnotes),
+                    "footnote_content": [dict(entry) for entry in self.cell.footnote_content],
+                    "footnote_status": self.cell.footnote_status,
+                    "interpretation_supported": self.cell.interpretation_supported,
+                    "interpretation_reason": self.cell.interpretation_reason,
+                })
+        return {
+            "status": self.status, "concept": self.concept, "period": self.period,
+            "reason": self.reason, "candidates": self.candidates, "vintage": self.vintage,
+            "score": round(self.score, 3), "resolver_version": self.resolver_version,
+            "xbrl_status": self.xbrl_status,
+            "cell": cell_payload,
         }
 
 
@@ -615,6 +626,12 @@ class ResolvedFinancialInput:
     rights: str | None
     resolver_version: str
     rationale: str
+    footnotes: tuple[str, ...] = ()
+    footnote_content: tuple[dict[str, str], ...] = ()
+    footnote_missing: tuple[str, ...] = ()
+    footnote_status: str = "none"
+    interpretation_supported: bool = True
+    interpretation_reason: str | None = None
 
 
 def bind(resolution: "Resolution", issuer_id: str, concept: str) -> ResolvedFinancialInput | None:
@@ -625,6 +642,9 @@ def bind(resolution: "Resolution", issuer_id: str, concept: str) -> ResolvedFina
     rationale = (f"label match score {resolution.score:.2f}; "
                  f"statement={cell.statement_family}/{cell.entity_scope}; "
                  f"period={cell.period}; scale={cell.scale}")
+    if cell.footnotes:
+        rationale += (f"; footnote_refs={','.join(cell.footnotes)}"
+                      f"; footnote_status={cell.footnote_status}")
     return ResolvedFinancialInput(
         issuer_id=issuer_id, concept=concept, document_id=cell.document_id,
         accession=cell.accession, table_id=cell.table_id, unit_id=cell.unit_id,
@@ -635,7 +655,13 @@ def bind(resolution: "Resolution", issuer_id: str, concept: str) -> ResolvedFina
         statement_family=cell.statement_family, entity_scope=cell.entity_scope,
         availability_time=cell.availability_time,
         availability_precision=cell.availability_precision, rights=cell.rights,
-        resolver_version=RESOLVER_VERSION, rationale=rationale)
+        resolver_version=RESOLVER_VERSION, rationale=rationale,
+        footnotes=tuple(cell.footnotes),
+        footnote_content=tuple(dict(entry) for entry in cell.footnote_content),
+        footnote_missing=tuple(cell.footnote_missing),
+        footnote_status=cell.footnote_status,
+        interpretation_supported=cell.interpretation_supported,
+        interpretation_reason=cell.interpretation_reason)
 
 
 __all__ += ["ResolvedFinancialInput", "bind"]

@@ -30,8 +30,12 @@ limitation that it is not a quoted filing number.
 
 Refusals use closed reason codes (`metric_not_found`, `metric_ambiguous`, `missing_input`,
 `unit_mismatch`, `period_mismatch`, `zero_denominator`, `no_verified_cells`, `future_evidence`,
-...). Cells whose document was not available at the requested cutoff are filtered before
-matching, so a numerically correct answer from future evidence cannot be produced.
+`footnote_unresolved`, `footnote_qualification`, `footnote_scope_change`, ...). Cells whose
+document was not available at the requested cutoff are filtered before matching, so a
+numerically correct answer from future evidence cannot be produced. Recognised trailing footnote
+markers are separated from the number for parsing and verification while the original printed
+text and marker stay in the evidence; a missing or qualifying footnote refuses the answer rather
+than issuing an unqualified one.
 
 ## Not implemented
 

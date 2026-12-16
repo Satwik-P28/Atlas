@@ -21,6 +21,19 @@ VERIFIER_VERSION = "9.6.4"
 
 _RAW = re.compile(r"^\s*(?P<open>\()?\s*(?P<sign>[-+])?\s*\$?\s*(?P<body>\d[\d,]*(?:\.\d+)?)\s*%?\s*\)?\s*$")
 _DASHES = {"", "-", "--", "—", "–", "n/a", "na", "nm"}
+# Independent copy of the printed footnote-marker grammar. Only these short markers may be
+# separated from a value; any other trailing word is malformed evidence and is refused.
+_MARKER = r"(?:\(\s*(?:[a-z]{1,2}|\d{1,2})\s*\)|[*\u2020\u2021]+)"
+_FOOTNOTE_SUFFIX = re.compile(rf"^(?P<numeric>.+?)(?P<suffix>(?:\s*[,;]?\s*{_MARKER})+)\s*$",
+                              re.IGNORECASE)
+
+
+def _strip_footnote_markers(text: str) -> str:
+    match = _FOOTNOTE_SUFFIX.match(text)
+    if not match:
+        return text
+    numeric = match.group("numeric").strip()
+    return numeric or text
 
 
 class VerificationError(ValueError):
@@ -32,6 +45,7 @@ def parse_raw(text: str) -> Fraction:
     if text is None:
         raise VerificationError("missing cell text")
     cleaned = str(text).strip()
+    cleaned = _strip_footnote_markers(cleaned)
     if cleaned.lower() in _DASHES:
         raise VerificationError(f"not a numeric value: {text!r}")
     match = _RAW.match(cleaned)
@@ -99,6 +113,10 @@ REFERENCE_VECTORS = [
     ("lookup", ["(234)"], "-234"),
     ("lookup", ["-50"], "-50"),
     ("lookup", ["12.5%"], "12.5"),
+    ("lookup", ["21,690 (a)"], "21690"),
+    ("lookup", ["(21,690) (a)"], "-21690"),
+    ("lookup", ["1,234.56 (a)"], "1234.56"),
+    ("lookup", ["21,690 (a)(b)"], "21690"),
     ("percentage_change", ["1,234", "1,100"], "12.1818181818"),
     ("percentage_change", ["100", "100"], "0"),
     ("ratio", ["2,500", "1,234"], "2.0259319287"),
@@ -111,6 +129,8 @@ REFUSAL_VECTORS = [
     ("lookup", ["-"]),
     ("lookup", [""]),
     ("lookup", ["1,2x4"]),
+    ("lookup", ["21,690 (unaudited)"]),
+    ("lookup", ["21,690 (a"]),
     ("percentage_change", ["100", "0"]),
     ("ratio", ["1", "0"]),
     ("margin", ["1", "0"]),

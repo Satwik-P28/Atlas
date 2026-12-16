@@ -31,7 +31,16 @@ Anything else is `unresolved` with a reason: `dash_not_zero`, `empty_cell`, `unp
 * Adjacent columns are never merged into one period; two periods in one header leave the cell
   unresolved.
 * A trailing footnote marker (`(a)`, `(1)`, `*`, `†`) is stripped for parsing but recorded in
-  `footnotes`; the value is still traceable to the raw text.
+  `footnotes` as a reference; the original raw text (marker included) is never rewritten.
+* Multiple trailing markers (`21,690 (a)(b)`) are all preserved in order. Only the recognised
+  short marker grammar is separated: `(unaudited)`, `(1,234)` or trailing junk remain part of
+  the text and the cell stays `unparseable` instead of being partially parsed.
+* `footnote_content` carries only definitions whose marker matches this cell; a note attached to
+  a different cell is not associated with it. A missing definition leaves
+  `footnote_status = unresolved` and `interpretation_supported = false` rather than fabricating
+  text. Material or potentially material qualifiers (scope, basis, estimates, restatements,
+  exclusions and similar wording) leave `footnote_status = qualified` and block an unqualified
+  answer in the runtime answer path.
 * When the stored extractor drops an empty row-label header cell, the header is realigned only
   if it is short by a leading label; other shape mismatches stay unresolved.
 

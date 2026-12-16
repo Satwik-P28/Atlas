@@ -30,7 +30,14 @@ from .financial_verification import (
     parse_raw,
     round_half_up,
 )
-from .table_cells import Cell, extract_cells
+from .table_cells import (
+    Cell,
+    assess_footnotes,
+    extract_cells,
+    footnote_definitions,
+    footnote_definitions_from_rows,
+    split_footnote_markers,
+)
 
 ENGINE_VERSION = "10.1.0"
 OPERATOR_VERSION = COMPILER_VERSION
@@ -53,6 +60,11 @@ ABSTENTION_REASONS = {
     "scope_mismatch",
     "definitional_ambiguity",
     "statement_scope_unresolved",
+    # A footnote reference is part of the evidence contract, not decoration. A missing note or
+    # a note that can change the amount's scope/basis blocks an unqualified answer.
+    "footnote_unresolved",
+    "footnote_qualification",
+    "footnote_scope_change",
 }
 #: Reporting scopes a consolidated arithmetic answer may never use as an operand.
 NON_CONSOLIDATED_SCOPES = frozenset({"segment", "parent", "subsidiary", "consolidating_member"})
@@ -198,7 +210,7 @@ class FinancialAnswerEngine:
         if not available or available > cutoff:
             problems.append("future_evidence")
         table = self.db.query_one(
-            "SELECT sha256, unit_id, rows_json FROM knowledge_table WHERE table_id = ?",
+            "SELECT sha256, unit_id, rows_json, footnotes FROM knowledge_table WHERE table_id = ?",
             (binding.table_id,))
         if table is None:
             problems.append("table_missing")
@@ -216,6 +228,28 @@ class FinancialAnswerEngine:
             printed = set(re.findall(r"(?:19|20)\d{2}", table["rows_json"] or ""))
             if not binding.period or binding.period not in printed:
                 problems.append("period_mismatch")
+            # Revalidate footnote references and content from the stored table, not from the
+            # binding's own claims. A binding that drops its footnote evidence must not answer.
+            definitions = footnote_definitions(table["footnotes"],
+                                               footnote_definitions_from_rows(rows))
+            raw_markers = split_footnote_markers(binding.raw)[1]
+            content, _missing, footnote_status, supported, footnote_reason = assess_footnotes(
+                raw_markers, definitions)
+            binding_refs = list(getattr(binding, "footnotes", ()) or ())
+            binding_content = [dict(entry) for entry in
+                               (getattr(binding, "footnote_content", ()) or ())]
+            if binding_refs != raw_markers:
+                problems.append("footnote_references_mismatch")
+            if binding_content != content:
+                problems.append("footnote_content_mismatch")
+            if raw_markers:
+                if footnote_status == "unresolved":
+                    problems.append("footnote_unresolved")
+                elif footnote_status == "qualified":
+                    problems.append(footnote_reason or "footnote_qualification")
+                if (getattr(binding, "interpretation_supported", True) is not supported
+                        or getattr(binding, "footnote_status", "none") != footnote_status):
+                    problems.append("footnote_interpretation_mismatch")
         try:
             unit = self.engine.unit(binding.unit_id)
         except Exception:  # noqa: BLE001
@@ -229,11 +263,17 @@ class FinancialAnswerEngine:
             # A SHA field is not verification: recompute from stored bytes.
             if not stored or stored != digest:
                 problems.append("unit_hash_mismatch")
-        if binding.value is None or _decimal(binding.value) != parse_raw(binding.raw):
+        parsed_value = None
+        try:
+            parsed_value = parse_raw(binding.raw)
+        except (VerificationError, ValueError):
+            problems.append("value_does_not_match_raw")
+        if (binding.value is None or parsed_value is None
+                or _decimal(binding.value) != parsed_value):
             problems.append("value_does_not_match_raw")
         if binding.scale is None:
             problems.append("scale_unknown")
-        return problems
+        return sorted(set(problems))
 
     def cell_from_binding(self, binding: Any) -> Cell:
         return Cell(
@@ -244,7 +284,14 @@ class FinancialAnswerEngine:
             column_label=binding.column_label, period=binding.period,
             currency=binding.currency, unit=binding.currency, scale=binding.scale,
             sign_convention="plain", raw=binding.raw, value=binding.value,
-            footnotes=[], status="verified", reason=None, extraction_method="binding",
+            footnotes=list(getattr(binding, "footnotes", ()) or ()),
+            footnote_content=[dict(entry) for entry in
+                              (getattr(binding, "footnote_content", ()) or ())],
+            footnote_missing=list(getattr(binding, "footnote_missing", ()) or ()),
+            footnote_status=getattr(binding, "footnote_status", "none"),
+            interpretation_supported=getattr(binding, "interpretation_supported", True),
+            interpretation_reason=getattr(binding, "interpretation_reason", None),
+            status="verified", reason=None, extraction_method="binding",
             confidence="high", source_sha256=binding.source_table_sha256,
             availability_time=binding.availability_time,
             availability_precision=binding.availability_precision, rights=binding.rights,
@@ -281,6 +328,24 @@ class FinancialAnswerEngine:
         for binding in bindings:
             problems.extend(self.validate_binding(binding, cutoff))
         if problems:
+            footnote_reason = next((reason for reason in
+                                    ("footnote_scope_change", "footnote_qualification",
+                                     "footnote_unresolved")
+                                    if reason in problems), None)
+            if footnote_reason:
+                footnote_context = [{
+                    "cell_id": binding.cell_id,
+                    "raw": binding.raw,
+                    "footnote_references": list(getattr(binding, "footnotes", ()) or ()),
+                    "footnote_content": [dict(entry) for entry in
+                                         (getattr(binding, "footnote_content", ()) or ())],
+                    "footnote_status": getattr(binding, "footnote_status", None),
+                    "interpretation_supported": getattr(binding, "interpretation_supported", None),
+                } for binding in bindings
+                    if list(getattr(binding, "footnotes", ()) or ())
+                    or split_footnote_markers(binding.raw)[1]]
+                return self._refuse(footnote_reason, problems=sorted(set(problems)),
+                                    footnotes=footnote_context)
             return self._refuse("input_unverified", problems=sorted(set(problems)))
         cells = [self.cell_from_binding(binding) for binding in bindings]
         if operator == "lookup":
@@ -477,10 +542,39 @@ class FinancialAnswerEngine:
             return self._refuse("period_mismatch", detail="an operand has no explicit period")
         return None
 
+    def _footnote_refusal(self, cells: list[Cell]) -> dict[str, Any] | None:
+        """Fail closed when a depended-on value has an unresolved or qualifying footnote."""
+        for cell in cells:
+            references = list(cell.footnotes) or split_footnote_markers(cell.raw)[1]
+            if not references:
+                continue
+            content_markers = {str(entry.get("marker")) for entry in cell.footnote_content}
+            resolved = (cell.footnote_status == "resolved" and cell.interpretation_supported
+                        and set(references) <= content_markers)
+            if resolved:
+                continue
+            reason = (cell.interpretation_reason
+                      if cell.interpretation_reason in {"footnote_unresolved",
+                                                       "footnote_qualification",
+                                                       "footnote_scope_change"}
+                      else ("footnote_scope_change" if cell.footnote_status == "qualified"
+                            else "footnote_unresolved"))
+            return self._refuse(reason, cell_id=cell.cell_id,
+                                footnote_references=references,
+                                footnote_content=[dict(entry) for entry in cell.footnote_content],
+                                footnote_status=cell.footnote_status,
+                                interpretation_supported=cell.interpretation_supported,
+                                detail=(cell.interpretation_reason
+                                        or "footnote qualifier is not resolved for this evidence"))
+        return None
+
     def _run(self, *, operator: str, name: str, formula: str, answer_type: str, metric: str,
              period: str, cells: list[Cell], inputs: list[dict[str, Any]],
              nodes: list[dict[str, Any]], output: str, values: dict[str, Any],
              raw_values: list[str], limitations: list[str]) -> dict[str, Any]:
+        footnote_refusal = self._footnote_refusal(cells)
+        if footnote_refusal is not None:
+            return footnote_refusal
         # Scale/currency consistency before any arithmetic (beyond pairwise checks above).
         scales = {cell.scale for cell in cells}
         currencies = {cell.currency for cell in cells}
@@ -520,6 +614,22 @@ class FinancialAnswerEngine:
         # it was printed, how it was verified and what would make it wrong. A citation is
         # necessary but not sufficient; ``verification_stages`` keeps retrieval, selection,
         # numerical recomputation and final validity as separate claims.
+        annotated = any(cell.footnotes for cell in cells)
+        rows_payload: list[dict[str, Any]] = []
+        for cell in cells:
+            row_payload: dict[str, Any] = {
+                "label": cell.row_label, "index": cell.row,
+                "printed_value": cell.raw, "column_header": cell.column_label,
+                "period": cell.period,
+            }
+            if cell.footnotes:
+                row_payload.update({
+                    "footnote_references": list(cell.footnotes),
+                    "footnote_content": [dict(entry) for entry in cell.footnote_content],
+                    "footnote_status": cell.footnote_status,
+                    "interpretation_supported": cell.interpretation_supported,
+                })
+            rows_payload.append(row_payload)
         evidence = {
             "requested_concept": metric,
             "resolved_concepts": [getattr(cell, "concept", None) for cell in cells]
@@ -532,9 +642,7 @@ class FinancialAnswerEngine:
             "statement": [{"family": cell.statement_family, "scope": cell.entity_scope,
                            "title": cell.statement_title, "table_id": cell.table_id}
                           for cell in cells],
-            "rows": [{"label": cell.row_label, "index": cell.row,
-                       "printed_value": cell.raw, "column_header": cell.column_label,
-                       "period": cell.period} for cell in cells],
+            "rows": rows_payload,
             "scale": cells[0].scale,
             "currency": cells[0].currency,
             "document_sha256": [getattr(cell, "document_sha256", "") for cell in cells],
@@ -543,6 +651,14 @@ class FinancialAnswerEngine:
                            "operands": [cell.raw for cell in cells]} if nodes else None,
             "limitations": limitations,
         }
+        if annotated:
+            evidence["footnotes"] = [
+                {"cell_id": cell.cell_id, "printed_value": cell.raw,
+                 "references": list(cell.footnotes),
+                 "content": [dict(entry) for entry in cell.footnote_content],
+                 "status": cell.footnote_status,
+                 "interpretation_supported": cell.interpretation_supported}
+                for cell in cells if cell.footnotes]
         stages = {
             "source_retrieval": "verified_cells_from_archived_document",
             "semantic_selection": "resolved_concept_and_row",
@@ -583,6 +699,8 @@ class FinancialAnswerEngine:
                 "verifier_version": "9.6.4",
                 "rounding_policy": _ROUNDING_POLICY,
                 "display_places": places,
+                **(({"footnote_handling": "markers_preserved_raw_numeric_excludes_recognized_markers"})
+                   if annotated else {}),
             },
             "fec": {
                 "compiler_version": fec["compiler_version"],
@@ -592,7 +710,11 @@ class FinancialAnswerEngine:
                 "plan": fec["spec"],
                 "trace": fec["trace"],
             },
-            "limitations": limitations + [
+            "limitations": limitations + ([
+                "Footnote markers are preserved in the printed evidence; the parsed numeric value "
+                "excludes only recognised markers. Footnote qualification was checked separately "
+                "and is not an arithmetic claim.",
+            ] if annotated else []) + [
                 "Computed values are never presented as quoted filings; the source cells are the "
                 "authoritative statement.",
                 "Display rounding is applied only after exact verification; intermediates stay exact.",
@@ -605,7 +727,7 @@ class FinancialAnswerEngine:
             unit = self.engine.unit(cell.unit_id)
         except Exception:  # noqa: BLE001 - a missing passage is a validation failure
             unit = None
-        return {
+        payload = {
             "cell_id": cell.cell_id, "unit_id": cell.unit_id, "table_id": cell.table_id,
             "document_id": cell.document_id, "accession": cell.accession,
             "section_path": cell.section_path, "row": cell.row, "column": cell.column,
@@ -619,6 +741,15 @@ class FinancialAnswerEngine:
             "availability_precision": cell.availability_precision,
             "rights": cell.rights,
         }
+        if cell.footnotes:
+            payload.update({
+                "footnotes": list(cell.footnotes),
+                "footnote_content": [dict(entry) for entry in cell.footnote_content],
+                "footnote_status": cell.footnote_status,
+                "interpretation_supported": cell.interpretation_supported,
+                "interpretation_reason": cell.interpretation_reason,
+            })
+        return payload
 
     def _refuse(self, reason: str, **context: Any) -> dict[str, Any]:
         assert reason in ABSTENTION_REASONS, reason
@@ -687,7 +818,10 @@ def _statement_context(units: dict[str, dict], table: dict) -> dict[str, Any]:
         "$ in millions", "$ in thousands", "usd in millions",
     )
     if not table.get("units"):
-        for block in blocks[:5]:
+        # Search the surrounding prose first. The table's own body is only a fallback, and
+        # footnote rows are removed from it: a footnote inside the table that says "in
+        # millions" describes that footnote, not necessarily the statement scale.
+        for block in blocks[1:]:
             body = str(block.get("body") or "")
             heading = str(block.get("heading") or "")
             # Prefer the text that actually carries the scale phrase. Headings are often the
@@ -699,6 +833,14 @@ def _statement_context(units: dict[str, dict], table: dict) -> dict[str, Any]:
                     break
             if scale_hint:
                 break
+        if not scale_hint and current:
+            body = str(current.get("body") or "")
+            kept = [line for line in body.splitlines()
+                    if not re.match(r"^\s*(?:note\s+\w+|\([a-z]{1,2}\)|\(\d{1,2}\)|"
+                                    r"[*\u2020\u2021]+)\s*(?:\||$)", line, re.IGNORECASE)]
+            candidate = "\n".join(kept)
+            if any(pattern in candidate.lower() for pattern in scale_patterns):
+                scale_hint = candidate[:200]
     caption = str(table.get("caption") or "").lower()
     caption_has_scale = any(word in caption for word in ("million", "thousand", "billion"))
     units_value = table.get("units") or (None if caption_has_scale else scale_hint)

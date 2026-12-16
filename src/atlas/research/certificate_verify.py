@@ -92,11 +92,33 @@ class VerificationError(ValueError):
 _RAW = re.compile(
     r"^(?P<open>\()?\s*(?P<sign>[-+])?\s*\$?\s*(?P<body>\d[\d,]*(?:\.\d+)?)\s*%?\s*\)?$")
 _NON_NUMERIC = {"", "-", "--", "—", "–", "n/a", "na", "nm", "*"}
+_FOOTNOTE_MARKER = r"(?:\(\s*(?:[a-z]{1,2}|\d{1,2})\s*\)|[*\u2020\u2021]+)"
+_FOOTNOTE_SUFFIX = re.compile(
+    rf"^(?P<numeric>.+?)(?P<suffix>(?:\s*[,;]?\s*{_FOOTNOTE_MARKER})+)\s*$", re.IGNORECASE)
+_FOOTNOTE_TOKEN = re.compile(r"\(\s*([a-z]{1,2}|\d{1,2})\s*\)|([*\u2020\u2021]+)",
+                             re.IGNORECASE)
+
+
+def _split_printed_footnotes(text: str) -> tuple[str, list[str]]:
+    match = _FOOTNOTE_SUFFIX.match(text)
+    if not match:
+        return text, []
+    numeric = match.group("numeric").strip()
+    if not numeric:
+        return text, []
+    markers: list[str] = []
+    for token in _FOOTNOTE_TOKEN.finditer(match.group("suffix")):
+        marker = token.group(1) or token.group(2) or ""
+        marker = marker.lower() if token.group(1) else marker
+        if marker and marker not in markers:
+            markers.append(marker)
+    return (numeric, markers) if markers else (text, [])
 
 
 def parse_printed(text: Any) -> Fraction:
     """Parse one printed filing value. Parentheses are negative; a dash is never zero."""
     cleaned = "" if text is None else str(text).strip()
+    cleaned, _markers = _split_printed_footnotes(cleaned)
     if cleaned.lower() in _NON_NUMERIC:
         raise VerificationError(f"not a numeric value: {text!r}")
     match = _RAW.match(cleaned)
@@ -249,7 +271,7 @@ def build_source_manifest(db: Any, bindings: list[Any], *,
         if any((cell["table_sha256"], cell["row"], cell["column"]) == key
                for cell in entry["cells"]):
             continue
-        entry["cells"].append({
+        cell_record = {
             "table_sha256": table["sha256"],
             "row": int(binding.row),
             "column": int(binding.column),
@@ -263,7 +285,18 @@ def build_source_manifest(db: Any, bindings: list[Any], *,
             "concept": binding.concept,
             "statement_family": binding.statement_family,
             "availability_time": binding.availability_time or document["availability_time"],
-        })
+        }
+        footnote_refs = [str(marker) for marker in (getattr(binding, "footnotes", ()) or ())]
+        if footnote_refs:
+            cell_record.update({
+                "footnotes": footnote_refs,
+                "footnote_content": [dict(entry) for entry in
+                                     (getattr(binding, "footnote_content", ()) or ())],
+                "footnote_status": getattr(binding, "footnote_status", None),
+                "interpretation_supported": getattr(binding, "interpretation_supported", None),
+                "interpretation_reason": getattr(binding, "interpretation_reason", None),
+            })
+        entry["cells"].append(cell_record)
     return {
         "schema": MANIFEST_SCHEMA,
         "generated_at": generated_at,
@@ -496,6 +529,42 @@ def verify_payload(payload: Mapping[str, Any], *, evidence: TrustedEvidence | No
                       f"input scales {sorted(str(scale) for scale in scales)} must agree"):
         return report.as_dict()
 
+    # Footnote annotations are part of the evidence contract. A certificate may not strip a
+    # marker from raw text, drop its references/content, or present an unresolved qualifier as
+    # an answered value. The numeric recomputation below excludes only recognised markers.
+    lone_footnote_marks = []
+    for index, binding in enumerate(bindings):
+        raw_text = str(binding.get("raw") or "")
+        _numeric, raw_markers = _split_printed_footnotes(raw_text)
+        if raw_markers:
+            lone_footnote_marks.append(True)
+            declared = binding.get("footnotes")
+            declared_markers = ([str(marker).lower() for marker in declared]
+                                if isinstance(declared, list) else [])
+            if not report.add(f"footnote_references_{index}",
+                              declared_markers == raw_markers,
+                              f"printed markers {raw_markers!r}, certificate claims {declared!r}"):
+                return report.as_dict()
+            content = binding.get("footnote_content")
+            content_ok = isinstance(content, list) and all(isinstance(item, Mapping) for item in content)
+            if content_ok:
+                content_markers = {str(item.get("marker")) for item in content}
+                content_ok = (set(raw_markers) <= content_markers and
+                              all(str(item.get("text") or "").strip() for item in content))
+            if not report.add(f"footnote_content_{index}", content_ok,
+                              "footnote references lack associated content"):
+                return report.as_dict()
+            if not report.add(f"footnote_interpretation_supported_{index}",
+                              binding.get("footnote_status") == "resolved" and
+                              binding.get("interpretation_supported") is True,
+                              f"footnote status {binding.get('footnote_status')!r}, "
+                              f"supported {binding.get('interpretation_supported')!r}"):
+                return report.as_dict()
+        elif binding.get("footnotes"):
+            report.add(f"footnote_references_{index}", False,
+                       "certificate carries footnote references but raw text prints no marker")
+            return report.as_dict()
+
     # Arithmetic over the inputs the certificate carries.
     raws = [str(binding.get("raw") or "") for binding in bindings]
     try:
@@ -654,6 +723,18 @@ def verify_payload(payload: Mapping[str, Any], *, evidence: TrustedEvidence | No
 
     # Period meaning is not certified from a header that does not print the claimed period.
     report.semantic_status = period_assignment(bindings)
+    if any(lone_footnote_marks):
+        report.semantic_status["footnote_qualification"] = {
+            "status": "supported_with_markers_preserved",
+            "detail": ("Footnote markers remain in the printed raw values; numeric parsing "
+                       "excludes only recognised markers. Footnote content is carried from "
+                       "ingestion metadata and its qualification was checked by Atlas's "
+                       "fail-closed rules before answering."),
+        }
+        report.limitations.append(
+            "Footnote scope: markers and associated note text are preserved as evidence. "
+            "Verification authenticates the printed cell and arithmetic; it does not "
+            "independently establish the economic intent or materiality of a footnote.")
     if report.semantic_status["period_assignment"] == "unresolved":
         conflicts = [detail for detail in report.semantic_status["details"]
                      if detail["state"] == "conflict"]
@@ -767,6 +848,8 @@ def verify_payload(payload: Mapping[str, Any], *, evidence: TrustedEvidence | No
                     for cell in manifest_entry.get("cells", [])}
     semantic_fields = ("raw", "value", "row_label", "column_label", "period", "scale", "currency",
                        "concept", "statement_family", "availability_time")
+    footnote_fields = ("footnotes", "footnote_content", "footnote_status",
+                       "interpretation_supported", "interpretation_reason")
     for index, binding in enumerate(bindings):
         key = (binding.get("source_table_sha256"), int(binding.get("row")),
                int(binding.get("column")))
@@ -775,7 +858,9 @@ def verify_payload(payload: Mapping[str, Any], *, evidence: TrustedEvidence | No
                           f"cell {key} is not pinned"):
             return report.as_dict()
         assert pinned is not None
-        for name in semantic_fields:
+        fields = list(semantic_fields) + [name for name in footnote_fields
+                                          if name in binding or name in pinned]
+        for name in fields:
             if not report.add(f"manifest_{name}_{index}",
                               _normalise(pinned.get(name)) == _normalise(binding.get(name)),
                               f"pinned {pinned.get(name)!r} claimed {binding.get(name)!r}"):
