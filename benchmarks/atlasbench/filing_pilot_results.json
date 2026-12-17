@@ -1,0 +1,50 @@
+{
+  "schema": "atlasbench.original_filing_pilot.v1",
+  "run_id": 47611215369,
+  "job_id": 145961091230,
+  "artifact_id": 15971756029,
+  "artifact_sha256": "b54803fb52d031277a7ec0778b8a9755e156fa2b3a112c26a100c8b8cdbbd785",
+  "code_commit": "05805eedafd5a22c80464ff3dda632c397118ef0",
+  "selection": "Up to two accession documents per issuer, hash-ranked from compatible inline filings in archived submission metadata; not a population probability sample",
+  "metadata": {
+    "groups": 607,
+    "matched": 472,
+    "missing": 135,
+    "conflicting": 0,
+    "by_issuer": {
+      "CAT": {
+        "groups": 120,
+        "matched": 116,
+        "missing": 4
+      },
+      "JPM": {
+        "groups": 139,
+        "matched": 17,
+        "missing": 122
+      },
+      "KO": {
+        "groups": 189,
+        "matched": 189,
+        "missing": 0
+      },
+      "XOM": {
+        "groups": 159,
+        "matched": 150,
+        "missing": 9
+      }
+    }
+  },
+  "documents_processed": 7,
+  "observations": {
+    "match": 136,
+    "mismatch": 0,
+    "unresolved": 0,
+    "ambiguous": 0
+  },
+  "limitations": [
+    "Original filing extraction is independent of the Company Facts label generator, not an independent human review.",
+    "Format-selected cohort; observations share documents and issuers.",
+    "No overall benchmark error estimate or population confidence interval justified.",
+    "No original filing bodies redistributed."
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "schema": "atlasbench.bulk_filing_audit.v1",
+  "run_id": 47612121460,
+  "artifact_id": 15971144646,
+  "artifact_sha256": "b65d9fe0f1d2e58e02c10c99635af4b9295842ce1676f20376174f0ef8cb88cd",
+  "sample": {
+    "seed": 2026120601,
+    "population_issuers": 680,
+    "population_tasks": 97433,
+    "issuers": 60,
+    "tasks": 60,
+    "scheme": "issuer uniform without replacement; one uniform task per selected issuer"
+  },
+  "counts": {
+    "match": 19,
+    "unresolved": 41,
+    "mismatch": 0
+  },
+  "unresolved_evidence_groups": {
+    "metadata_missing_or_noninline": 40,
+    "no_supported_numeric_fact": 1
+  },
+  "limitations": [
+    "Not a task-weighted estimate. Unresolved tasks cannot be treated as correct.",
+    "Original filing parser does not cover legacy standalone instances in this run.",
+    "Parser corroboration is not independent human review."
+  ],
+  "document_set_recheck": {
+    "run_id": 47612189239,
+    "observations": {
+      "match": 127,
+      "precision_resolved_match": 6
+    },
+    "previously_unresolved_IBM_resolved": 70,
+    "format_selected_cumulative_matches": 943
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "schema": "atlasbench.filing_expansion.v1",
+  "run_id": 47611380637,
+  "job_id": 145961609094,
+  "artifact_id": 15971123559,
+  "artifact_sha256": "0a4f668949f05a38f60139e0454c4d5cd832ab161a671a0d6284f0392a892557",
+  "code_commit": "fd5ce7d14b74266d465388cd57d5d935995a3c6c",
+  "selection": "16 disjoint issuers, up to three hash-ranked format-compatible accession documents per issuer; not a random population sample",
+  "documents_parsed": 45,
+  "issuers_parsed": 16,
+  "downloaded_bytes": 182723336,
+  "outcomes": {
+    "match": 731,
+    "unresolved": 70,
+    "ambiguous": 6,
+    "mismatch": 0
+  },
+  "failure_localization": {
+    "IBM": {
+      "unresolved": 70,
+      "documents": 3
+    },
+    "PFE": {
+      "ambiguous": 6,
+      "documents": 3,
+      "concept": "Assets"
+    }
+  },
+  "interpretation": "No numerical mismatch among uniquely resolved observations. Unresolved cases are not counted as correct. Precision-based resolution and broader CIK scheme support are hypotheses until the diagnostic rerun is verified."
+}
