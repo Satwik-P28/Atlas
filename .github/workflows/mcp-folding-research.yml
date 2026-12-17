@@ -1,0 +1,67 @@
+name: MCP folding research
+on:
+  pull_request:
+    paths:
+      - 'experiments/mcp_folding/**'
+      - '.github/workflows/mcp-folding-research.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  archived:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node experiments/mcp_folding/benchmark.mjs artifacts/phase11_1/mcp_standalone.json archived-results.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: archived-folding-results
+          path: archived-results.json
+  live-demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: python -m pip install .
+      - run: python experiments/mcp_folding/capture.py --output "${RUNNER_TEMP}/atlas-wire.json"
+      - run: node experiments/mcp_folding/benchmark.mjs "${RUNNER_TEMP}/atlas-wire.json" live-results.json
+      - run: node experiments/mcp_folding/selective.mjs "${RUNNER_TEMP}/atlas-wire.json" selective-results.json
+      - run: node experiments/mcp_folding/trusted_selective.mjs "${RUNNER_TEMP}/atlas-wire.json" trusted-selective-results.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-demo-folding-results
+          path: |
+            live-results.json
+            selective-results.json
+            trusted-selective-results.json
+
+  external-traces:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Download pinned CC BY 4.0 trace corpus
+        run: |
+          curl --fail --location --retry 2 --max-time 300 --max-filesize 400000000 -o "${RUNNER_TEMP}/external-traces.jsonl" 'https://huggingface.co/datasets/anonsubmitter/DynamicMCPBench/resolve/482924e808cc122a42fcadad54c0d963cbb55fdd/traces.jsonl'
+          echo "fe3a75eb061a77ddcf6da92d334fbb4262e698a14a49ba7084cc6343fb18b081  ${RUNNER_TEMP}/external-traces.jsonl" | sha256sum -c -
+      - run: node --max-old-space-size=4096 experiments/mcp_folding/external.mjs "${RUNNER_TEMP}/external-traces.jsonl" external-results.json
+      - run: node --max-old-space-size=4096 experiments/mcp_folding/external_formats.mjs "${RUNNER_TEMP}/external-traces.jsonl" external-formats-results.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: external-trace-folding-results
+          path: |
+            external-results.json
+            external-formats-results.json
