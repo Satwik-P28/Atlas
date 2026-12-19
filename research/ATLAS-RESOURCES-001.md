@@ -3,12 +3,12 @@
 **Date checked:** 2026-12-19 (all URLs below were opened on this date unless a page shows its own date).
 **Directive context:** "Atlas: Product, Research and Open-Source Adoption Directive" (2026-12-18), Phase 6.
 **Scope:** Research only. No application was submitted. No program was contacted. No benefit was accepted. No money was spent. No eligibility is represented.
-**Deliverable status:** Untracked working report in this workspace. Not committed.
+**Deliverable status:** **UNREVIEWED DRAFT.** Published in draft PR #93 (`Satwik-P28/Atlas`, branch `atlas-resources-001-report`). No application, contact, commitment or spend.
 
 ## 0. Rules used for this report
 
 - Only official program pages, official terms pages, official help centers and official company blogs are used as sources. Third-party pages were used only to locate an official page and are marked when mentioned.
-- A program is called **live** only when its official page shows an open application or open access path on the checked date. Programs without a current official confirmation are placed in Section 7 ("Cannot confirm / closed / not for individuals").
+- A program is called **live** only when its official page shows an open application or open access path on the checked date. Programs without a current official confirmation are placed in Section 8 ("Cannot confirm / closed / not for individuals").
 - "Not stated" means the official sources checked do not answer the question. It does not mean "no".
 - Items marked **UNVERIFIED** were not confirmed from a primary source.
 - This report is not legal, tax or immigration advice.
@@ -207,11 +207,11 @@
 - **Official URL:** https://cloud.google.com/startup — **AI track:** https://cloud.google.com/startup/ai — **Apply:** https://cloud.google.com/startup/apply
 - **Sponsor:** Google Cloud.
 - **Status and date checked:** Live (2026-12-19).
-- **Eligibility:** Startups, not individuals. Early-stage / pre-funded builders and new Google Cloud customers; Pre-Seed to Series A; Scale-track criteria include VC funding, founded within last 5 years (AI track page says within last 10 years), not more than $5,000 in prior Google Cloud credits, using/planning to use Gemini/Vertex AI; eligibility at Google's discretion.
-- **Benefit:** Up to **$350,000** in Google Cloud credits over two years (AI startups), credits for frontier models like Gemini/Gemma; Google Skills training; 12 months Google Workspace Business Plus; monthly Google Maps Platform credits; Startup Success Manager/technical support at higher tiers.
-- **Application requirements and process:** Online application; company and funding details required; program criteria and documents reviewed by Google.
-- **Restrictions on use:** Credits cover eligible Google Cloud services; year 2 credits conditional (20% match up to additional $100k); startup/revenue/funding conditions; discretion.
-- **Legal entity / incorporation / revenue:** Yes — a startup company; funding stage matters; self-funded "pre-funded" stage exists but it is still a startup/product company track.
+- **Eligibility:** Startups, not individuals; tiers: **Start** (up to $2,000, working MVP, 24-month age limit), **Scale** (up to $200,000, VC-funded Pre-Seed to Series A, 5-year age limit per main benefits page; main FAQ says 3–5 years depending on tier), **Scale AI** (up to $350,000, VC-funded AI startups founded within last 5 years; Pre-Seed/Seed within 5 years, Series A within 12 months). Not more than $5,000 prior Google Cloud credits; use/plan Gemini or Vertex AI for AI track; verifiable Pre-Seed to Series A from known investor; Google's discretion; some entities excluded. "Pre-funded builders" on main page refers to AI Studio prototyping, not the credit program.
+- **Benefit:** Start up to **$2,000**; Scale up to **$200,000**; Scale AI up to **$350,000** over two years (year 1 100% up to $100,000, or up to $250,000 for AI-first; year 2 20% up to additional $100,000); Gemini/Gemma credits (third-party models not covered); Google Skills; 12 months Google Workspace Business Plus; monthly Google Maps Platform credits; Startup Success Manager/technical support at higher tiers.
+- **Application requirements and process:** Online application with company, website, business email, billing account ID and funding details; Google reviews criteria and documents; credits cannot be shared, split or resold.
+- **Restrictions on use:** Eligible Google-owned Cloud services only (excludes subscription/pre-pay/annual license and third-party products); year 2 credits conditional; startup/revenue/funding and company-age conditions; acceptance at Google's discretion.
+- **Legal entity / incorporation / revenue:** Yes — a startup company; funding stage matters (Scale/AI tiers require verifiable Pre-Seed to Series A VC funding).
 - **Tax / employment-benefit note:** Not addressed on page read; in-kind cloud credits.
 - **Time limits:** 2 years for credits (year 1 / year 2 structure).
 - **Relevance:** Not available to an individual student/maintainer. Using it would require a startup entity, which raises the compliance questions in Section 9.
@@ -241,7 +241,7 @@
 - **Restrictions on use:** Ends and **auto-converts to a paid plan** unless cancelled (notice given); reverify may be needed; family/supervised accounts excluded.
 - **Legal entity / incorporation / revenue:** No.
 - **Tax / employment-benefit note:** Commercial consumer subscription trial/discount; no official tax statement. Remember zero-spend rule: do not enter a trial that converts to paid without cancelling.
-- **Time limits:** Trial typically 12 months; discount valid while student up to a stated period (e.g., up to 4 consecutive years for one offer per support page snippet — confirm per offer).
+- **Time limits:** Official support page checked lists a 12-month Google AI Pro trial (US only) and a Google AI Pro with YouTube Premium Student bundle. Confirm the exact term on the specific offer page.
 - **Relevance:** Free/consumer tool access that can lower development cost if Satwik is an enrolled student; requires student verification and a payment method. Not a research credit or a program for maintainers.
 
 ### 4.4 Google Developer Program (Standard) and paid AI plans
@@ -404,11 +404,11 @@
 - **Status and date checked:** Live (2026-12-19).
 - **Eligibility:** Full-time faculty, full-time research staff, or graduate/post-graduate/PhD students enrolled at an accredited research institution. Global program except applications from the greater China region. Official institution-issued email (.edu, .org or equivalent) required; non-institution domains not accepted. AWS account number required. Must be a finite project: proof of concept/benchmark, repeatable sharable solution, or advanced workshop/tutorial. Administrative/operational work, ongoing or established research, and general lab funding are not funded.
 - **Benefit:** Student applications may request up to **$5,000** in AWS Promotional Credit; faculty and staff have no award cap. Credits for compute/storage/etc. per AWS Promotional Credit Terms.
-- **Application requirements and process:** Research proposal via AWS application page; institution email; AWS account created before applying; rolling review (third-party reporting says 90–120 days, not verified on AWS page — **UNVERIFIED**).
-- **Restrictions on use:** Research-only, only for the proposed project; AWS Promotional Credit Terms apply; credits expire **one year** from receipt or deposit (per AWS credit terms, quoted in search result of https://aws.amazon.com/awscredits/).
+- **Application requirements and process:** Research proposal via AWS application page; institution email; AWS account created before applying; AWS evaluates proposals on a rolling basis throughout the year, with typical review cycles of **90 to 120 days** (official AWS Cloud Credit for Research page); expedited reviews are not possible.
+- **Restrictions on use:** Research-only, only for the proposed project; AWS Promotional Credit Terms apply; credits are good for one year or until fully used (official AWS Cloud Credit for Research page, https://aws.amazon.com/government-education/research-and-technical-computing/cloud-credit-for-research).
 - **Legal entity / incorporation / revenue:** No; institution affiliation and institution email required.
 - **Tax / employment-benefit note:** Not addressed in FAQs read; in-kind credits. No cash.
-- **Time limits:** Credits expire 1 year; 5-business-day/other deadlines not verified.
+- **Time limits:** Credits are good for one year or until fully used (official AWS Cloud Credit for Research page). Plan the timeline around this.
 - **Relevance:** Realistic academic route **if** Satwik is a graduate/PhD student with an institutional email and a finite research project that needs AWS compute (for example, reproducible benchmark or data-archive study). Current projects mostly run locally and on CPU; a proposal would need an honest cloud-dependent workload. Affiliation/student status not stated.
 
 ### 6.3 AWS Cloud Credits for Open Source (AWS Open Source Credits)
@@ -476,7 +476,7 @@ Covered in 4.6 and 4.7. Summary: Colab free tier has no guaranteed resources and
 
 ## 9. Compliance section (not legal advice)
 
-**Immigration status:** **Immigration status not stated.** No file in this workspace and no statement in this chat confirms Satwik's status. The request mentions F-1 as a status that may apply and says to use it only if he stated it. The workspace search for immigration/visa/F-1/student status returned no matches. This section is therefore general. If Satwik is an F-1 international student in the US, treat every item below marked "high attention" as requiring qualified immigration advice before any action.
+**Immigration status:** **Immigration status not stated.** No file in this workspace and no statement in this chat confirms Satwik's status. The workspace search for immigration/visa/student-status terms returned no matches. This section is therefore general. If any immigration, visa or student-status restrictions apply, treat every item below marked "high attention" as requiring qualified immigration advice before any action.
 
 **General boundary:** This report is not legal, tax or immigration advice. Rules differ by status, country, institution, fellowship terms, OPT/CPT authorization and tax residency. Satwik should get qualified advice from the university's international student office (DSO) and an immigration attorney, and a tax adviser, before accepting anything of value.
 
@@ -487,7 +487,7 @@ Covered in 4.6 and 4.7. Summary: Colab free tier has no guaranteed resources and
 | **High — cash payment or paid role** | GitHub Sponsors; GitHub Secure Open Source Fund ($10,000 cash); Claude Campus ($3,600 stipend); any future sponsorship/equity/employment benefit | Payments to an individual can be income and may be viewed as work or self-employment. Campus explicitly requires work authorization in the country of study. GitHub Sponsors requires tax forms (W-9 or W-8BEN) and can trigger reporting. Accepting or enabling these requires authorization under the directive and advice before action. |
 | **High — requires forming/operating a business** | Microsoft for Startups; Google for Startups Cloud Program; AWS Activate; OpenAI for Startups | These require a company and operate it commercially. Forming or working for a business while on a student status can raise work-authorization, self-employment and status-maintenance questions. No entity formation should be done for this directive. |
 | **Moderate — institution/affiliation-dependent** | OpenAI Researcher Access Program; Anthropic AI for Science; Anthropic External Researcher Access Program; Google Cloud research credits; AWS Cloud Credit for Research; Claude Team plan for scientists; Claude for Education | If the award flows through a university or is tied to a research institution, check the institution's research/affiliation rules, conflict-of-interest rules and the terms of any funding (assistantship, fellowship, grant) that may limit outside research benefits or require disclosure. Institutional consents are required by Anthropic's AI for Science rules. |
-| **Low — in-kind tool/API/credits with no cash and no entity** | Codex for Open Source; Claude for Open Source; GitHub Copilot Pro/Free; GitHub Education; JetBrains; Hugging Face GPU grant; Kaggle; Colab free; Google Developer Program Standard; Google One student trial | Usually not cash income, no employment relationship and no work authorization issue. Still subject to program terms, taxes in edge cases, and the directive's ban on acting without authorization. The Google AI trial auto-converts to paid — cancel or do not start under zero-spend. |
+| **Low — in-kind tool/API/credits with no cash and no entity** | Codex for Open Source; Claude for Open Source; GitHub Copilot Pro/Free; GitHub Education; JetBrains; Hugging Face GPU grant; Kaggle; Colab free; Google Developer Program Standard; Google One student trial | Usually low risk, but tax and status questions can still arise; confirm with qualified advice before accepting. Still subject to program terms, taxes in edge cases, and the directive's ban on acting without authorization. The Google AI trial auto-converts to paid — cancel or do not start under zero-spend. |
 | **Closed / not applicable** | Azure credits for OSS (closed); AWS Open Source Credits (unconfirmed); Claude Campus (closed); Claude for Nonprofits (entity); Google.org (organization); OpenAI for Startups (VC company) | No action possible or no individual path. |
 
 **Additional cautions:**
@@ -526,12 +526,12 @@ Data read from the public GitHub repository pages, release feeds, commit feeds, 
 | Stars | 5 | 2 | 1 |
 | Forks | 2 | 0 | 0 |
 | Dependent repositories / packages | 0 / 0 | 0 / 0 | 0 / 0 |
-| Releases | v0.3.0-beta.1 (feed shows 2026-11-27/30), v0.2.0-beta.2, v0.2.0-beta.1 | v0.3.0-beta.1 (2026-11-18/29), v0.2.0-beta.1 (2026-10-05), v0.1.1 | No releases found |
+| Releases | v0.3.0-beta.1 published 2026-11-30; v0.2.0-beta.2 published 2026-11-27; v0.2.0-beta.1 published 2026-11-26 | v0.3.0-beta.1 published 2026-11-29; v0.2.0-beta.1 published 2026-11-18; v0.1.1 published 2026-10-05; v0.1.0 published 2026-09-29 | No releases found |
 | License | Apache-2.0 | Apache-2.0 OR MIT (dual) | No LICENSE file at root; only LICENSE-NOTE.md (third-party/data provenance notes, not an OSI license grant) |
 | PyPI package | `atlas-quant` 0.3.0b1 (PyPI JSON: summary "Atlas: The Evidence-First Financial Research Operating System", 2 distribution files; license field null in metadata) | None found | None found |
 | Documentation | Extensive: README, QUICKSTART, ARCHITECTURE, MCP guide, docs/ (implementation, benchmarks, ADRs, security, data rights, known limitations, etc.) | Extensive: README, SPEC, ARCHITECTURE, SAFETY, SECURITY, BENCHMARKS, paper/main.tex + main.pdf, docs/ (FINAL_RESEARCH_REPORT, FINAL_CORRECTNESS_CONTRACT, REPRODUCTION_PACKAGE, EXTERNAL_BENCHMARK_REPRODUCTION, RESEARCH_GUIDELINES, RESEARCH_PROPOSALS, claim ledger) | Extensive research record: README with rounds/ledgers, docs/consolidation, research/rounds, benchmarks, tests, MANIFEST.json, reproduction notes |
 | Research artifacts | Evaluation reports, benchmarks, fixtures, negative results retained | Benchmark evidence under benchmarks/results, generated tables, paper, reproduction package | Many numbered experiment rounds, friction/falsification records, narrow claims, reproduction workflows |
-| Tests / CI | tests/ and .github; README reports 735 collected tests (repo claim, not re-run here) | tests/ and .github; README lists cargo fmt/clippy/test and benchmark checks | tests/ and .github; README states not a fully automated CI-validated release; CI artifacts for rounds |
+| Tests / CI | tests/ and .github; docs/RELEASE_READINESS.md states "Local backend suite: 1,548 passed, 15 skipped, 0 failed" and "Frontend: 64 tests, typecheck and production build passed" (documented counts, not re-run in this check) | tests/ and .github; README lists cargo fmt/clippy/test and benchmark checks | tests/ and .github; README states not a fully automated CI-validated release; CI artifacts for rounds |
 | External integrations | MCP server (17 tools per current README; local stdio, read-only by default), local web UI, CLI, HTTP API/OpenAPI; public data sources (SEC EDGAR, EIA-930, NOAA) | Linux ptrace/Landlock/seccomp tool; comparisons to Firebuild/ccache; crates workspace, CLI | Retrieval/storage research using SQLite FTS5, Zstandard, HotpotQA, RAGTruth, QASPER, SciFact, pretrained reader; many external codecs/baselines |
 | External contributors | Not verified (GitHub API rate-limited; no external contributor count extracted from page) | Not verified | Not verified |
 | Peer-reviewed publication | None found | Paper in repo (`paper/main.pdf`, `main.tex`); README says not peer reviewed | README says no peer-reviewed publication or claimed SOTA |
@@ -549,7 +549,7 @@ Data read from the public GitHub repository pages, release feeds, commit feeds, 
 | Role/control | Public repo owned by Satwik-P28; not verified who has write access | Same | Same | Verification of maintainer role is straightforward for own repos. |
 | License | Apache-2.0 | Apache-2.0 OR MIT | **No OSI license file** (LICENSE-NOTE only) | cdg would fail OSI-license criteria (Anthropic OSS, AWS OSS, GitHub Secure OSS Fund) until a real license is added. |
 | Docs | Strong | Strong | Strong | Present. |
-| Tests/CI/reproducibility | Tests, docs, benchmarks, release artifacts; 735 tests is a README claim, not re-run in this check | Strong: tests, clippy, benchmark table checks, paper generated from committed evidence, reproduction package | Strong research record and workflows; README says not fully automated CI-validated release | Present, but reproducible external runs by third parties are not evidenced. |
+| Tests/CI/reproducibility | Tests, docs, benchmarks, release artifacts; docs/RELEASE_READINESS.md records backend 1,548 passed / 15 skipped / 0 failed and frontend 64 tests (not re-run in this check) | Strong: tests, clippy, benchmark table checks, paper generated from committed evidence, reproduction package | Strong research record and workflows; README says not fully automated CI-validated release | Present, but reproducible external runs by third parties are not evidenced. |
 | Releases/package | Releases + PyPI beta package | Releases | No releases | Atlas and tracejit present; cdg archive has none. |
 | External integrations | MCP server, web UI, CLI, API, public data; no verified third-party consumers | Linux tooling comparable to Firebuild/ccache; integrations are system interfaces, not third-party adopters | Research comparisons/baselines only | Integrations exist technically but no external integration adopters. |
 | Reproducible research | Docs and benchmarks; external beta test plan explicitly **not executed**; no independent human QA | Paper + reproduction package + benchmark scripts; no external reproduction verified | Many rounds, protocols, claim ledgers, negative results retained; no peer-reviewed publication; external reproduction not verified | Independent reproduction and publications are missing. |
@@ -639,6 +639,7 @@ These are preparation items only; the directive forbids applications and outreac
 
 **Public repos and metadata**
 - https://github.com/Satwik-P28/Atlas (page, releases.atom, commits/main.atom, network/dependents)
+- https://github.com/Satwik-P28/Atlas/blob/main/docs/RELEASE_READINESS.md
 - https://github.com/Satwik-P28/tracejit (page, releases.atom, commits/main.atom, network/dependents)
 - https://github.com/Satwik-P28/cdg-evidence-retrieval (page, commits/main.atom, network/dependents, LICENSE-NOTE.md)
 - https://pypi.org/pypi/atlas-quant/json
