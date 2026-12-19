@@ -74,6 +74,10 @@ class Cell:
     statement_title: str | None = None
     statement_family: str = "unknown"
     entity_scope: str = "unknown"
+    title_source: str | None = None
+    evidence_validated: bool = False
+    evidence_cause: str | None = None
+    evidence_non_consolidated: bool = False
     source_sha256: str = ""
     #: Digest of the archived document these bytes came from, when the caller knows it.
     document_sha256: str = ""
@@ -988,6 +992,10 @@ def extract_cells(
                 statement_title=table.get("statement_title"),
                 statement_family=table.get("statement_family") or "unknown",
                 entity_scope=table.get("entity_scope") or "unknown",
+                title_source=table.get("title_source"),
+                evidence_validated=bool(table.get("evidence_validated")),
+                evidence_cause=table.get("evidence_cause"),
+                evidence_non_consolidated=bool(table.get("evidence_non_consolidated")),
                 source_sha256=table.get("sha256") or "",
                 document_sha256=document.get("sha256") or document.get("document_sha256") or "",
                 availability_time=document.get("availability_time"),

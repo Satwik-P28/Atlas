@@ -30,6 +30,14 @@ from .financial_verification import (
     parse_raw,
     round_half_up,
 )
+from .statement_scope import (
+    INCOMPATIBLE_SCOPES,
+    PRIMARY_FAMILIES,
+    classify as classify_statement_title,
+    is_note_or_schedule_title,
+    resolve_evidence_identity,
+    strip_table_wrapper,
+)
 from .table_cells import (
     Cell,
     extract_cells,
@@ -142,6 +150,101 @@ class FinancialAnswerEngine:
         self.engine = engine
         self.db = engine.db
 
+    # ---------------------------------------------------------------- identity gate
+    def _expected_family_for_metric(self, metric: str | None) -> str | None:
+        if not metric:
+            return None
+        from .financial_concepts import CONCEPTS, _label_score
+
+        best = None
+        best_score = 0.0
+        for concept in CONCEPTS.values():
+            try:
+                score = max((_label_score(metric, alias) for alias in concept.aliases),
+                            default=0.0)
+            except Exception:  # noqa: BLE001 - an unknown label has no expected family
+                score = 0.0
+            if score > best_score:
+                best, best_score = concept, score
+        if best is None or best_score < 2.0:
+            return None
+        return "balance_sheet" if best.statement == "balance" else best.statement
+
+    def _cell_evidence(self, cell: Cell,
+                       expected_family: str | None = None) -> tuple[bool, bool, str | None]:
+        """Return (valid, explicitly_non_consolidated, cause) for one cell."""
+        if getattr(cell, "evidence_validated", False):
+            family = cell.statement_family or "unknown"
+            if (cell.entity_scope != "consolidated" or not cell.statement_title
+                    or family not in PRIMARY_FAMILIES):
+                return (False, bool(getattr(cell, "evidence_non_consolidated", False)
+                                    or cell.entity_scope in INCOMPATIBLE_SCOPES),
+                        getattr(cell, "evidence_cause", None) or "invalid_identity")
+            if expected_family is not None and family != expected_family:
+                return False, False, "wrong_family"
+            return True, False, None
+        cause = getattr(cell, "evidence_cause", None)
+        if cause is not None:
+            return (False, bool(getattr(cell, "evidence_non_consolidated", False)
+                                or cell.entity_scope in INCOMPATIBLE_SCOPES), cause)
+        # A synthetic Cell with no stored table row is validated from its own fields.
+        title = strip_table_wrapper(cell.statement_title)
+        non_cons = bool(getattr(cell, "evidence_non_consolidated", False)
+                        or cell.entity_scope in INCOMPATIBLE_SCOPES)
+        if not title:
+            return False, non_cons, "untitled"
+        cls = classify_statement_title(title)
+        if is_note_or_schedule_title(title) or cls.family not in PRIMARY_FAMILIES:
+            if cls.scope in INCOMPATIBLE_SCOPES or cell.entity_scope in INCOMPATIBLE_SCOPES:
+                non_cons = True
+            cause = ("note_or_schedule_title" if (is_note_or_schedule_title(title)
+                                                  or cls.family == "note")
+                     else "wrong_statement_family")
+            return False, non_cons, cause
+        if cls.scope in INCOMPATIBLE_SCOPES or cell.entity_scope in INCOMPATIBLE_SCOPES:
+            return False, True, "non_consolidated"
+        if cls.scope != "consolidated" or cell.entity_scope != "consolidated":
+            return False, non_cons, "scope_not_consolidated"
+        stored_family = cell.statement_family or "unknown"
+        if stored_family not in PRIMARY_FAMILIES or stored_family != cls.family:
+            return False, non_cons, "conflicting_title_family"
+        if expected_family is not None and cls.family != expected_family:
+            return False, False, "wrong_family"
+        return True, False, None
+
+    def _evidence_partition(
+        self, matches: Iterable[Cell], expected_family: str | None = None
+    ) -> tuple[list[Cell], list[tuple[Cell, bool, str | None]]]:
+        valid: list[Cell] = []
+        invalid: list[tuple[Cell, bool, str | None]] = []
+        for cell in matches:
+            ok, non_cons, cause = self._cell_evidence(cell, expected_family)
+            if ok:
+                valid.append(cell)
+            else:
+                invalid.append((cell, non_cons, cause))
+        return valid, invalid
+
+    def _evidence_refusal(self, reason: str, cells: Iterable[Cell], *,
+                          expected_family: str | None = None, **context: Any) -> dict[str, Any]:
+        rejected: list[dict[str, Any]] = []
+        for cell in cells:
+            valid, _non_cons, cause = self._cell_evidence(cell, expected_family)
+            rejected.append({
+                "cell_id": cell.cell_id, "row_label": cell.row_label,
+                "period": cell.period, "value": cell.value, "raw": cell.raw,
+                "table_id": cell.table_id, "document_id": cell.document_id,
+                "statement_title": cell.statement_title,
+                "statement_family": cell.statement_family,
+                "entity_scope": cell.entity_scope,
+                "title_source": cell.title_source, "validated": valid,
+                "identity_cause": cause,
+            })
+        cause = next((item["identity_cause"] for item in rejected
+                      if item["identity_cause"]), None)
+        return self._refuse(reason, candidates=rejected, rejected=rejected, cause=cause,
+                            **context)
+
     # ---------------------------------------------------------------- evidence
     def cells(self, issuer_id: str, cutoff: str | None) -> list[Cell]:
         documents = self.db.query(
@@ -156,8 +259,8 @@ class FinancialAnswerEngine:
                 "SELECT table_id, unit_id, section_path, caption, units, footnotes, rows_json, sha256 "
                 "FROM knowledge_table WHERE document_id = ?", (document["document_id"],))
             units = {unit["unit_id"]: dict(unit) for unit in self.db.query(
-                "SELECT unit_id, ordinal, heading, body FROM knowledge_unit WHERE document_id = ?",
-                (document["document_id"],))}
+                "SELECT unit_id, ordinal, unit_kind, heading, body FROM knowledge_unit "
+                "WHERE document_id = ?", (document["document_id"],))}
             for table in tables:
                 row = dict(table)
                 # Statement identity comes from the document's own text, not the truncated
@@ -234,11 +337,28 @@ class FinancialAnswerEngine:
                 # stored table and its surrounding units. Never trust the binding's declared
                 # metadata to classify its own footnote qualifiers.
                 source_units = {unit["unit_id"]: dict(unit) for unit in self.db.query(
-                    "SELECT unit_id, ordinal, heading, body FROM knowledge_unit "
+                    "SELECT unit_id, ordinal, unit_kind, heading, body FROM knowledge_unit "
                     "WHERE document_id = ?", (binding.document_id,))}
                 source_table = dict(table)
                 source_table["rows"] = rows
-                source_table.update(_statement_context(source_units, source_table))
+                statement = _statement_context(source_units, source_table)
+                source_table.update(statement)
+                if not statement.get("evidence_validated"):
+                    if statement.get("evidence_non_consolidated"):
+                        problems.append("scope_mismatch")
+                    else:
+                        problems.append("statement_scope_unresolved")
+                else:
+                    expected = self._expected_family_for_metric(getattr(binding, "concept", None))
+                    if expected and statement.get("statement_family") != expected:
+                        problems.append("statement_scope_unresolved")
+                    elif (getattr(binding, "statement_family", None)
+                          not in (None, statement.get("statement_family"))
+                          or getattr(binding, "entity_scope", None)
+                          not in (None, statement.get("entity_scope"))
+                          or strip_table_wrapper(getattr(binding, "statement_title", None))
+                          != strip_table_wrapper(statement.get("statement_title"))):
+                        problems.append("statement_scope_unresolved")
                 source_cells = extract_cells(source_table, document=dict(document))
                 source_cell = next(
                     (candidate for candidate in source_cells
@@ -321,7 +441,11 @@ class FinancialAnswerEngine:
             availability_time=binding.availability_time,
             availability_precision=binding.availability_precision, rights=binding.rights,
             statement_title=binding.statement_title,
-            statement_family=binding.statement_family, entity_scope=binding.entity_scope)
+            statement_family=binding.statement_family, entity_scope=binding.entity_scope,
+            title_source=getattr(binding, "title_source", None),
+            evidence_validated=bool(getattr(binding, "evidence_validated", False)),
+            evidence_cause=getattr(binding, "evidence_cause", None),
+            evidence_non_consolidated=bool(getattr(binding, "evidence_non_consolidated", False)))
 
     def lookup_bound(self, binding: Any, cutoff: str) -> dict[str, Any]:
         return self._bound("lookup", [binding], cutoff, formula="lookup(cell)",
@@ -353,10 +477,15 @@ class FinancialAnswerEngine:
         for binding in bindings:
             problems.extend(self.validate_binding(binding, cutoff))
         if problems:
+            problem_set = set(problems)
+            if "scope_mismatch" in problem_set:
+                return self._refuse("scope_mismatch", problems=sorted(problem_set))
+            if "statement_scope_unresolved" in problem_set:
+                return self._refuse("statement_scope_unresolved", problems=sorted(problem_set))
             footnote_reason = next((reason for reason in
                                     ("footnote_scope_change", "footnote_qualification",
                                      "footnote_unresolved")
-                                    if reason in problems), None)
+                                    if reason in problem_set), None)
             if footnote_reason:
                 footnote_context = [{
                     "cell_id": binding.cell_id,
@@ -427,10 +556,17 @@ class FinancialAnswerEngine:
         matches = self.find(cells, metric, period)
         if not matches:
             return self._refuse("metric_not_found", metric=metric, period=period)
-        if len({cell.value for cell in matches}) > 1:
+        expected = self._expected_family_for_metric(metric)
+        valid, invalid = self._evidence_partition(matches, expected)
+        if not valid:
+            reason = ("scope_mismatch" if any(non_cons for _, non_cons, _ in invalid)
+                      else "statement_scope_unresolved")
+            return self._evidence_refusal(reason, matches, expected_family=expected,
+                                          metric=metric, period=period)
+        if len({cell.value for cell in valid}) > 1:
             return self._refuse("metric_ambiguous", metric=metric,
-                                candidates=[cell.cell_id for cell in matches[:5]])
-        cell = matches[0]
+                                candidates=[cell.cell_id for cell in valid[:5]])
+        cell = valid[0]
         return self._run(
             operator="lookup", name="Reported value", formula="lookup(cell)",
             answer_type="reported_value", metric=metric, period=period, cells=[cell],
@@ -444,10 +580,10 @@ class FinancialAnswerEngine:
                           current_period: str, prior_period: str) -> dict[str, Any]:
         cells = self.cells(issuer_id, cutoff)
         current, prior = self.find(cells, metric, current_period), self.find(cells, metric, prior_period)
-        refusal = self._require(current, prior, current_period, prior_period)
+        refusal, cur, prev = self._require_selection(current, prior, current_period,
+                                                     prior_period)
         if refusal:
             return refusal
-        cur, prev = current[0], prior[0]
         kind = _fec_type(cur)
         return self._run(
             operator="percentage_change", name="Percentage change",
@@ -469,18 +605,19 @@ class FinancialAnswerEngine:
               period: str) -> dict[str, Any]:
         cells = self.cells(issuer_id, cutoff)
         top, bottom = self.find(cells, numerator, period), self.find(cells, denominator, period)
-        refusal = self._require(top, bottom, period, period, allow_same_period=True)
+        refusal, top_cell, bottom_cell = self._require_selection(
+            top, bottom, period, period, allow_same_period=True)
         if refusal:
             return refusal
         return self._run(
             operator="ratio", name="Ratio", formula="numerator / denominator",
             answer_type="ratio", metric=f"{numerator} / {denominator}", period=period,
-            cells=[top[0], bottom[0]],
-            inputs=[{"name": "numerator", "type": _fec_type(top[0]), "required": True},
-                    {"name": "denominator", "type": _fec_type(bottom[0]), "required": True}],
+            cells=[top_cell, bottom_cell],
+            inputs=[{"name": "numerator", "type": _fec_type(top_cell), "required": True},
+                    {"name": "denominator", "type": _fec_type(bottom_cell), "required": True}],
             nodes=[{"id": "quotient", "op": "div", "inputs": ["numerator", "denominator"]}],
-            output="quotient", values={"numerator": top[0].value, "denominator": bottom[0].value},
-            raw_values=[top[0].raw, bottom[0].raw],
+            output="quotient", values={"numerator": top_cell.value, "denominator": bottom_cell.value},
+            raw_values=[top_cell.raw, bottom_cell.raw],
             limitations=["Ratio is dimensionless; both inputs must share scale and currency."],
         )
 
@@ -488,21 +625,22 @@ class FinancialAnswerEngine:
                period: str) -> dict[str, Any]:
         cells = self.cells(issuer_id, cutoff)
         top, bottom = self.find(cells, numerator, period), self.find(cells, revenue, period)
-        refusal = self._require(top, bottom, period, period, allow_same_period=True)
+        refusal, top_cell, bottom_cell = self._require_selection(
+            top, bottom, period, period, allow_same_period=True)
         if refusal:
             return refusal
         return self._run(
             operator="margin", name="Margin", formula="numerator / revenue * 100",
             answer_type="margin_percent", metric=f"{numerator} margin", period=period,
-            cells=[top[0], bottom[0]],
-            inputs=[{"name": "numerator", "type": _fec_type(top[0]), "required": True},
-                    {"name": "revenue", "type": _fec_type(bottom[0]), "required": True},
+            cells=[top_cell, bottom_cell],
+            inputs=[{"name": "numerator", "type": _fec_type(top_cell), "required": True},
+                    {"name": "revenue", "type": _fec_type(bottom_cell), "required": True},
                     {"name": "hundred", "type": "Scalar", "default": 100}],
             nodes=[{"id": "fraction", "op": "div", "inputs": ["numerator", "revenue"]},
                    {"id": "scaled", "op": "mul", "inputs": ["fraction", "hundred"]}],
-            output="scaled", values={"numerator": top[0].value, "revenue": bottom[0].value,
+            output="scaled", values={"numerator": top_cell.value, "revenue": bottom_cell.value,
                                      "hundred": 100},
-            raw_values=[top[0].raw, bottom[0].raw],
+            raw_values=[top_cell.raw, bottom_cell.raw],
             limitations=["Margin definition follows the two row labels used; a different "
                          "definition in the filing would produce a different number."],
         )
@@ -515,7 +653,17 @@ class FinancialAnswerEngine:
             matches = self.find(cells, component, period)
             if not matches:
                 return self._refuse("missing_input", component=component, period=period)
-            chosen.append(matches[0])
+            expected = self._expected_family_for_metric(component)
+            valid, invalid = self._evidence_partition(matches, expected)
+            if not valid:
+                reason = ("scope_mismatch" if any(non_cons for _, non_cons, _ in invalid)
+                          else "statement_scope_unresolved")
+                return self._evidence_refusal(reason, matches, expected_family=expected,
+                                              component=component, period=period)
+            if len({cell.value for cell in valid}) > 1:
+                return self._refuse("metric_ambiguous", component=component, period=period,
+                                    candidates=[cell.cell_id for cell in valid[:5]])
+            chosen.append(valid[0])
         inputs = [{"name": f"c{index}", "type": _fec_type(cell), "required": True}
                   for index, cell in enumerate(chosen)]
         nodes: list[dict[str, Any]] = []
@@ -535,37 +683,60 @@ class FinancialAnswerEngine:
         )
 
     # ---------------------------------------------------------------- plumbing
-    def _require(self, left: list[Cell], right: list[Cell], left_period: str, right_period: str,
-                 allow_same_period: bool = False) -> dict[str, Any] | None:
+    def _require_selection(self, left: list[Cell], right: list[Cell], left_period: str,
+                           right_period: str, allow_same_period: bool = False
+                           ) -> tuple[dict[str, Any] | None, Cell | None, Cell | None]:
         if not left or not right:
             return self._refuse("missing_input",
                                 missing=[p for p, cells in ((left_period, left), (right_period, right))
-                                         if not cells])
-        if len({cell.value for cell in left}) > 1 or len({cell.value for cell in right}) > 1:
-            return self._refuse("metric_ambiguous")
-        a, b = left[0], right[0]
+                                         if not cells]), None, None
+        left_valid, left_invalid = self._evidence_partition(left)
+        right_valid, right_invalid = self._evidence_partition(right)
+        if len({cell.value for cell in left_valid}) > 1 or len({cell.value for cell in right_valid}) > 1:
+            return self._refuse("metric_ambiguous"), None, None
+        invalid_on_empty: list[tuple[Cell, bool, str | None]] = []
+        contested: list[Cell] = []
+        if not left_valid:
+            invalid_on_empty.extend(left_invalid)
+            contested.extend(cell for cell, _, _ in left_invalid)
+        if not right_valid:
+            invalid_on_empty.extend(right_invalid)
+            contested.extend(cell for cell, _, _ in right_invalid)
+        if invalid_on_empty:
+            reason = ("scope_mismatch" if any(non_cons for _, non_cons, _ in invalid_on_empty)
+                      else "statement_scope_unresolved")
+            return self._evidence_refusal(reason, contested,
+                                          left=[cell.cell_id for cell, _, _ in left_invalid],
+                                          right=[cell.cell_id for cell, _, _ in right_invalid]), None, None
+        a, b = left_valid[0], right_valid[0]
         if not allow_same_period and a.period == b.period:
-            return self._refuse("period_mismatch", detail="both inputs report the same period")
+            return self._refuse("period_mismatch", detail="both inputs report the same period"), None, None
         if (a.scale, a.currency) != (b.scale, b.currency):
             return self._refuse("unit_mismatch", left=[a.scale, a.currency],
-                                right=[b.scale, b.currency])
+                                right=[b.scale, b.currency]), None, None
         # A ratio across two filings combines amounts that may never have been printed together:
         # an amended or later filing can restate one side. Refuse unless the definitions match.
         if a.accession != b.accession:
             return self._refuse("incompatible_operands", detail="mixed_source_accession",
-                                left=a.accession, right=b.accession)
+                                left=a.accession, right=b.accession), None, None
         scopes = {cell.entity_scope for cell in (a, b)
                   if cell.entity_scope not in {None, "unknown"}}
         if scopes & NON_CONSOLIDATED_SCOPES:
             return self._refuse("scope_mismatch", scopes=sorted(scopes),
                                 detail="a consolidated question cannot be computed from a "
-                                       "segment, parent or subsidiary statement")
+                                       "segment, parent or subsidiary statement"), None, None
         if len(scopes) > 1:
             return self._refuse("incompatible_operands", detail="mixed_reporting_scope",
-                                scopes=sorted(scopes))
+                                scopes=sorted(scopes)), None, None
         if not a.period or not b.period:
-            return self._refuse("period_mismatch", detail="an operand has no explicit period")
-        return None
+            return self._refuse("period_mismatch", detail="an operand has no explicit period"), None, None
+        return None, a, b
+
+    def _require(self, left: list[Cell], right: list[Cell], left_period: str, right_period: str,
+                 allow_same_period: bool = False) -> dict[str, Any] | None:
+        refusal, _a, _b = self._require_selection(left, right, left_period, right_period,
+                                                  allow_same_period)
+        return refusal
 
     def _footnote_refusal(self, cells: list[Cell]) -> dict[str, Any] | None:
         """Fail closed when a depended-on value has an unresolved or qualifying footnote."""
@@ -665,7 +836,9 @@ class FinancialAnswerEngine:
             "period": period,
             "accession": cells[0].accession,
             "statement": [{"family": cell.statement_family, "scope": cell.entity_scope,
-                           "title": cell.statement_title, "table_id": cell.table_id}
+                           "title": cell.statement_title, "table_id": cell.table_id,
+                           "title_source": cell.title_source,
+                           "validated": self._cell_evidence(cell)[0]}
                           for cell in cells],
             "rows": rows_payload,
             "scale": cells[0].scale,
@@ -760,7 +933,9 @@ class FinancialAnswerEngine:
             "period": cell.period, "raw": cell.raw, "value": cell.value,
             "scale": cell.scale, "currency": cell.currency,
             "document_sha256": getattr(cell, "document_sha256", ""),
+            "statement_title": cell.statement_title,
             "statement_family": cell.statement_family, "entity_scope": cell.entity_scope,
+            "title_source": cell.title_source, "validated": self._cell_evidence(cell)[0],
             "unit_sha256": (unit or {}).get("sha256"),
             "availability_time": cell.availability_time,
             "availability_precision": cell.availability_precision,
@@ -785,51 +960,35 @@ class FinancialAnswerEngine:
         }
 
 
-_TITLE_LINE = re.compile(
-    r"(consolidated statements? of [a-z ]+|consolidated balance sheets?|"
-    r"consolidated statements? of cash flows?|parent company[ a-z]*|segment information)",
-    re.IGNORECASE)
+def _table_rows(table: dict) -> list:
+    rows = table.get("rows")
+    if rows is None:
+        raw = table.get("rows_json")
+        if isinstance(raw, str) and raw:
+            try:
+                rows = json.loads(raw)
+            except ValueError:
+                rows = []
+        elif isinstance(raw, list):
+            rows = raw
+    return rows if isinstance(rows, list) else []
 
 
 def _statement_context(units: dict[str, dict], table: dict) -> dict[str, Any]:
-    """Nearest explicit statement title and unit scale from the document's own text.
+    """Validated explicit statement identity and unit scale from the document's own text.
 
-    SEC filings put the statement title in its own paragraph a few blocks before the table, not in
-    a caption. Search the current block and up to three preceding blocks; never assume the section
-    heading ("Item 8") is the statement title.
+    Identity is validated before any candidate can be scored: the table needs an explicit
+    consolidated primary-statement title from its caption, an in-table title, a heading, or an
+    attached preceding title block. Section headings ("Item 8") and unit-only captions are not
+    titles; note, schedule, segment and conflicting titles are rejected.
     """
-    from .table_cells import classify_statement, detect_scale
     current = units.get(table.get("unit_id"), {})
     ordinal = int(current.get("ordinal", 0) or 0)
     by_ordinal = {int(unit.get("ordinal", -1)): unit for unit in units.values()}
     blocks: list[dict] = [current] + [by_ordinal[ordinal - step] for step in (1, 2, 3, 4)
                                       if ordinal - step in by_ordinal]
-    title: str | None = None
-    family, scope = None, "unknown"
-    # Some filers print the statement title inside the table itself ("STATEMENT 1 /
-    # Consolidated Results of Operations for the Years Ended December 31"). The flattened rows
-    # still contain that text even though the cells are skipped.
-    for row in (table.get("rows") or [])[:3]:
-        for text in row[:3]:
-            candidate_family, candidate_scope = classify_statement(str(text))
-            if candidate_family and candidate_family != "note":
-                title, family, scope = str(text).strip()[:200], candidate_family, candidate_scope
-                break
-        if family:
-            break
-    for block in ([] if family else blocks):
-        texts = [str(block.get("heading") or "")]
-        for line in str(block.get("body") or "").splitlines()[:8]:
-            # Statement titles are short lines, not sentences from surrounding prose.
-            if 0 < len(line) <= 90 and not line.rstrip().endswith((".", ";", ":")):
-                texts.append(line)
-        for text in texts:
-            candidate_family, candidate_scope = classify_statement(text)
-            if candidate_family:
-                title, family, scope = text.strip()[:200], candidate_family, candidate_scope
-                break
-        if family:
-            break
+    rows = _table_rows(table)
+    identity = resolve_evidence_identity({**table, "rows": rows}, units)
     scale_hint = None
     scale_patterns = (
         "in millions", "in thousands", "in billions",
@@ -869,8 +1028,16 @@ def _statement_context(units: dict[str, dict], table: dict) -> dict[str, Any]:
     caption = str(table.get("caption") or "").lower()
     caption_has_scale = any(word in caption for word in ("million", "thousand", "billion"))
     units_value = table.get("units") or (None if caption_has_scale else scale_hint)
-    return {"statement_title": title, "statement_family": family or "unknown",
-            "entity_scope": scope, "units": units_value}
+    return {
+        "statement_title": identity.title,
+        "statement_family": identity.family or "unknown",
+        "entity_scope": identity.scope or "unknown",
+        "title_source": identity.title_source,
+        "evidence_validated": identity.validated,
+        "evidence_cause": identity.cause,
+        "evidence_non_consolidated": identity.non_consolidated,
+        "units": units_value,
+    }
 
 
 def _tokenize(text: str) -> list[str]:

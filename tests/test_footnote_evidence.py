@@ -1030,7 +1030,9 @@ def test_snapshot_scope_contradiction_is_refused_and_invalid() -> None:
     assert cell.footnote_status == "qualified"
     assert cell.interpretation_supported is False
     assert answer["outcome"] == "abstained"
-    assert answer["reason"] == "footnote_scope_change"
+    # ATL-WO-3 precedence: explicit non-consolidated evidence identity (the segment title)
+    # outranks the footnote scope-change code on the production answer path.
+    assert answer["reason"] == "scope_mismatch"
 
     tampered = dataclasses.replace(
         binding,
@@ -1042,7 +1044,7 @@ def test_snapshot_scope_contradiction_is_refused_and_invalid() -> None:
     refused = FinancialAnswerEngine(KnowledgeEngine(database)).lookup_bound(
         tampered, CUTOFF)
     assert refused["outcome"] == "abstained"
-    assert refused["reason"] == "footnote_scope_change"
+    assert refused["reason"] == "scope_mismatch"
 
     template = _neutral_template_answer(cell="21,690 (a)")
     certificate = _certificate_for(database, tampered, template)

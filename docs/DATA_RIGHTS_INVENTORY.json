@@ -192,6 +192,20 @@
    "contains_executable_code": false
   },
   {
+   "id": "answer-evidence-fixtures",
+   "description": "Synthetic HTML statement and note tables used to test ATL-WO-3 production answer-evidence identity and refusal codes.",
+   "paths": [
+    "fixtures/answer_evidence/**"
+   ],
+   "origin": "Project-authored synthetic HTML: fictional captions, section titles and invented figures; no real filing bytes, issuer narrative or vendor data.",
+   "rights_class": "project_authored",
+   "redistribution": "allowed",
+   "basis": "Written by this project for testing the WO-3 answer-evidence gate; no third-party content is included.",
+   "verification": "tests/test_atl_wo_3_answer_evidence.py exercises every fixture through the production answer surfaces.",
+   "contains_personal_data": false,
+   "contains_executable_code": false
+  },
+  {
    "id": "historical-restricted-vendor-market-data",
    "description": "Nasdaq and Alpha Vantage price series committed before the Phase 9.2 rights remediation. Removed from the tree by commit 96a398b but still reachable through the blobs of earlier commits on published branches.",
    "paths": [
