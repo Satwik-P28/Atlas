@@ -28,7 +28,7 @@ from atlas.terminal.read_models import DERIVED_FORMULAS
 
 FIXTURE_PATH = Path(__file__).resolve().parents[1] / "fixtures" / "units" / "cases.json"
 FIXTURES = json.loads(FIXTURE_PATH.read_text())
-PRE_WO4_MODEL_VERSION = "atlas.materialized_metrics.v2"
+PRE_WO4_MODEL_VERSION = "atlas.materialized_metrics.v3"
 
 
 def _period(kind: str) -> ReportingPeriod:
@@ -644,6 +644,7 @@ def test_t_screener_catalog(tmp_path):
 # ---------------------------------------------------------------------- cache
 def test_t_cache(tmp_path):
     case = FIXTURES["cases"]["cache_margin"]
+    assert metric_store.MODEL_VERSION == "atlas.materialized_metrics.v4"
     assert metric_store.MODEL_VERSION != PRE_WO4_MODEL_VERSION, (
         "MODEL_VERSION must change from the pre-WO4 version so old snapshots are not served"
     )
@@ -656,37 +657,69 @@ def test_t_cache(tmp_path):
     )
     assert margin["status"] == "missing" and margin["reason_code"] == "unit_mismatch"
 
-    # Replace the stored snapshot with a pre-WO4 sentinel under the old model version.
+    # Rewrite the warm snapshot as a pre-WO4 v3 snapshot with the matching v3
+    # generation token and the old numeric gross_margin result.
+    old_payload = json.dumps(
+        {
+            "schema": "atlas.terminal.v1",
+            "metrics": {
+                "gross_margin": {
+                    "key": "gross_margin", "value": 0.4, "unit": "fraction"
+                }
+            },
+            "missing": [],
+        }
+    )
     db = Database(env["path"])
     try:
-        old_payload = json.dumps(
-            {
-                "schema": "atlas.terminal.v1",
-                "metrics": {
-                    "gross_margin": {
-                        "key": "gross_margin", "value": 0.4, "unit": "fraction"
-                    }
-                },
-                "missing": [],
-            }
+        rows = db.query(
+            "SELECT model_version, generation FROM metric_snapshot"
         )
+        assert len(rows) == 1, rows
+        assert rows[0]["model_version"] == metric_store.MODEL_VERSION, rows
+        old_generation = rows[0]["generation"].replace(
+            metric_store.MODEL_VERSION, PRE_WO4_MODEL_VERSION
+        )
+        assert old_generation != rows[0]["generation"], rows
         db.execute(
-            "UPDATE metric_snapshot SET model_version = ?, payload_json = ?",
-            (PRE_WO4_MODEL_VERSION, old_payload),
+            "UPDATE metric_snapshot SET model_version = ?, generation = ?, payload_json = ?",
+            (PRE_WO4_MODEL_VERSION, old_generation, old_payload),
         )
     finally:
         db.close()
+
     warm = env["client"].get(f"/api/companies/{env['issuer']}/metrics")
     assert warm.status_code == 200, warm.text
     warm_data = warm.json()
     _assert_expect(warm_data, case)
     warm_margin = _entry(warm_data, "gross_margin")
     assert warm_margin.get("value") is None, (
-        f"stale pre-WO4 snapshot was served: {warm_margin!r}"
+        f"stale v3 snapshot was served: {warm_margin!r}"
     )
     assert warm_margin["status"] == "missing"
     assert warm_margin["reason_code"] == "unit_mismatch"
     assert warm_data == first
+
+    # The fresh v4 snapshot was written beside the v3 row and stays reusable.
+    db = Database(env["path"])
+    try:
+        v4_rows = db.query(
+            "SELECT payload_json FROM metric_snapshot WHERE model_version = ?",
+            (metric_store.MODEL_VERSION,),
+        )
+        v3_rows = db.query(
+            "SELECT payload_json FROM metric_snapshot WHERE model_version = ?",
+            (PRE_WO4_MODEL_VERSION,),
+        )
+        assert len(v4_rows) == 1, v4_rows
+        assert json.loads(v4_rows[0]["payload_json"]) == first
+        assert len(v3_rows) == 1 and json.loads(v3_rows[0]["payload_json"]) == json.loads(old_payload)
+    finally:
+        db.close()
+
+    again = env["client"].get(f"/api/companies/{env['issuer']}/metrics")
+    assert again.status_code == 200, again.text
+    assert again.json() == warm_data
 
 
 # ---------------------------------------------------- WO1 conditional guard

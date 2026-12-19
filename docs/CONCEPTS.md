@@ -138,8 +138,8 @@ resolved `total_debt`; when it is missing they are missing and preserve the bloc
 total-debt reason. Valuation defaults return `debt: null` with typed missing metadata and
 the DCF requires an explicit caller `debt` assumption before using the debt bridge.
 
-The materialized-metric model version is `atlas.materialized_metrics.v3`, so snapshots
-from the old zero-coercing contract are not served.
+The materialized-metric model version is `atlas.materialized_metrics.v4`, so snapshots
+from earlier model versions are not served.
 
 > Note: the derivation functions are defined and their rules are recorded, but the
 > Phase 1 SEC pipeline does **not** automatically synthesise derived facts; a derived
