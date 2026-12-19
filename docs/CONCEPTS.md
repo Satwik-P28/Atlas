@@ -113,7 +113,40 @@ period always outranks them.
 > record is created explicitly (see the provenance test and the API). Automatic
 > derivation belongs to the Phase 2 model layer, where dependency tracking is owned.
 
-## 6. Known semantic caveats (recorded on the concept, surfaced in provenance)
+## 6. Derived metric units and refusal contract
+
+Every terminal derived metric (`gross_margin`, `operating_margin`, `net_margin`,
+`liabilities_to_assets`, `roe`, `free_cash_flow`, `revenue_growth`, `market_cap`, `pe`,
+`ps`, `earnings_yield`, `fcf_yield`, `book_to_market`, `ev_revenue`, and the shared
+unit guard on `total_debt`/`ev`) is computed only from compatible inputs:
+
+* **No conversion and no rescaling.** Currencies are never converted, and a scale
+  suffix never changes a value. `USD` and `USD thousands` are different declared units.
+* **Scale comparison rule.** Normalize by trimming, collapsing whitespace, stripping one
+  leading `$`, and lowercasing. Split at the first space into a 3-letter currency token
+  and an optional suffix (`thousand(s)`, `million(s)`, `billion(s)`, `trillion(s)`).
+  Equal currency and scale are required; any other suffix is an unknown unit. Canonical
+  output is `USD` or `USD millions`; source facts keep their reported text.
+* **Typed missing results.** Each derived entry has `status` (`derived` or `missing`),
+  `value` (`null` when missing), `unit` (`null` when missing), `reason_code`,
+  `mismatch_kind` (only for `unit_mismatch`), `missing_inputs`, `mismatch_inputs`,
+  `inputs`, `evidence_ids`, and the existing formula/label/period/price fields.
+* **Reason precedence.** `conflicting` > `ambiguous` > `unit_mismatch` > `incomplete` >
+  `inapplicable` > `unavailable`. For `unit_mismatch`, `mismatch_kind` priority is
+  `unknown_unit` > `dimension` > `currency` > `scale`.
+* **No zero default.** A missing or mismatched input is never turned into zero, one, or
+  an empty list. A reported zero stays valid; a zero denominator is `inapplicable`
+  (and `pe`/`ps` require a positive denominator).
+* **Ambiguous source facts.** Multiple incompatible facts for one required source
+  concept and period become a typed `ambiguous` source result with sorted `candidates`;
+  dependents refuse with `ambiguous` instead of picking by sort order.
+* **Downstream propagation.** Downstream derived metrics consume the typed result, not
+  raw values, and inherit the highest-precedence reason and `mismatch_kind`.
+* **Output currency.** `market_cap` and additive monetary metrics use the selected
+  input/price currency; `liabilities_to_assets` is `fraction` in both the read model
+  and the screener catalog.
+
+## 7. Known semantic caveats (recorded on the concept, surfaced in provenance)
 
 * **Revenue** — gross vs net presentation differs by issuer; four ASC 606 / legacy
   elements are accepted in priority order and the chosen element is always reported.
