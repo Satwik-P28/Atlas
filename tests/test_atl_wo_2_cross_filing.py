@@ -27,11 +27,13 @@ from atlas.core.temporal import (
 from atlas.entities.master import SecurityMaster
 from atlas.evidence.kernel import ENGINE_PYTHON, ENGINE_SQL, EvidenceKernel
 from atlas.evidence.model import EvidenceRecord
+from atlas.finance.debt import store_support_records
+from atlas.market.bars import Bar, BarStore
 from atlas.mcp.tools import TOOLS, ToolContext
 from atlas.open_data.columnar import build_from_archive
 from atlas.research.knowledge import KnowledgeEngine
 from atlas.storage.db import Database, open_database
-from atlas.storage.sources import ensure_default_sources
+from atlas.storage.sources import SourceRegistry, ensure_default_sources
 from atlas.terminal import metric_store, read_models
 from atlas.terminal.api import create_app
 
@@ -134,6 +136,32 @@ def _insert_filings(db: Database, issuer_id: str, records: list[dict], filing_li
         )
 
 
+def _seed_market(db: Database, issuer_id: str, market: dict) -> None:
+    master = SecurityMaster(db)
+    master.ensure_venue("XNAS", "Nasdaq")
+    security = master.ensure_security(issuer_id, class_designation="common stock", currency="USD")
+    listing = master.ensure_listing(security, "XNAS", valid_from="2020-01-01", is_primary=True)
+    master.assign_ticker(
+        listing, str(market.get("ticker") or "SYN"), valid_from="2020-01-01",
+        confidence=1.0, status="confirmed", source_id="sec-edgar",
+    )
+    SourceRegistry(db).ensure_custom(
+        "Deterministic synthetic test market seed", kind="synthetic",
+        source_id="test-market-seed",
+        notes="Synthetic deterministic price seed for ATL-WO-2 regression tests; not market data.",
+    )
+    price = Decimal(str(market.get("price") or "10"))
+    session_date = str(market.get("session_date") or "2024-08-30")
+    BarStore(db).ingest([
+        Bar(
+            security_id=security, mic="XNAS", ts_utc=f"{session_date}T20:00:00Z",
+            open=price, high=price, low=price, close=price, volume=Decimal("1000000"),
+            currency="USD", source_id="test-market-seed",
+            observed_at=f"{session_date}T21:00:00Z",
+        )
+    ])
+
+
 def _seed(db: Database, case_name: str, variant: str | None = None) -> dict:
     ensure_default_sources(db)
     case = _case(case_name, variant)
@@ -184,6 +212,12 @@ def _seed(db: Database, case_name: str, variant: str | None = None) -> dict:
         outcome = kernel.ingest(record)
         keys[spec["key"]] = record
         outcomes[spec["key"]] = outcome
+    if case.get("debt_support"):
+        store_support_records(
+            db, entity_id=issuer_id, source_id="sec-edgar", records=case["debt_support"]
+        )
+    if case.get("market"):
+        _seed_market(db, issuer_id, case["market"])
     return {"case": case, "issuer_id": issuer_id, "kernel": kernel, "keys": keys, "outcomes": outcomes}
 
 
@@ -251,6 +285,40 @@ def _file_db(tmp_path: Path, name: str = "atlas.db") -> tuple[Database, Path]:
     db = Database(path)
     db.migrate()
     return db, path
+
+
+def _expected_variants():
+    payload = _all_cases()
+    for name, case in payload["cases"].items():
+        if "variants" in case:
+            for variant in case["variants"]:
+                yield name, variant
+        else:
+            yield name, None
+
+
+def test_t_fixture_evidence_ids_and_availability_counts():
+    for name, variant in _expected_variants():
+        memory = Database(":memory:")
+        try:
+            memory.migrate()
+            seeded = _seed(memory, name, variant)
+            expected = seeded["case"]["expected"]
+            assert expected.get("evidence_ids") == {
+                key: record.evidence_id for key, record in seeded["keys"].items()
+            }, (name, variant)
+            as_of = expected.get("as_of", AS_OF_AFTER)
+            result = seeded["kernel"].as_of(seeded["issuer_id"], as_of)
+            counts = {
+                "records": len(seeded["keys"]),
+                "facts": len(result.facts),
+                "contradictions": len(result.contradictions),
+                "excluded_not_yet_available": result.excluded_not_yet_available,
+                "excluded_unknown_availability": result.excluded_unknown_availability,
+            }
+            assert expected.get("availability_counts") == counts, (name, variant)
+        finally:
+            memory.close()
 
 
 # --------------------------------------------------------------------------- #
@@ -587,6 +655,41 @@ def test_t_columnar_parity_and_restatement_report(tmp_path):
         columnar.close()
 
 
+def test_t_columnar_linked_amendment_parity(tmp_path):
+    from atlas.open_data.columnar import ColumnarEvidence
+
+    observations = [
+        {"end": "2024-03-31", "start": "2024-01-01", "val": 100, "accn": "A1", "fy": 2024, "fp": "Q1", "form": "10-Q", "filed": "2024-05-01"},
+        {"end": "2024-03-31", "start": "2024-01-01", "val": 90, "accn": "A2", "fy": 2024, "fp": "Q1", "form": "10-Q/A", "filed": "2024-08-15", "amendsAccession": "A1"},
+    ]
+    root = _write_columnar(tmp_path / "linked", observations)
+    columnar = ColumnarEvidence(root)
+    try:
+        statement = columnar.statement("1", as_of=AS_OF_AFTER)
+        assert statement["concepts"]["revenue"] == "90"
+        assert statement["contradictions"] == []
+        assert len(statement["supersessions"]) == 1
+        assert statement["supersessions"][0]["evidence_kind"] == "filing.amends_accession"
+    finally:
+        columnar.close()
+    parity_db = tmp_path / "linked_parity.db"
+    columnar = ColumnarEvidence(root)
+    try:
+        columnar.materialize("1", parity_db, snapshot_id="synthetic")
+    finally:
+        columnar.close()
+    db = open_database(parity_db)
+    try:
+        result = EvidenceKernel(db).as_of("ISS-CIK0000000001", AS_OF_AFTER, concepts=["revenue"])
+        assert result.contradictions == []
+        assert len(result.facts) == 1
+        assert result.facts[0].value == "90"
+        assert len(result.supersessions) == 1
+        assert result.supersessions[0]["evidence_kind"] == "filing.amends_accession"
+    finally:
+        db.close()
+
+
 # --------------------------------------------------------------------------- #
 # Production API: statements, metrics, evidence, revisions, cache, CLI/MCP
 # --------------------------------------------------------------------------- #
@@ -676,6 +779,81 @@ def test_t_statements_and_metrics_conflict(conflict_terminal):
         assert row["form_type"] in {"10-Q", "10-K"}
         assert row["availability_time"]
         assert row["revision_kind"] == "original"
+
+
+def test_t_cash_conflict_top_missing_and_ev_propagation(tmp_path):
+    db, path = _file_db(tmp_path, "cash_conflict.db")
+    try:
+        seeded = _seed(db, "cash_conflict")
+    finally:
+        db.close()
+    expected = seeded["case"]["expected"]
+    client = TestClient(create_app(path), raise_server_exceptions=False)
+    payload = client.get(
+        f"/api/companies/{seeded['issuer_id']}/metrics?as_of={AS_OF_AFTER}"
+    ).json()
+    metrics = payload["metrics"]
+
+    cash = metrics["cash_and_equivalents"]
+    assert cash["status"] == "missing"
+    assert cash["reason_code"] == "conflicting"
+    assert cash["conflict_kind"] == expected["conflict_kind"]
+    assert cash["value"] is None
+    assert set(payload["missing"]) == set(expected["missing_keys"])
+    assert "cash_and_equivalents" in payload["missing"]
+    assert "ev" in payload["missing"] and "ev_revenue" in payload["missing"]
+
+    ev = metrics["ev"]
+    assert ev["status"] == "missing"
+    assert ev["reason_code"] == "conflicting"
+    assert ev["conflict_kind"] == expected["conflict_kind"]
+    assert ev["value"] is None
+    assert {"key": "cash_and_equivalents", "reason_code": "conflicting"} in ev["missing_inputs"]
+    assert "cash_and_equivalents" in payload["missing"]
+
+    ev_revenue = metrics["ev_revenue"]
+    assert ev_revenue["status"] == "missing"
+    assert ev_revenue["reason_code"] == "conflicting"
+    assert ev_revenue["conflict_kind"] == expected["conflict_kind"]
+    assert ev_revenue["value"] is None
+    assert {"key": "ev", "reason_code": "conflicting"} in ev_revenue["missing_inputs"]
+    assert {"key": "cash_and_equivalents", "reason_code": "conflicting"} in ev_revenue["missing_inputs"]
+    assert metrics["market_cap"]["value"] == pytest.approx(expected["unrelated_valid"]["market_cap"])
+    assert metrics["total_debt"]["value"] == pytest.approx(expected["unrelated_valid"]["total_debt"])
+    assert metrics["assets"]["value"] == pytest.approx(expected["unrelated_valid"]["assets"])
+    assert metrics["gross_margin"]["value"] == pytest.approx(0.4)
+
+
+def test_t_shares_conflict_top_missing_and_market_propagation(tmp_path):
+    db, path = _file_db(tmp_path, "shares_conflict.db")
+    try:
+        seeded = _seed(db, "shares_conflict")
+    finally:
+        db.close()
+    expected = seeded["case"]["expected"]
+    client = TestClient(create_app(path), raise_server_exceptions=False)
+    payload = client.get(
+        f"/api/companies/{seeded['issuer_id']}/metrics?as_of={AS_OF_AFTER}"
+    ).json()
+    metrics = payload["metrics"]
+
+    shares = metrics["shares_outstanding"]
+    assert shares["status"] == "missing"
+    assert shares["reason_code"] == "conflicting"
+    assert shares["conflict_kind"] == expected["conflict_kind"]
+    assert set(payload["missing"]) == set(expected["missing_keys"])
+    for key in ("shares_outstanding", "market_cap", "pe", "ps", "earnings_yield", "fcf_yield", "book_to_market", "ev", "ev_revenue"):
+        assert key in payload["missing"]
+        assert metrics[key]["status"] == "missing"
+        assert metrics[key]["reason_code"] == "conflicting"
+        assert metrics[key]["conflict_kind"] == expected["conflict_kind"]
+    assert {"key": "shares_outstanding", "reason_code": "conflicting"} in metrics["market_cap"]["missing_inputs"]
+    assert {"key": "market_cap", "reason_code": "conflicting"} in metrics["pe"]["missing_inputs"]
+    assert {"key": "market_cap", "reason_code": "conflicting"} in metrics["ev"]["missing_inputs"]
+    assert {"key": "shares_outstanding", "reason_code": "conflicting"} in metrics["ev"]["missing_inputs"]
+    assert metrics["ev_revenue"]["conflict_kind"] == expected["conflict_kind"]
+    assert metrics["cash_and_equivalents"]["value"] == pytest.approx(50.0)
+    assert metrics["assets"]["value"] == pytest.approx(500.0)
 
 
 def test_t_metric_cache_version_and_stale_snapshot(conflict_terminal):

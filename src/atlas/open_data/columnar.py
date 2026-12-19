@@ -1217,6 +1217,7 @@ class ColumnarEvidence:
         """
         from ..entities.master import SecurityMaster  # noqa: PLC0415
         from ..evidence.kernel import EvidenceKernel  # noqa: PLC0415
+        from ..ingestion.sec_submissions import FilingInfo, FilingRepository  # noqa: PLC0415
         from ..storage.db import open_database  # noqa: PLC0415
         from ..storage.sources import SEC_EDGAR, SourceRegistry, ensure_default_sources  # noqa: PLC0415
 
@@ -1240,6 +1241,36 @@ class ColumnarEvidence:
                             f"&snapshot={snapshot_id or self.manifest['snapshot_id']}"),
                 observed_at=(self.manifest.get("archive") or {}).get("retrieved_at"),
             )
+            # Carry the filing-level amendment link into the filing table, which is the
+            # field the kernel reads. This keeps materialised reads in parity with the
+            # columnar selector's filing.amends_accession resolution.
+            filings_by_accession: dict[str, FilingInfo] = {}
+            for record in parsed.records:
+                accession = record.accession_number
+                if not accession:
+                    continue
+                existing = filings_by_accession.get(accession)
+                if existing is None:
+                    filings_by_accession[accession] = FilingInfo(
+                        accession_number=accession,
+                        cik=normalized,
+                        form_type=record.form_type or "UNKNOWN",
+                        filed_date=record.filed_date or record.period_end or "",
+                        acceptance_datetime=record.acceptance_datetime,
+                        period_of_report=record.period_end,
+                        is_amendment=bool(record.form_type and record.form_type.strip().upper().endswith("/A")),
+                        amends_accession=record.amends_accession,
+                        is_xbrl=True,
+                        is_inline_xbrl=True,
+                    )
+                elif record.amends_accession and not existing.amends_accession:
+                    existing.amends_accession = record.amends_accession
+            if filings_by_accession:
+                FilingRepository(db).upsert_many(
+                    list(filings_by_accession.values()),
+                    issuer_id=issuer_id,
+                    source_id=SEC_EDGAR.source_id,
+                )
             summary = EvidenceKernel(db).ingest_many(
                 parsed.records, continue_on_error=continue_on_error, batch_size=batch_size)
             return {
