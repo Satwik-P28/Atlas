@@ -1928,8 +1928,14 @@ class EquityResearchService:
             "",
             f"- Free cash flow is **{_money(_value(metrics, 'free_cash_flow'))} USD** after absolute capex; "
             "capital intensity can make a DCF negative even when accounting profit is positive.",
-            f"- Total debt is **{_money(_value(metrics, 'total_debt'))} USD** against "
-            f"**{_money(_value(metrics, 'cash_and_equivalents'))} USD** of cash and equivalents, where both are reported.",
+            "- Total debt is **" + (
+                f"{_money(_value(metrics, 'total_debt'))} "
+                f"{(metrics.get('metrics', {}).get('total_debt') or {}).get('unit') or 'USD'}"
+                if _value(metrics, 'total_debt') is not None
+                else "missing (" + str(
+                    (metrics.get('metrics', {}).get('total_debt') or {}).get('reason_code') or "unavailable"
+                ) + ")"
+            ) + f"** against **{_money(_value(metrics, 'cash_and_equivalents'))} USD** of cash and equivalents, where both are reported.",
             "- Accounting identity differences and missing fields are shown above. They are not adjusted away.",
             "- The model does not include litigation, regulatory, concentration or management-quality judgments.",
             "",

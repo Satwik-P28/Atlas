@@ -48,9 +48,11 @@ UNSUPPORTED_FAMILIES: dict[str, str] = {
         "no canonical concept. us-gaap:MinorityInterest is a balance-sheet claim between "
         "liabilities and parent equity; folding it into either is a different quantity."),
     "total_debt": (
-        "no canonical aggregate. LongTermDebt, LongTermDebtNoncurrent and ShortTermBorrowings "
-        "overlap differently by filer, so a sum would double-count for some issuers and omit "
-        "lease or commercial-paper balances for others."),
+        "no unconditional canonical aggregate. LongTermDebt, LongTermDebtNoncurrent and "
+        "ShortTermBorrowings overlap differently by filer, so a sum without filing/period "
+        "support would double-count for some issuers and omit other balances. The typed debt "
+        "resolver returns missing unless support establishes a reported total or a complete "
+        "disjoint addend set."),
     "restricted_cash": (
         "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents combines restricted and "
         "unrestricted balances; it is declared different from cash_and_equivalents, and a "
@@ -232,6 +234,12 @@ _EQUIVALENCE: dict[str, dict[str, tuple[str, str]]] = {
         "us-gaap:ShortTermBorrowings":
             (Equivalence.CONDITIONAL, "includes commercial paper where the filer folds it in"),
         "us-gaap:CommercialPaper": (Equivalence.DIFFERENT, "commercial paper only"),
+    },
+    "reported_total_debt": {
+        "us-gaap:DebtLongtermAndShorttermCombinedAmount":
+            (Equivalence.CONDITIONAL,
+             "combined long-term and short-term debt; valid as a reported total only with "
+             "filing/period support identifying it as total debt"),
     },
     "shares_outstanding": {
         "us-gaap:CommonStockSharesOutstanding": (Equivalence.EXACT, ""),
