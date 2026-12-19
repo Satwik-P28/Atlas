@@ -247,8 +247,17 @@ class SecIngestor:
         if companyfacts_doc_id:
             report.documents.append(companyfacts_doc_id)
 
+        from ..finance.debt import store_support_records
+
         with self.db.transaction():
             summary: IngestSummary = self.kernel.ingest_many(facts.records)
+            if facts.support_records:
+                store_support_records(
+                    self.db,
+                    entity_id=issuer_id,
+                    source_id=SEC_EDGAR.source_id,
+                    records=facts.support_records,
+                )
         report.evidence = summary.to_dict()
         report.submissions = submissions.to_dict()
         report.companyfacts = facts.to_dict()

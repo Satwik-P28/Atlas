@@ -1,0 +1,126 @@
+{
+  "_atlas_debt_support": [
+    {
+      "accession": "0000900004-24-000001",
+      "accounting_support": "Filing presentation and accounting policy in the fixture document establish this classification.",
+      "components": [
+        "us-gaap:LongTermDebtCurrent"
+      ],
+      "decision": "inclusive_of",
+      "element": "LongTermDebt",
+      "fixture_document": "debt/inclusive_plus_disjoint/companyfacts.json",
+      "period_end": "2023-12-31",
+      "taxonomy": "us-gaap"
+    },
+    {
+      "accession": "0000900004-24-000001",
+      "accounting_support": "Filing presentation and accounting policy in the fixture document establish this classification.",
+      "components": [
+        "us-gaap:LongTermDebt",
+        "us-gaap:LongTermDebtCurrent"
+      ],
+      "decision": "disjoint_from",
+      "element": "CommercialPaper",
+      "fixture_document": "debt/inclusive_plus_disjoint/companyfacts.json",
+      "period_end": "2023-12-31",
+      "taxonomy": "us-gaap"
+    }
+  ],
+  "cik": "0000900004",
+  "entityName": "Atlas Debt Fixture inclusive_plus_disjoint",
+  "facts": {
+    "us-gaap": {
+      "CashAndCashEquivalentsAtCarryingValue": {
+        "units": {
+          "USD": [
+            {
+              "accn": "0000900004-24-000001",
+              "end": "2023-12-31",
+              "filed": "2024-02-15",
+              "form": "10-K",
+              "fp": "FY",
+              "fy": 2023,
+              "val": 100
+            }
+          ]
+        }
+      },
+      "CommercialPaper": {
+        "units": {
+          "USD": [
+            {
+              "accn": "0000900004-24-000001",
+              "end": "2023-12-31",
+              "filed": "2024-02-15",
+              "form": "10-K",
+              "fp": "FY",
+              "fy": 2023,
+              "val": 50
+            }
+          ]
+        }
+      },
+      "CommonStockSharesOutstanding": {
+        "units": {
+          "shares": [
+            {
+              "accn": "0000900004-24-000001",
+              "end": "2023-12-31",
+              "filed": "2024-02-15",
+              "form": "10-K",
+              "fp": "FY",
+              "fy": 2023,
+              "val": 100
+            }
+          ]
+        }
+      },
+      "LongTermDebt": {
+        "units": {
+          "USD": [
+            {
+              "accn": "0000900004-24-000001",
+              "end": "2023-12-31",
+              "filed": "2024-02-15",
+              "form": "10-K",
+              "fp": "FY",
+              "fy": 2023,
+              "val": 400
+            }
+          ]
+        }
+      },
+      "LongTermDebtCurrent": {
+        "units": {
+          "USD": [
+            {
+              "accn": "0000900004-24-000001",
+              "end": "2023-12-31",
+              "filed": "2024-02-15",
+              "form": "10-K",
+              "fp": "FY",
+              "fy": 2023,
+              "val": 100
+            }
+          ]
+        }
+      },
+      "Revenues": {
+        "units": {
+          "USD": [
+            {
+              "accn": "0000900004-24-000001",
+              "end": "2023-12-31",
+              "filed": "2024-02-15",
+              "form": "10-K",
+              "fp": "FY",
+              "fy": 2023,
+              "start": "2023-01-01",
+              "val": 500
+            }
+          ]
+        }
+      }
+    }
+  }
+}
