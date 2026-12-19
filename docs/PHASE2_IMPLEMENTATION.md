@@ -63,7 +63,7 @@ bar carries its source id.
 ## 3. Contract behaviour worth restating
 
 * **One selection engine.** Statements and metrics call `EvidenceKernel.as_of`; the
-  response reports the policy that ran (`atlas.select.point_in_time.v2`), completeness and
+  response reports the policy that ran (`atlas.select.point_in_time.v3`), completeness and
   exclusion counts. The TypeScript client has no as-of logic.
 * **Balance-sheet concepts are instants by definition.** The statement builder takes the
   period axis from the concept registry, so a payload that stores a zero-length window

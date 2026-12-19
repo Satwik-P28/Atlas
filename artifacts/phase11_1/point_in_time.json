@@ -23,6 +23,7 @@
         "accession_number": "0009999901-24-000031",
         "form_type": "10-Q/A",
         "availability_time": "2024-08-14T16:02:00Z",
+        "target_link": "0009999901-24-000004",
         "accession_url": "https://example.invalid/atlas-demo/0009999901-24-000031"
       }
     }
@@ -145,6 +146,14 @@
       "not_yet_available": 0
     }
   },
+  "supersessions": [
+    {
+      "reason": "restatement_of_0009999901-24-000004",
+      "evidence_kind": "record.supersedes",
+      "predecessor": "EV-fe5ae56918bc572c901f67f9",
+      "successor": "EV-ed9f0edc6d7f58189589d332"
+    }
+  ],
   "revision_chain": [
     {
       "evidence_id": "EV-fe5ae56918bc572c901f67f9",

@@ -1,0 +1,199 @@
+{
+  "synthetic": true,
+  "description": "Synthetic local fixtures for ATL-WO-2 cross-filing contradiction and supersession semantics. No network or vendor data.",
+  "defaults": {
+    "entity_id": "ISS-TEST",
+    "concept": "revenue",
+    "unit": "USD",
+    "period_start": "2024-01-01",
+    "period_end": "2024-03-31",
+    "fiscal_year": 2024,
+    "fiscal_period": "Q1",
+    "source_id": "sec-edgar",
+    "taxonomy": "us-gaap",
+    "source_concept": "Revenues",
+    "quality": "verified",
+    "verification": "source_primary",
+    "observed_at": "2024-09-01T12:00:00Z",
+    "availability_basis": "test.acceptance"
+  },
+  "cases": {
+    "cross_filing_originals": {
+      "records": [
+        {"key": "A1", "value": "100", "accession_number": "A1", "form_type": "10-Q", "filed_date": "2024-05-01", "availability_time": "2024-05-01T16:05:12Z", "revision_kind": "original"},
+        {"key": "A2", "value": "90", "accession_number": "A2", "form_type": "10-K", "filed_date": "2024-08-15", "availability_time": "2024-08-15T20:31:44Z", "revision_kind": "original"}
+      ],
+      "expected": {
+        "edges": [],
+        "reason_codes": ["conflicting"],
+        "conflict_kind": "cross_filing",
+        "selected": null,
+        "values": ["100", "90"],
+        "candidate_accessions": ["A1", "A2"],
+        "as_of": "2024-09-01T00:00:00Z",
+        "before_as_of": "2024-06-01T00:00:00Z",
+        "before_value": "100",
+        "before_excluded_not_yet_available": 1
+      }
+    },
+    "same_instant_originals": {
+      "records": [
+        {"key": "A1", "value": "100", "accession_number": "A1", "form_type": "10-Q", "filed_date": "2024-05-01", "availability_time": "2024-05-01T16:05:12Z", "revision_kind": "original"},
+        {"key": "A2", "value": "90", "accession_number": "A2", "form_type": "10-Q", "filed_date": "2024-05-01", "availability_time": "2024-05-01T16:05:12Z", "revision_kind": "original"}
+      ],
+      "expected": {
+        "edges": [],
+        "reason_codes": ["conflicting"],
+        "conflict_kind": "same_instant",
+        "selected": null,
+        "values": ["100", "90"],
+        "candidate_accessions": ["A1", "A2"],
+        "as_of": "2024-06-01T00:00:00Z"
+      }
+    },
+    "amendment_linked": {
+      "variants": {
+        "filing_only": {
+          "records": [
+            {"key": "A1", "value": "100", "accession_number": "A1", "form_type": "10-Q", "filed_date": "2024-05-01", "availability_time": "2024-05-01T16:05:12Z", "revision_kind": "original"},
+            {"key": "A2", "value": "90", "accession_number": "A2", "form_type": "10-Q/A", "filed_date": "2024-08-15", "availability_time": "2024-08-15T20:31:44Z", "revision_kind": "amendment"}
+          ],
+          "filing_links": {"A2": "A1"},
+          "expected": {"edges": [["A1", "A2", "amendment_of_A1"]], "evidence_kind": "filing.amends_accession", "selected": "90", "before_value": "100", "conflict": null}
+        },
+        "record_only": {
+          "records": [
+            {"key": "A1", "value": "100", "accession_number": "A1", "form_type": "10-Q", "filed_date": "2024-05-01", "availability_time": "2024-05-01T16:05:12Z", "revision_kind": "original"},
+            {"key": "A2", "value": "90", "accession_number": "A2", "form_type": "10-Q/A", "filed_date": "2024-08-15", "availability_time": "2024-08-15T20:31:44Z", "revision_kind": "amendment", "supersedes_key": "A1"}
+          ],
+          "expected": {"edges": [["A1", "A2", "amendment_of_A1"]], "evidence_kind": "record.supersedes", "selected": "90", "before_value": "100", "conflict": null}
+        },
+        "both_agree": {
+          "records": [
+            {"key": "A1", "value": "100", "accession_number": "A1", "form_type": "10-Q", "filed_date": "2024-05-01", "availability_time": "2024-05-01T16:05:12Z", "revision_kind": "original"},
+            {"key": "A2", "value": "90", "accession_number": "A2", "form_type": "10-Q/A", "filed_date": "2024-08-15", "availability_time": "2024-08-15T20:31:44Z", "revision_kind": "amendment", "supersedes_key": "A1"}
+          ],
+          "filing_links": {"A2": "A1"},
+          "expected": {"edges": [["A1", "A2", "amendment_of_A1"]], "evidence_kind": "record.supersedes", "selected": "90", "before_value": "100", "conflict": null}
+        },
+        "both_disagree": {
+          "records": [
+            {"key": "A1", "value": "100", "accession_number": "A1", "form_type": "10-Q", "filed_date": "2024-05-01", "availability_time": "2024-05-01T16:05:12Z", "revision_kind": "original"},
+            {"key": "A1B", "value": "100", "accession_number": "A1B", "form_type": "10-Q", "filed_date": "2024-05-02", "availability_time": "2024-05-02T16:05:12Z", "revision_kind": "original"},
+            {"key": "A2", "value": "90", "accession_number": "A2", "form_type": "10-Q/A", "filed_date": "2024-08-15", "availability_time": "2024-08-15T20:31:44Z", "revision_kind": "amendment", "supersedes_key": "A1"}
+          ],
+          "filing_links": {"A2": "A1B"},
+          "expected": {"edges": [], "issues": ["conflicting_supersession_targets"], "conflict_kind": "unresolved_revision", "selected": null, "values": ["100", "90"], "candidate_accessions": ["A1", "A1B", "A2"]}
+        }
+      }
+    },
+    "amendment_no_link": {
+      "records": [
+        {"key": "A1", "value": "100", "accession_number": "A1", "form_type": "10-Q", "filed_date": "2024-05-01", "availability_time": "2024-05-01T16:05:12Z", "revision_kind": "original"},
+        {"key": "A2", "value": "90", "accession_number": "A2", "form_type": "10-Q/A", "filed_date": "2024-08-15", "availability_time": "2024-08-15T20:31:44Z", "revision_kind": "amendment"}
+      ],
+      "expected": {"edges": [], "reason_codes": ["conflicting"], "conflict_kind": "unresolved_revision", "selected": null, "values": ["100", "90"], "candidate_accessions": ["A1", "A2"]}
+    },
+    "amendment_same_value": {
+      "records": [
+        {"key": "A1", "value": "100", "accession_number": "A1", "form_type": "10-Q", "filed_date": "2024-05-01", "availability_time": "2024-05-01T16:05:12Z", "revision_kind": "original"},
+        {"key": "A2", "value": "100", "accession_number": "A2", "form_type": "10-Q/A", "filed_date": "2024-08-15", "availability_time": "2024-08-15T20:31:44Z", "revision_kind": "amendment"}
+      ],
+      "filing_links": {"A2": "A1"},
+      "expected": {"edges": [], "reason_codes": [], "conflict_kind": null, "selected": "100", "selected_accession": "A1"}
+    },
+    "restatement_linked": {
+      "records": [
+        {"key": "A1", "value": "100", "accession_number": "A1", "form_type": "10-Q", "filed_date": "2024-05-01", "availability_time": "2024-05-01T16:05:12Z", "revision_kind": "original"},
+        {"key": "A2", "value": "90", "accession_number": "A2", "form_type": "10-K/A", "filed_date": "2024-08-15", "availability_time": "2024-08-15T20:31:44Z", "revision_kind": "restatement"}
+      ],
+      "filing_links": {"A2": "A1"},
+      "expected": {"edges": [["A1", "A2", "restatement_of_A1"]], "evidence_kind": "filing.amends_accession", "selected": "90", "before_value": "100", "conflict": null}
+    },
+    "unknown_availability": {
+      "records": [
+        {"key": "A1", "value": "100", "accession_number": "A1", "form_type": "10-Q", "filed_date": "2024-05-01", "availability_time": "2024-05-01T16:05:12Z", "revision_kind": "original"},
+        {"key": "A2", "value": "90", "accession_number": "A2", "form_type": "10-Q", "filed_date": "2024-08-15", "availability_time": null, "availability_precision": "unknown", "availability_basis": "test.unknown", "revision_kind": "original"}
+      ],
+      "expected": {"edges": [], "default_excluded_unknown": 1, "default_selected": "100", "include_unknown_conflict_kind": "cross_filing", "include_unknown_values": ["100", "90"], "include_unknown_selected": null}
+    },
+    "backfill_ingest_order": {
+      "records": [
+        {"key": "A2", "value": "90", "accession_number": "A2", "form_type": "10-Q", "filed_date": "2024-08-15", "availability_time": "2024-08-15T20:31:44Z", "revision_kind": "original"},
+        {"key": "A1", "value": "100", "accession_number": "A1", "form_type": "10-Q", "filed_date": "2024-05-01", "availability_time": "2024-05-01T16:05:12Z", "revision_kind": "original"}
+      ],
+      "expected": {"edges": [], "reason_codes": ["conflicting"], "conflict_kind": "cross_filing", "selected": null, "values": ["100", "90"], "candidate_accessions": ["A1", "A2"]}
+    },
+    "amendment_early_availability": {
+      "records": [
+        {"key": "A1", "value": "100", "accession_number": "A1", "form_type": "10-Q", "filed_date": "2024-05-01", "availability_time": "2024-05-01T16:05:12Z", "revision_kind": "original"},
+        {"key": "A2", "value": "90", "accession_number": "A2", "form_type": "10-Q/A", "filed_date": "2024-04-01", "availability_time": "2024-04-01T00:00:00Z", "revision_kind": "amendment"}
+      ],
+      "filing_links": {"A2": "A1"},
+      "expected": {"edges": [], "reason_codes": ["conflicting"], "conflict_kind": "unresolved_revision", "selected": null, "values": ["100", "90"], "candidate_accessions": ["A1", "A2"]}
+    },
+    "amendment_chain": {
+      "records": [
+        {"key": "A1", "value": "100", "accession_number": "A1", "form_type": "10-Q", "filed_date": "2024-05-01", "availability_time": "2024-05-01T16:05:12Z", "revision_kind": "original"},
+        {"key": "A2", "value": "90", "accession_number": "A2", "form_type": "10-Q/A", "filed_date": "2024-08-15", "availability_time": "2024-08-15T20:31:44Z", "revision_kind": "amendment"},
+        {"key": "A3", "value": "80", "accession_number": "A3", "form_type": "10-Q/A", "filed_date": "2024-08-20", "availability_time": "2024-08-20T16:05:12Z", "revision_kind": "amendment"}
+      ],
+      "filing_links": {"A2": "A1", "A3": "A2"},
+      "expected": {"edges": [["A1", "A2", "amendment_of_A1"], ["A2", "A3", "amendment_of_A2"]], "selected": "80", "superseded_values": ["100", "90"], "conflict": null}
+    },
+    "competing_amendments": {
+      "records": [
+        {"key": "A1", "value": "100", "accession_number": "A1", "form_type": "10-Q", "filed_date": "2024-05-01", "availability_time": "2024-05-01T16:05:12Z", "revision_kind": "original"},
+        {"key": "A2", "value": "90", "accession_number": "A2", "form_type": "10-Q/A", "filed_date": "2024-08-15", "availability_time": "2024-08-15T20:31:44Z", "revision_kind": "amendment"},
+        {"key": "A3", "value": "80", "accession_number": "A3", "form_type": "10-Q/A", "filed_date": "2024-08-20", "availability_time": "2024-08-20T16:05:12Z", "revision_kind": "amendment"}
+      ],
+      "filing_links": {"A2": "A1", "A3": "A1"},
+      "expected": {"edges": [["A1", "A2", "amendment_of_A1"], ["A1", "A3", "amendment_of_A1"]], "reason_codes": ["conflicting"], "conflict_kind": "cross_filing", "selected": null, "values": ["80", "90"], "candidate_accessions": ["A2", "A3"]}
+    },
+    "date_precision_amendment": {
+      "records": [
+        {"key": "A1", "value": "100", "accession_number": "A1", "form_type": "10-Q", "filed_date": "2024-05-01", "availability_time": "2024-05-01T16:05:12Z", "revision_kind": "original"},
+        {"key": "A2", "value": "90", "accession_number": "A2", "form_type": "10-Q/A", "filed_date": "2024-08-15", "availability_time": null, "availability_date": "2024-08-15", "revision_kind": "amendment"}
+      ],
+      "filing_links": {"A2": "A1"},
+      "expected": {"edges": [["A1", "A2", "amendment_of_A1"]], "selected": "90", "morning": "100", "end_of_day": "90", "conflict": null}
+    },
+    "unchanged_reassertion": {
+      "records": [
+        {"key": "A1", "value": "100", "accession_number": "A1", "form_type": "10-Q", "filed_date": "2024-05-01", "availability_time": "2024-05-01T16:05:12Z", "revision_kind": "original"},
+        {"key": "A2", "value": "100", "accession_number": "A2", "form_type": "10-K", "filed_date": "2024-08-15", "availability_time": "2024-08-15T20:31:44Z", "revision_kind": "original"}
+      ],
+      "expected": {"edges": [], "reason_codes": [], "conflict_kind": null, "selected": "100", "selected_accession": "A1", "revision_count": 2}
+    },
+    "production_conflict": {
+      "period_start": "2023-09-29",
+      "period_end": "2024-09-28",
+      "fiscal_year": 2024,
+      "fiscal_period": "FY",
+      "records": [
+        {"key": "R1", "concept": "revenue", "value": "100", "accession_number": "A1", "form_type": "10-Q", "filed_date": "2024-05-01", "availability_time": "2024-05-01T16:05:12Z", "revision_kind": "original"},
+        {"key": "R2", "concept": "revenue", "value": "90", "accession_number": "A2", "form_type": "10-K", "filed_date": "2024-08-15", "availability_time": "2024-08-15T20:31:44Z", "revision_kind": "original"},
+        {"key": "GP", "concept": "gross_profit", "value": "40", "accession_number": "A1", "form_type": "10-Q", "filed_date": "2024-05-01", "availability_time": "2024-05-01T16:05:12Z", "revision_kind": "original", "source_concept": "GrossProfit"},
+        {"key": "OI", "concept": "operating_income", "value": "20", "accession_number": "A1", "form_type": "10-Q", "filed_date": "2024-05-01", "availability_time": "2024-05-01T16:05:12Z", "revision_kind": "original", "source_concept": "OperatingIncomeLoss"},
+        {"key": "NI", "concept": "net_income", "value": "10", "accession_number": "A1", "form_type": "10-Q", "filed_date": "2024-05-01", "availability_time": "2024-05-01T16:05:12Z", "revision_kind": "original", "source_concept": "NetIncomeLoss"},
+        {"key": "OCF", "concept": "operating_cash_flow", "value": "15", "accession_number": "A1", "form_type": "10-Q", "filed_date": "2024-05-01", "availability_time": "2024-05-01T16:05:12Z", "revision_kind": "original", "source_concept": "NetCashProvidedByUsedInOperatingActivities"},
+        {"key": "CAPEX", "concept": "capex", "value": "5", "accession_number": "A1", "form_type": "10-Q", "filed_date": "2024-05-01", "availability_time": "2024-05-01T16:05:12Z", "revision_kind": "original", "source_concept": "PaymentsToAcquirePropertyPlantAndEquipment"},
+        {"key": "ASSETS", "concept": "assets", "value": "500", "accession_number": "A1", "form_type": "10-Q", "filed_date": "2024-05-01", "availability_time": "2024-05-01T16:05:12Z", "revision_kind": "original", "period_start": null, "period_type": "instant", "fiscal_period": "FY", "source_concept": "Assets"},
+        {"key": "LIAB", "concept": "liabilities", "value": "200", "accession_number": "A1", "form_type": "10-Q", "filed_date": "2024-05-01", "availability_time": "2024-05-01T16:05:12Z", "revision_kind": "original", "period_start": null, "period_type": "instant", "fiscal_period": "FY", "source_concept": "Liabilities"},
+        {"key": "EQUITY", "concept": "equity", "value": "300", "accession_number": "A1", "form_type": "10-Q", "filed_date": "2024-05-01", "availability_time": "2024-05-01T16:05:12Z", "revision_kind": "original", "period_start": null, "period_type": "instant", "fiscal_period": "FY", "source_concept": "StockholdersEquity"},
+        {"key": "SHARES", "concept": "shares_outstanding", "value": "10", "unit": "shares", "accession_number": "A1", "form_type": "10-Q", "filed_date": "2024-05-01", "availability_time": "2024-05-01T16:05:12Z", "revision_kind": "original", "period_start": null, "period_type": "instant", "fiscal_period": "FY", "source_concept": "CommonStockSharesOutstanding"}
+      ],
+      "expected": {
+        "edges": [],
+        "conflict_concept": "revenue",
+        "reason_codes": ["conflicting"],
+        "conflict_kind": "cross_filing",
+        "selected": null,
+        "values": ["100", "90"],
+        "candidate_accessions": ["A1", "A2"],
+        "missing_keys": ["revenue", "gross_margin", "operating_margin", "net_margin", "ev_revenue", "revenue_growth"],
+        "unrelated_valid": {"assets": 500.0}
+      }
+    }
+  }
+}

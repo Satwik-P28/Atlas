@@ -26,6 +26,9 @@ def source_fact(
     value: str,
     instant: str,
     accession: str,
+    revision_kind: str = "original",
+    form_type: str = "10-Q",
+    supersedes: str | None = None,
 ) -> EvidenceRecord:
     record = EvidenceRecord.build(
         entity_id=ENTITY,
@@ -39,11 +42,14 @@ def source_fact(
         quality="verified",
         verification="source_primary",
         accession_number=accession,
-        form_type="10-Q",
+        form_type=form_type,
+        revision_kind=revision_kind,
         observed_at="2024-09-01T00:00:00Z",
         taxonomy="us-gaap",
         source_concept="Revenues",
     )
+    if supersedes is not None:
+        record.supersedes = supersedes
     kernel.ingest(record)
     return record
 
@@ -153,7 +159,8 @@ def test_superseding_an_input_marks_computations_stale(graph):
     assert index.stale([revenue.evidence_id]) == []
 
     newer = source_fact(
-        kernel, concept="revenue", value="120", instant="2024-08-01T10:00:00Z", accession="A2"
+        kernel, concept="revenue", value="120", instant="2024-08-01T10:00:00Z", accession="A2",
+        revision_kind="amendment", form_type="10-Q/A", supersedes=revenue.evidence_id,
     )
     stale = index.stale([revenue.evidence_id])
     assert len(stale) == 1

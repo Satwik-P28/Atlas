@@ -349,6 +349,12 @@ def parse_companyfacts(
                         source_concept=tag,
                         accession_number=accession,
                         form_type=form,
+                        supersedes=str(observation.get("supersedes")).strip() if observation.get("supersedes") else None,
+                        amends_accession=(
+                            str(observation.get("amendsAccession") or observation.get("amends_accession")).strip()
+                            if (observation.get("amendsAccession") or observation.get("amends_accession"))
+                            else None
+                        ),
                         accepted_at=filing.acceptance_datetime if filing else None,
                         filed_date=observation.get("filed") or (filing.filed_date if filing else None),
                         raw_doc_id=raw_doc_id,

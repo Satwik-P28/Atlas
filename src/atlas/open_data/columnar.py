@@ -147,6 +147,8 @@ COLUMNS: tuple[str, ...] = (
     "accession_number",
     "form_type",
     "revision_kind",
+    "supersedes",
+    "amends_accession",
     "quality",
     "taxonomy",
     "source_concept",
@@ -215,6 +217,8 @@ def _row(record, *, cik: str, entity_name: str, member: str, snapshot_id: str) -
         "accession_number": record.accession_number,
         "form_type": record.form_type,
         "revision_kind": record.revision_kind,
+        "supersedes": record.supersedes,
+        "amends_accession": record.amends_accession,
         "quality": record.quality,
         "taxonomy": record.taxonomy,
         "source_concept": record.source_concept,
@@ -487,6 +491,186 @@ def _quality(row: Mapping[str, Any]) -> int:
     return QUALITY_RANK.get(str(row.get("quality") or ""), 9)
 
 
+_REVISION_KINDS = frozenset({"amendment", "restatement", "correction"})
+
+
+def _col_value(row: Mapping[str, Any]) -> str:
+    value = row.get("value_numeric")
+    if value is None:
+        value = row.get("value_text")
+    return "" if value is None else str(value)
+
+
+def _col_candidate(row: Mapping[str, Any]) -> dict[str, Any]:
+    value = row.get("value_numeric") if row.get("value_numeric") is not None else row.get("value_text")
+    taxonomy, source_concept = row.get("taxonomy"), row.get("source_concept")
+    return {
+        "evidence_id": row.get("evidence_id"),
+        "value": value,
+        "value_numeric": row.get("value_numeric"),
+        "value_text": row.get("value_text"),
+        "unit": row.get("unit"),
+        "concept": row.get("concept"),
+        "period_start": row.get("period_start"),
+        "period_end": row.get("period_end"),
+        "source_id": row.get("source_id"),
+        "source_concept": f"{taxonomy}:{source_concept}" if taxonomy and source_concept else source_concept,
+        "accession_number": row.get("accession_number"),
+        "form_type": row.get("form_type"),
+        "filed_date": row.get("filed_date"),
+        "acceptance_datetime": row.get("acceptance_datetime"),
+        "availability_time": row.get("availability_time"),
+        "availability_precision": row.get("availability_precision"),
+        "availability_basis": row.get("availability_basis"),
+        "observed_at": row.get("observed_at"),
+        "ingest_seq": row.get("ingest_seq"),
+        "revision_kind": row.get("revision_kind"),
+        "quality": row.get("quality"),
+        "verification": row.get("verification"),
+        "derivation_kind": row.get("derivation_kind", "source_observation"),
+        "raw_doc_id": row.get("raw_doc_id"),
+        "limitations": row.get("limitations"),
+    }
+
+
+def _col_resolve_revision(row: Mapping[str, Any], peers: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    revision_kind = str(row.get("revision_kind") or "")
+    if revision_kind not in _REVISION_KINDS:
+        return {"status": "none"}
+    if revision_kind == "amendment" and not str(row.get("form_type") or "").strip().upper().endswith("/A"):
+        return {"status": "failed"}
+    record_link = row.get("supersedes") or None
+    filing_link = row.get("amends_accession") or None
+    if not record_link and not filing_link:
+        return {"status": "failed"}
+    other = [item for item in peers if item.get("evidence_id") != row.get("evidence_id")]
+
+    def by_record(link: str):
+        return next((item for item in other if item.get("evidence_id") == link), None)
+
+    def by_filing(link: str):
+        return [item for item in other if item.get("accession_number") == link]
+
+    if record_link and filing_link:
+        record_target = by_record(record_link)
+        matches = by_filing(filing_link)
+        filing_target = matches[0] if len(matches) == 1 else None
+        if record_target is None or filing_target is None or record_target.get("evidence_id") != filing_target.get("evidence_id"):
+            return {"status": "failed"}
+        target, evidence_kind = record_target, "record.supersedes"
+    elif record_link:
+        target, evidence_kind = by_record(record_link), "record.supersedes"
+        if target is None:
+            return {"status": "failed"}
+    else:
+        matches = by_filing(str(filing_link))
+        if len(matches) != 1:
+            return {"status": "failed"}
+        target, evidence_kind = matches[0], "filing.amends_accession"
+    accession = row.get("accession_number")
+    target_accession = target.get("accession_number")
+    if not accession or not target_accession or accession == target_accession:
+        return {"status": "failed"}
+    if (
+        not row.get("availability_time")
+        or row.get("availability_precision") == AVAILABILITY_UNKNOWN
+        or not target.get("availability_time")
+        or target.get("availability_precision") == AVAILABILITY_UNKNOWN
+    ):
+        return {"status": "failed"}
+    if str(row.get("availability_time")) < str(target.get("availability_time")):
+        return {"status": "failed"}
+    return {
+        "status": "valid",
+        "target_id": target.get("evidence_id"),
+        "evidence_kind": evidence_kind,
+        "reason": f"{revision_kind}_of_{target_accession}",
+    }
+
+
+def _col_resolve_versions(versions: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    rows = list(versions)
+    resolutions = {
+        str(row.get("evidence_id")): _col_resolve_revision(row, rows)
+        for row in rows
+    }
+    edges: list[dict[str, Any]] = []
+    superseded_ids: set[str] = set()
+    for row in rows:
+        resolution = resolutions[str(row.get("evidence_id"))]
+        if resolution.get("status") != "valid":
+            continue
+        target = next((item for item in rows if item.get("evidence_id") == resolution.get("target_id")), None)
+        if target is None or _col_value(target) == _col_value(row):
+            continue
+        edges.append(
+            {
+                "predecessor": target,
+                "successor": row,
+                "reason": resolution["reason"],
+                "evidence_kind": resolution["evidence_kind"],
+            }
+        )
+        superseded_ids.add(str(target.get("evidence_id")))
+    tips = [row for row in rows if str(row.get("evidence_id")) not in superseded_ids] or rows
+    values = {_col_value(row) for row in tips}
+    conflict_kind = None
+    if len(values) > 1:
+        for left_index, left in enumerate(tips):
+            for right in tips[left_index + 1 :]:
+                if _col_value(left) == _col_value(right):
+                    continue
+                if left.get("accession_number") and left.get("accession_number") == right.get("accession_number"):
+                    conflict_kind = "same_filing"
+                    break
+            if conflict_kind:
+                break
+        if conflict_kind is None:
+            for tip in tips:
+                if not any(_col_value(tip) != _col_value(other) for other in tips if other is not tip):
+                    continue
+                resolution = resolutions[str(tip.get("evidence_id"))]
+                if str(tip.get("revision_kind") or "") in _REVISION_KINDS and resolution.get("status") == "failed":
+                    conflict_kind = "unresolved_revision"
+                    break
+        if conflict_kind is None:
+            for left_index, left in enumerate(tips):
+                for right in tips[left_index + 1 :]:
+                    if _col_value(left) == _col_value(right):
+                        continue
+                    if (
+                        str(left.get("accession_number") or "") != str(right.get("accession_number") or "")
+                        and str(left.get("availability_time") or "") != str(right.get("availability_time") or "")
+                    ):
+                        conflict_kind = "cross_filing"
+                        break
+                if conflict_kind:
+                    break
+        if conflict_kind is None:
+            conflict_kind = "same_instant"
+        return {"chosen": None, "tips": tips, "conflict_kind": conflict_kind, "edges": edges}
+    chosen = min(
+        tips,
+        key=lambda row: (
+            str(row.get("availability_time") or ""),
+            _quality(row),
+            row.get("ingest_seq") or 0,
+            str(row.get("accession_number") or ""),
+            str(row.get("evidence_id") or ""),
+        ),
+    )
+    return {"chosen": chosen, "tips": tips, "conflict_kind": None, "edges": edges}
+
+
+def _col_edge_payload(edge: Mapping[str, Any]) -> dict[str, Any]:
+    return {
+        "reason": edge["reason"],
+        "evidence_kind": edge["evidence_kind"],
+        "predecessor": _col_candidate(edge["predecessor"]),
+        "successor": _col_candidate(edge["successor"]),
+    }
+
+
 @dataclass
 class ColumnarEvidence:
     """DuckDB access to one columnar build. Nothing is imported into SQLite.
@@ -557,11 +741,21 @@ class ColumnarEvidence:
         files = self._bucket_files(bucket)
         source = ("read_parquet([" + ",".join(_literal(path) for path in files) + "])"
                   if files else "fact")
+        extra_columns = ""
+        if "supersedes" in self.columns:
+            extra_columns += ", supersedes"
+        else:
+            extra_columns += ", CAST(NULL AS VARCHAR) AS supersedes"
+        if "amends_accession" in self.columns:
+            extra_columns += ", amends_accession"
+        else:
+            extra_columns += ", CAST(NULL AS VARCHAR) AS amends_accession"
         sql = (f"SELECT cik, concept, value_numeric, unit, unit_kind, currency, "
                f" period_start, period_end, period_type, fiscal_year, fiscal_period, "
                f" availability_time, availability_precision, availability_basis, "
                f" filed_date, accession_number, form_type, revision_kind, quality, "
-               f" taxonomy, source_concept, ingest_seq"
+               f" taxonomy, source_concept, ingest_seq, evidence_id"
+               + extra_columns
                + (", consolidated_scope" if self.scope_verified else "")
                + f" FROM {source} WHERE cik=?")
         params: list[Any] = [normalized]
@@ -610,18 +804,19 @@ class ColumnarEvidence:
 
     def statement(self, cik: str, *, period_end: str | None = None,
                   as_of: str | None = None) -> dict[str, Any]:
-        """One period's facts, selected the way the canonical evidence kernel selects.
+        """One period's facts under the shared v3 conflict/refusal contract.
 
-        Grouping is by concept, period, unit, currency and scope; the latest available
-        version wins, identical values keep the earliest document as provenance, and two
-        different values at the same availability instant are reported as a contradiction
-        rather than silently resolved by row order.
+        Grouping is by concept, period, unit, currency and scope. A value is selected
+        only when the current tips agree; differing current tips are omitted from
+        ``concepts``/``evidence`` and disclosed in ``contradictions`` with both sides.
         """
         self._require_scope()
         rows = self.company(cik, as_of=as_of)
         if not rows:
             return {"cik": normalize_cik(cik), "period_end": period_end, "concepts": {},
-                    "evidence": {}, "contradictions": [], "selection_policy": "kernel_parity_v1"}
+                    "evidence": {}, "contradictions": [], "supersessions": [],
+                    "selection_policy": "atlas.select.point_in_time.v3",
+                    "implementation": "columnar", "parity_policy": "kernel_parity_v1"}
         target = period_end or rows[0]["period_end"]
         grouped: dict[str, list[dict[str, Any]]] = {}
         for row in rows:
@@ -629,6 +824,8 @@ class ColumnarEvidence:
                 grouped.setdefault(row["concept"], []).append(row)
         selected: dict[str, dict[str, Any]] = {}
         contradictions: list[dict[str, Any]] = []
+        supersessions: list[dict[str, Any]] = []
+        conflicted_concepts: set[str] = set()
         for concept, candidates in grouped.items():
             # A fiscal year end is also the end of a fourth quarter, so the same concept
             # can carry a 3-month and a 12-month value for one date. Prefer the annual
@@ -646,31 +843,57 @@ class ColumnarEvidence:
                        row.get("unit") or "", row.get("currency") or "", CONSOLIDATED_SCOPE)
                 by_identity.setdefault(key, []).append(row)
             for key, versions in by_identity.items():
-                versions.sort(key=lambda row: (row["availability_time"] or "", _quality(row),
-                                               row["ingest_seq"], row["accession_number"] or ""))
-                latest = versions[-1]
-                same_moment = [row for row in versions
-                               if (row["availability_time"] or "") == (latest["availability_time"] or "")]
-                if len({row["value_numeric"] for row in same_moment}) > 1:
+                versions.sort(key=lambda row: (str(row.get("evidence_id") or ""), row.get("ingest_seq") or 0))
+                resolved = _col_resolve_versions(versions)
+                supersessions.extend(_col_edge_payload(edge) for edge in resolved["edges"])
+                if resolved["conflict_kind"] is not None:
+                    tips = resolved["tips"]
+                    latest = max((row.get("availability_time") or "" for row in tips), default="")
                     contradictions.append({
+                        "reason_code": "conflicting",
+                        "conflict_kind": resolved["conflict_kind"],
                         "concept": concept,
+                        "period_start": key[1] or None,
                         "period_end": key[2],
-                        "availability_time": latest["availability_time"],
-                        "values": sorted({row["value_numeric"] for row in same_moment}),
-                        "accessions": sorted({row["accession_number"] for row in same_moment
-                                              if row["accession_number"]}),
+                        "unit": key[3],
+                        "availability_time": latest,
+                        "time": latest,
+                        "values": sorted({_col_value(row) for row in tips}),
+                        "evidence_ids": sorted(str(row.get("evidence_id")) for row in tips),
+                        "selected": None,
+                        "accessions": sorted({row["accession_number"] for row in tips
+                                              if row.get("accession_number")}),
+                        "form_types": sorted({row["form_type"] for row in tips if row.get("form_type")}),
+                        "candidates": [
+                            _col_candidate(row)
+                            for row in sorted(tips, key=lambda item: (item.get("availability_time") or "", str(item.get("evidence_id") or "")))
+                        ],
+                        "note": "conflicting assertions are unresolved; no value is selected",
                     })
-                chosen = min((row for row in versions
-                              if row["value_numeric"] == latest["value_numeric"]),
-                             key=lambda row: (row["availability_time"] or "", row["ingest_seq"]))
-                selected[concept] = chosen
+                    conflicted_concepts.add(concept)
+                    selected.pop(concept, None)
+                else:
+                    chosen = resolved["chosen"]
+                    if chosen is not None and concept not in conflicted_concepts:
+                        selected[concept] = chosen
+        supersessions.sort(
+            key=lambda item: (
+                item["predecessor"].get("availability_time") or "",
+                str(item["predecessor"].get("evidence_id") or ""),
+                item["successor"].get("availability_time") or "",
+                str(item["successor"].get("evidence_id") or ""),
+            )
+        )
         return {
             "cik": normalize_cik(cik),
             "period_end": target,
             "concepts": {name: value["value_numeric"] for name, value in selected.items()},
             "evidence": selected,
             "contradictions": contradictions,
-            "selection_policy": "kernel_parity_v1",
+            "supersessions": supersessions,
+            "selection_policy": "atlas.select.point_in_time.v3",
+            "implementation": "columnar",
+            "parity_policy": "kernel_parity_v1",
             "scope": CONSOLIDATED_SCOPE,
         }
 
@@ -943,12 +1166,23 @@ class ColumnarEvidence:
                 "period_end": period_end or None,
             }
             if len(values) > 1:
+                resolved = _col_resolve_versions(items)
+                evidenced = bool(resolved["edges"])
+                claimed = any(str(row.get("revision_kind") or "") in _REVISION_KINDS for row in items)
+                if evidenced:
+                    category = "amendment_revision" if amended else "evidenced_revision"
+                elif claimed:
+                    category = "unresolved_revision"
+                else:
+                    category = "value_conflict"
                 findings.append({
                     **identity,
-                    "category": "amendment_revision" if amended else "value_revision",
+                    "category": category,
                     "accessions": accessions,
                     "values": values,
                     "amended": amended,
+                    "evidence_status": "evidenced_target_link" if evidenced else "no_evidenced_target_link",
+                    "supersessions": [_col_edge_payload(edge) for edge in resolved["edges"]],
                     "forms": sorted({str(row["form_type"] or "") for row in items}),
                     "observations": len(items),
                     "first_available": items[0]["availability_time"],
