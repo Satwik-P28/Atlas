@@ -40,6 +40,7 @@ from ._read_models_base import (
     _duration_days,
     _source_status,
     _text,
+    _security_summary,
     resolve_company,
 )
 
