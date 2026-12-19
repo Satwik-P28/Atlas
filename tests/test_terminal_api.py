@@ -236,7 +236,13 @@ def test_metrics_expose_formulas_and_evidence(terminal):
     assert data["metrics"]["pe"]["value"] > 0
     assert data["metrics"]["revenue_growth"]["comparison_period_end"] == "2023-09-30"
     assert "free_cash_flow" in data["metrics"]
-    assert data["missing"] == []
+    # ATL-WO-1: this fixture has no supported debt facts, so debt and its downstream
+    # EV metrics are typed missing rather than numeric zero-derived values.
+    assert data["metrics"]["total_debt"]["status"] == "missing"
+    assert data["metrics"]["total_debt"]["reason_code"] == "unavailable"
+    assert data["metrics"]["ev"]["status"] == "missing"
+    assert data["metrics"]["ev_revenue"]["status"] == "missing"
+    assert set(data["missing"]) == {"total_debt", "ev", "ev_revenue"}
 
 
 def test_market_views_ranges_and_indicators(terminal):
@@ -546,9 +552,12 @@ def test_valuation_defaults_and_dcf(terminal):
     revenue = payload["defaults"].get("revenue")
     if not revenue:
         return  # the shared fixture may not carry a revenue fact; arithmetic tests cover the model
+    # ATL-WO-1: the shared fixture has no supported total debt, so the DCF requires an
+    # explicit caller debt assumption instead of using a zero default.
+    assert payload["defaults"].get("debt") is None
     response = client.post(
         "/api/valuation/dcf",
-        json={"issuer": issuer, "assumptions": {"revenue_growth": [0.05] * 5}},
+        json={"issuer": issuer, "assumptions": {"revenue_growth": [0.05] * 5, "debt": 0.0}},
     )
     assert response.status_code == 200, response.text
     result = response.json()
@@ -558,7 +567,10 @@ def test_valuation_defaults_and_dcf(terminal):
     assert len(result["trace"]) > 10
     assert result["manifest"]["compiler_version"] == "atlas.fec.compiler.v1"
 
-    sensitivity = client.post("/api/valuation/sensitivity", json={"issuer": issuer})
+    sensitivity = client.post(
+        "/api/valuation/sensitivity",
+        json={"issuer": issuer, "assumptions": {"debt": 0.0}},
+    )
     assert sensitivity.status_code == 200, sensitivity.text
     assert len(sensitivity.json()["matrix"]) == 5
 

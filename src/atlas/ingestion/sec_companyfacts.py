@@ -43,6 +43,7 @@ from ..core.temporal import (
 )
 from ..core.units import UnitKind, canonical_decimal, parse_unit
 from ..evidence.model import DerivationKind, EvidenceRecord, Quality, RevisionKind, Verification, lineage_step
+from ..finance.debt import DEBT_CONCEPTS, normalize_support_payload
 from .sec_submissions import FilingInfo
 
 SEC_COMPANYFACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json"
@@ -61,6 +62,7 @@ class CompanyFactsResult:
     stats: dict[str, Any] = field(default_factory=dict)
     unmapped_tags: list[str] = field(default_factory=list)
     issues: list[dict[str, Any]] = field(default_factory=list)
+    support_records: list[dict[str, Any]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -69,6 +71,7 @@ class CompanyFactsResult:
             "stats": self.stats,
             "unmapped_tags": self.unmapped_tags,
             "issues": self.issues,
+            "debt_support": len(self.support_records),
             "records": len(self.records),
         }
 
@@ -170,6 +173,10 @@ def parse_companyfacts(
         entity_name=payload.get("entityName"),
         cik=str(payload.get("cik")) if payload.get("cik") is not None else None,
     )
+    support_records, support_issues = normalize_support_payload(payload)
+    result.support_records = support_records
+    result.issues.extend(support_issues)
+    debt_concepts = set(DEBT_CONCEPTS)
 
     mapped_tags: set[tuple[str, str]] = set()
     observations_total = 0
@@ -259,6 +266,10 @@ def parse_companyfacts(
                         str(observation.get("accn") or ""),
                         str(observation.get("val")),
                     )
+                    if concept_key in debt_concepts:
+                        # Distinct debt elements are distinct candidates even when they
+                        # share period, accession and value. The resolver decides overlap.
+                        key = (*key, str(namespace), str(tag))
                     if key in chosen:
                         duplicates_removed += 1
                         continue
@@ -374,6 +385,11 @@ def parse_companyfacts(
                     period.end.isoformat(),
                     accession or "",
                 )
+                if concept_key in debt_concepts:
+                    # Keep one evidence record per source tag; overlapping debt tags are
+                    # preserved for filing/period support classification rather than
+                    # collapsed by registry priority.
+                    key = (*key, f"{namespace}:{tag}")
                 previous = dedupe.get(key)
                 if previous is not None:
                     if previous.value_numeric != record.value_numeric:

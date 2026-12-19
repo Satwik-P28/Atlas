@@ -1,0 +1,77 @@
+{
+  "as_of": "2024-06-01T23:59:59Z",
+  "case": "reported_zero_total",
+  "cik": "0000900013",
+  "metrics": {
+    "derived_total_debt": {
+      "evidence_present": false,
+      "missing_inputs": [
+        {
+          "key": "long_term_debt",
+          "reason_code": "unavailable"
+        },
+        {
+          "key": "short_term_debt",
+          "reason_code": "unavailable"
+        }
+      ],
+      "reason_code": "unavailable",
+      "status": "missing",
+      "unit": null,
+      "value": null
+    },
+    "long_term_debt": {
+      "evidence_present": false,
+      "missing_inputs": [
+        {
+          "key": "long_term_debt",
+          "reason_code": "unavailable"
+        }
+      ],
+      "reason_code": "unavailable",
+      "status": "missing",
+      "unit": null,
+      "value": null
+    },
+    "reported_total_debt": {
+      "evidence_present": true,
+      "missing_inputs": [],
+      "reason_code": null,
+      "status": "reported",
+      "unit": "USD",
+      "value": 0.0
+    },
+    "short_term_debt": {
+      "evidence_present": false,
+      "missing_inputs": [
+        {
+          "key": "short_term_debt",
+          "reason_code": "unavailable"
+        }
+      ],
+      "reason_code": "unavailable",
+      "status": "missing",
+      "unit": null,
+      "value": null
+    },
+    "total_debt": {
+      "basis": "reported",
+      "evidence_present": true,
+      "missing_inputs": [],
+      "reason_code": null,
+      "status": "reported",
+      "unit": "USD",
+      "value": 0.0
+    }
+  },
+  "note": "common synthetic market set: market cap 1000, cash 100, revenue 500",
+  "period_end": "2023-12-31",
+  "ticker": "FIX13",
+  "valuations": {
+    "cash_and_equivalents": 100.0,
+    "ev": 900.0,
+    "ev_revenue": 1.8,
+    "market_cap": 1000.0,
+    "revenue": 500.0
+  }
+}

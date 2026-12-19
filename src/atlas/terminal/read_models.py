@@ -22,6 +22,8 @@ from typing import Any, Iterable, Sequence
 
 from ..core.concepts import concept_metadata
 from ..core.errors import UnknownEntity, ValidationError
+from ..core.units import same_unit_and_scale
+from ..finance.debt import load_debt_candidates, load_debt_support, resolve_debt
 from ..core.temporal import AsOfMode, iso, iso_date, parse_date, utcnow
 from ..entities.master import SecurityMaster
 from ..evidence.kernel import EvidenceKernel, SELECTION_POLICY
@@ -44,7 +46,7 @@ DERIVED_FORMULAS = {
     "revenue_growth": "revenue_t / revenue_{t-1} - 1 (same fiscal period type, duration within 10 days)",
     "liabilities_to_assets": "liabilities / assets",
     "roe": "net_income / equity",
-    "total_debt": "long_term_debt + short_term_debt",
+    "total_debt": "resolved reported or supported disjoint debt total (atlas.derived.total_debt.v2)",
     "free_cash_flow": "operating_cash_flow - abs(capex)",
     "market_cap": "last_close * shares_outstanding",
     "pe": "market_cap / net_income",
@@ -776,8 +778,6 @@ def issuer_metrics(
         ("equity", "Shareholders' equity"),
         ("preferred_stock", "Preferred stock"),
         ("cash_and_equivalents", "Cash and equivalents"),
-        ("long_term_debt", "Long-term debt"),
-        ("short_term_debt", "Short-term debt"),
         ("shares_outstanding", "Shares outstanding"),
         ("weighted_average_shares_diluted", "Weighted average diluted shares"),
         ("eps_diluted", "Diluted EPS"),
@@ -787,6 +787,22 @@ def issuer_metrics(
         metric = source_metric(concept, label)
         if metric:
             metrics[concept] = metric
+
+    # Debt is resolved from distinct source-tag candidates and filing/period support.
+    # Missing components, unsupported inclusion and conflicting bases are typed missing
+    # results; they are never converted to numeric zero.
+    debt_candidates = load_debt_candidates(
+        db,
+        issuer["issuer_id"],
+        as_of=instant,
+        mode_column=AsOfMode(resolved_mode).column,
+        period_end=reference_end,
+    )
+    debt_support = load_debt_support(db, issuer["issuer_id"], period_end=reference_end)
+    debt_results = resolve_debt(debt_candidates, debt_support, period_end=reference_end)
+    for key in ("long_term_debt", "short_term_debt", "reported_total_debt",
+                "derived_total_debt", "total_debt"):
+        metrics[key] = debt_results[key]
 
     # Average-equity ROE needs the prior fiscal-year instant, not the prior duration
     # fact. Keep it as a separate, evidenced concept so an ending-equity proxy is never
@@ -928,46 +944,7 @@ def issuer_metrics(
     if "net_income" in metrics and "equity" in metrics and metrics["equity"]["value"]:
         derived("roe", "Return on equity", "net_income", "equity")
 
-    # Total debt and free cash flow are additive combinations, not ratios.
-    if "long_term_debt" in metrics or "short_term_debt" in metrics:
-        debt_blocking = [
-            name
-            for name in ("long_term_debt", "short_term_debt")
-            if name in metrics and metrics[name].get("status") == "missing"
-        ]
-        if debt_blocking:
-            add_propagated_missing(
-                "total_debt",
-                "Total debt",
-                kind="derived_sum",
-                formula=DERIVED_FORMULAS["total_debt"],
-                blocking=debt_blocking,
-                inputs=["long_term_debt", "short_term_debt"],
-                period_end=reference_end,
-                note="components reported; a missing component is treated as zero only when the other is present",
-            )
-        else:
-            total_debt = Decimal(str(metrics.get("long_term_debt", {}).get("value") or 0)) + Decimal(
-                str(metrics.get("short_term_debt", {}).get("value") or 0)
-            )
-            metrics["total_debt"] = {
-                "key": "total_debt",
-                "label": "Total debt",
-                "value": float(total_debt),
-                "text": f"{total_debt:.2f}",
-                "unit": "USD",
-                "kind": "derived_sum",
-                "formula": DERIVED_FORMULAS["total_debt"],
-                "period_end": reference_end,
-                "evidence_ids": [
-                    eid
-                    for name in ("long_term_debt", "short_term_debt")
-                    for eid in metrics.get(name, {}).get("evidence_ids", [])
-                ],
-                "note": "components reported; a missing component is treated as zero only when the other is present",
-                "status": "selected",
-                "reason_code": None,
-            }
+    # Free cash flow is an additive combination, not a ratio.
     if "operating_cash_flow" in metrics and "capex" in metrics:
         fcf_blocking = [
             name
@@ -1048,12 +1025,13 @@ def issuer_metrics(
     if latest_bar and shares_metric.get("status") != "missing" and shares_metric.get("value") is not None:
         shares = Decimal(str(shares_metric["value"]))
         cap = Decimal(str(latest_bar.close)) * shares
+        cap_unit = str(latest_bar.currency or "USD")
         metrics["market_cap"] = {
             "key": "market_cap",
             "label": "Market capitalisation",
             "value": float(cap),
             "text": f"{cap:.2f}",
-            "unit": "USD",
+            "unit": cap_unit,
             "kind": "derived_market",
             "formula": DERIVED_FORMULAS["market_cap"],
             "period_end": reference_end,
@@ -1115,72 +1093,202 @@ def issuer_metrics(
                     f"{_source_status(db, latest_bar.source_id)}"
                 ),
             }
-        if (
-            "total_debt" in metrics
-            and "cash_and_equivalents" in metrics
-            and metrics["total_debt"].get("status") != "missing"
-            and metrics["cash_and_equivalents"].get("status") != "missing"
-            and metrics["total_debt"].get("value") is not None
-            and metrics["cash_and_equivalents"].get("value") is not None
-        ):
-            ev = cap + Decimal(str(metrics["total_debt"]["value"])) - Decimal(
-                str(metrics["cash_and_equivalents"]["value"])
+    # Enterprise value consumes only the typed resolved total debt. Any missing or
+    # invalid input produces a typed missing result that preserves the upstream reason.
+    ev_evidence: list[str] = []
+    if "market_cap" in metrics:
+        ev_evidence.extend(metrics["market_cap"].get("evidence_ids", []))
+    if "cash_and_equivalents" in metrics:
+        ev_evidence.extend(metrics["cash_and_equivalents"].get("evidence_ids", []))
+    total_debt_metric = metrics["total_debt"]
+    if total_debt_metric.get("status") == "missing":
+        ev_evidence.extend(total_debt_metric.get("evidence_ids", []))
+    cash_metric = metrics.get("cash_and_equivalents")
+    market_cap_metric = metrics.get("market_cap")
+
+    def _typed_missing(key: str, label: str, reason: str, missing_inputs: Sequence[dict[str, str]],
+                       *, evidence: Sequence[str] = (), support: Sequence[dict[str, Any]] = (),
+                       formula: str | None = None) -> dict[str, Any]:
+        return {
+            "key": key,
+            "label": label,
+            "status": "missing",
+            "value": None,
+            "text": None,
+            "unit": None,
+            "reason_code": reason,
+            "evidence_ids": list(dict.fromkeys(str(eid) for eid in evidence)),
+            "missing_inputs": missing_inputs,
+            "inputs": [],
+            "support": list(support),
+            "period_end": reference_end,
+            "price_as_of": latest_bar.session_date if latest_bar else None,
+            "price_observation_id": latest_bar.observation_id if latest_bar else None,
+            "kind": "derived_market",
+            "formula": formula,
+        }
+
+    ev_missing_inputs: list[dict[str, str]] = []
+    ev_reason: str | None = None
+    if total_debt_metric.get("status") == "missing":
+        ev_reason = str(total_debt_metric.get("reason_code") or "unavailable")
+        ev_missing_inputs.append({"key": "total_debt", "reason_code": ev_reason})
+        ev_missing_inputs.extend(total_debt_metric.get("missing_inputs") or [])
+    if market_cap_metric is None:
+        reason = "unavailable"
+        ev_reason = ev_reason or reason
+        ev_missing_inputs.append({"key": "market_cap", "reason_code": reason})
+    if cash_metric is None:
+        reason = "unavailable"
+        ev_reason = ev_reason or reason
+        ev_missing_inputs.append({"key": "cash_and_equivalents", "reason_code": reason})
+    if ev_reason is None and market_cap_metric is not None and total_debt_metric.get("status") != "missing" and cash_metric is not None:
+        units = [
+            str(market_cap_metric.get("unit") or ""),
+            str(total_debt_metric.get("unit") or ""),
+            str(cash_metric.get("unit") or ""),
+        ]
+        compatible = all(same_unit_and_scale(units[0], unit) for unit in units[1:])
+        if not compatible:
+            ev_reason = "unit_mismatch"
+            ev_missing_inputs.extend([
+                {"key": "total_debt", "reason_code": "unit_mismatch"},
+                {"key": "cash_and_equivalents", "reason_code": "unit_mismatch"},
+            ])
+
+    if ev_reason is not None:
+        unique_ev_missing: list[dict[str, str]] = []
+        seen_missing: set[tuple[str, str]] = set()
+        for item in ev_missing_inputs:
+            pair = (str(item.get("key")), str(item.get("reason_code")))
+            if pair in seen_missing:
+                continue
+            seen_missing.add(pair)
+            unique_ev_missing.append({"key": pair[0], "reason_code": pair[1]})
+        metrics["ev"] = _typed_missing(
+            "ev", "Enterprise value", ev_reason, unique_ev_missing or
+            [{"key": "total_debt", "reason_code": ev_reason}],
+            evidence=ev_evidence,
+            support=total_debt_metric.get("support") or [],
+            formula=DERIVED_FORMULAS["ev"],
+        )
+    else:
+        cap_dec = Decimal(str(market_cap_metric["value"]))
+        debt_dec = Decimal(str(total_debt_metric["value"]))
+        cash_dec = Decimal(str(cash_metric["value"]))
+        ev_value = cap_dec + debt_dec - cash_dec
+        ev_evidence_ids = list(dict.fromkeys([
+            *market_cap_metric.get("evidence_ids", []),
+            *total_debt_metric.get("evidence_ids", []),
+            *cash_metric.get("evidence_ids", []),
+        ]))
+        metrics["ev"] = {
+            "key": "ev",
+            "label": "Enterprise value",
+            "status": "derived",
+            "value": float(ev_value),
+            "text": f"{ev_value:.2f}",
+            "unit": market_cap_metric.get("unit"),
+            "reason_code": None,
+            "kind": "derived_market",
+            "formula": DERIVED_FORMULAS["ev"],
+            "rule_version": "atlas.derived.enterprise_value.v2",
+            "period_end": reference_end,
+            "price_as_of": latest_bar.session_date if latest_bar else None,
+            "price_observation_id": latest_bar.observation_id if latest_bar else None,
+            "evidence_ids": ev_evidence_ids,
+            "missing_inputs": [],
+            "inputs": [
+                {"key": "market_cap", "value": float(cap_dec), "unit": market_cap_metric.get("unit")},
+                {"key": "total_debt", "value": float(debt_dec), "unit": total_debt_metric.get("unit"),
+                 "basis": total_debt_metric.get("basis")},
+                {"key": "cash_and_equivalents", "value": float(cash_dec), "unit": cash_metric.get("unit")},
+            ],
+            "support": total_debt_metric.get("support") or [],
+        }
+
+    ev_metric = metrics["ev"]
+    revenue_metric = metrics.get("revenue")
+    revenue_value = revenue_metric.get("value") if revenue_metric else None
+    if current_revenue_conflict is not None:
+        metrics["ev_revenue"] = _typed_missing(
+            "ev_revenue", "EV / revenue", "conflicting",
+            [{"key": "revenue", "reason_code": "conflicting"}],
+            evidence=current_revenue_conflict.get("evidence_ids", []),
+            formula=DERIVED_FORMULAS["ev_revenue"],
+        )
+        metrics["ev_revenue"]["conflict_kind"] = current_revenue_conflict.get("conflict_kind")
+        if "ev_revenue" not in propagated_missing:
+            propagated_missing.append("ev_revenue")
+    elif ev_metric.get("status") == "missing":
+        reason = str(ev_metric.get("reason_code") or "unavailable")
+        missing = [{"key": "ev", "reason_code": reason}, *(ev_metric.get("missing_inputs") or [])]
+        unique: list[dict[str, str]] = []
+        seen: set[tuple[str, str]] = set()
+        for item in missing:
+            pair = (str(item.get("key")), str(item.get("reason_code")))
+            if pair in seen:
+                continue
+            seen.add(pair)
+            unique.append({"key": pair[0], "reason_code": pair[1]})
+        metrics["ev_revenue"] = _typed_missing(
+            "ev_revenue", "EV / revenue", reason, unique,
+            evidence=ev_metric.get("evidence_ids", []),
+            support=ev_metric.get("support") or [],
+            formula=DERIVED_FORMULAS["ev_revenue"],
+        )
+    elif revenue_metric is None or revenue_value is None:
+        metrics["ev_revenue"] = _typed_missing(
+            "ev_revenue", "EV / revenue", "unavailable",
+            [{"key": "revenue", "reason_code": "unavailable"}],
+            evidence=ev_metric.get("evidence_ids", []),
+            support=ev_metric.get("support") or [],
+            formula=DERIVED_FORMULAS["ev_revenue"],
+        )
+    elif Decimal(str(revenue_value)) == 0:
+        metrics["ev_revenue"] = _typed_missing(
+            "ev_revenue", "EV / revenue", "inapplicable",
+            [{"key": "revenue", "reason_code": "inapplicable"}],
+            evidence=[*ev_metric.get("evidence_ids", []), *revenue_metric.get("evidence_ids", [])],
+            support=ev_metric.get("support") or [],
+            formula=DERIVED_FORMULAS["ev_revenue"],
+        )
+    else:
+        units_ok = same_unit_and_scale(
+            str(ev_metric.get("unit") or ""), str(revenue_metric.get("unit") or "")
+        )
+        if not units_ok:
+            metrics["ev_revenue"] = _typed_missing(
+                "ev_revenue", "EV / revenue", "unit_mismatch",
+                [{"key": "revenue", "reason_code": "unit_mismatch"}],
+                evidence=[*ev_metric.get("evidence_ids", []), *revenue_metric.get("evidence_ids", [])],
+                support=ev_metric.get("support") or [],
+                formula=DERIVED_FORMULAS["ev_revenue"],
             )
-            metrics["ev"] = {
-                "key": "ev",
-                "label": "Enterprise value",
-                "value": float(ev),
-                "text": f"{ev:.2f}",
-                "unit": "USD",
-                "kind": "derived_market",
-                "formula": DERIVED_FORMULAS["ev"],
-                "period_end": reference_end,
-                "price_as_of": latest_bar.session_date,
-                "price_observation_id": latest_bar.observation_id,
-                "evidence_ids": metrics["shares_outstanding"]["evidence_ids"]
-                + metrics["total_debt"]["evidence_ids"]
-                + metrics["cash_and_equivalents"]["evidence_ids"],
-                "status": "selected",
+        else:
+            multiple = Decimal(str(ev_metric["value"])) / Decimal(str(revenue_value))
+            metrics["ev_revenue"] = {
+                "key": "ev_revenue",
+                "label": "EV / revenue",
+                "status": "derived",
+                "value": float(multiple),
+                "text": f"{multiple:.3f}",
+                "unit": "ratio",
                 "reason_code": None,
+                "kind": "derived_market",
+                "formula": DERIVED_FORMULAS["ev_revenue"],
+                "rule_version": "atlas.derived.ev_revenue.v2",
+                "period_end": reference_end,
+                "price_as_of": latest_bar.session_date if latest_bar else None,
+                "price_observation_id": latest_bar.observation_id if latest_bar else None,
+                "evidence_ids": ev_metric.get("evidence_ids", []) + revenue_metric.get("evidence_ids", []),
+                "missing_inputs": [],
+                "inputs": [
+                    {"key": "ev", "value": ev_metric.get("value"), "unit": ev_metric.get("unit")},
+                    {"key": "revenue", "value": float(revenue_value), "unit": revenue_metric.get("unit")},
+                ],
+                "support": ev_metric.get("support") or [],
             }
-            if metrics.get("revenue", {}).get("status") == "missing":
-                revenue_conflict = current_revenue_conflict
-                metrics["ev_revenue"] = {
-                    "key": "ev_revenue",
-                    "label": "EV / revenue",
-                    "status": "missing",
-                    "value": None,
-                    "text": None,
-                    "unit": None,
-                    "kind": "derived_market",
-                    "formula": DERIVED_FORMULAS["ev_revenue"],
-                    "period_end": reference_end,
-                    "price_as_of": latest_bar.session_date,
-                    "price_observation_id": latest_bar.observation_id,
-                    "reason_code": "conflicting",
-                    "conflict_kind": (revenue_conflict or {}).get("conflict_kind"),
-                    "missing_inputs": [{"key": "revenue", "reason_code": "conflicting"}],
-                    "evidence_ids": (revenue_conflict or {}).get("evidence_ids", []),
-                }
-                if "ev_revenue" not in propagated_missing:
-                    propagated_missing.append("ev_revenue")
-            elif metrics.get("revenue", {}).get("value"):
-                multiple = ev / Decimal(str(metrics["revenue"]["value"]))
-                metrics["ev_revenue"] = {
-                    "key": "ev_revenue",
-                    "label": "EV / revenue",
-                    "value": float(multiple),
-                    "text": f"{multiple:.3f}",
-                    "unit": "ratio",
-                    "kind": "derived_market",
-                    "formula": DERIVED_FORMULAS["ev_revenue"],
-                    "period_end": reference_end,
-                    "price_as_of": latest_bar.session_date,
-                    "price_observation_id": latest_bar.observation_id,
-                    "evidence_ids": metrics["ev"]["evidence_ids"] + metrics["revenue"]["evidence_ids"],
-                    "status": "selected",
-                    "reason_code": None,
-                }
 
     if current_revenue_conflict is not None and "ev_revenue" not in metrics:
         metrics["ev_revenue"] = {
@@ -1208,6 +1316,9 @@ def issuer_metrics(
     ]
     for key in propagated_missing:
         if key not in missing:
+            missing.append(key)
+    for key in ("total_debt", "ev", "ev_revenue"):
+        if key in metrics and metrics[key].get("status") == "missing" and key not in missing:
             missing.append(key)
 
     return {

@@ -13,6 +13,7 @@ rounding difference.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from enum import Enum
@@ -83,6 +84,18 @@ _PURE_UNITS = {
     "share(s)": UnitKind.SHARES,
 }
 
+_SCALE_WORDS = {
+    "thousand": 3,
+    "thousands": 3,
+    "000": 3,
+    "million": 6,
+    "millions": 6,
+    "mm": 6,
+    "billion": 9,
+    "billions": 9,
+    "bn": 9,
+}
+
 
 def parse_unit(raw: str | None) -> Unit:
     """Parse an XBRL/vendor unit string into a :class:`Unit`.
@@ -118,6 +131,39 @@ def parse_unit(raw: str | None) -> Unit:
         # Unknown but well-formed alphabetic currency code.
         return Unit(raw=text, kind=UnitKind.MONETARY, currency=upper)
     return Unit(raw=text, kind=UnitKind.UNKNOWN, currency=None)
+
+
+def declared_unit_scale(raw: str | None) -> int | None:
+    """Return the declared power-of-ten scale of a raw unit string.
+
+    A plain unit such as ``USD`` is scale 0; ``USD millions`` is scale 6. Conflicting
+    scale words return ``None`` so callers refuse the comparison rather than guessing.
+    """
+    if raw is None:
+        return None
+    tokens = [token for token in re.split(r"[^a-z0-9]+", str(raw).strip().lower()) if token]
+    if not tokens:
+        return None
+    found = {_SCALE_WORDS[token] for token in tokens if token in _SCALE_WORDS}
+    if len(found) > 1:
+        return None
+    return next(iter(found)) if found else 0
+
+
+def same_unit_and_scale(left: str, right: str) -> bool:
+    """True only when two raw units share kind, currency and declared scale.
+
+    Different declared scales are not converted implicitly; callers refuse them.
+    """
+    left_unit = parse_unit(left)
+    right_unit = parse_unit(right)
+    if left_unit.kind is UnitKind.UNKNOWN or right_unit.kind is UnitKind.UNKNOWN:
+        return False
+    if not left_unit.is_compatible_with(right_unit):
+        return False
+    left_scale = declared_unit_scale(left_unit.raw)
+    right_scale = declared_unit_scale(right_unit.raw)
+    return left_scale is not None and left_scale == right_scale
 
 
 def canonical_decimal(value: Decimal | int | str | float) -> str:

@@ -1,0 +1,81 @@
+{
+  "_atlas_debt_support": [
+    {
+      "accession": "0000900009-24-000001",
+      "accounting_support": "Filing policy states the issuer has no short-term borrowings; the component is not applicable, not zero.",
+      "components": [],
+      "decision": "inapplicable",
+      "element": "ShortTermBorrowings",
+      "fixture_document": "debt/inapplicable/companyfacts.json",
+      "period_end": "2023-12-31",
+      "taxonomy": "us-gaap"
+    }
+  ],
+  "cik": "0000900009",
+  "entityName": "Atlas Debt Fixture inapplicable",
+  "facts": {
+    "us-gaap": {
+      "CashAndCashEquivalentsAtCarryingValue": {
+        "units": {
+          "USD": [
+            {
+              "accn": "0000900009-24-000001",
+              "end": "2023-12-31",
+              "filed": "2024-02-15",
+              "form": "10-K",
+              "fp": "FY",
+              "fy": 2023,
+              "val": 100
+            }
+          ]
+        }
+      },
+      "CommonStockSharesOutstanding": {
+        "units": {
+          "shares": [
+            {
+              "accn": "0000900009-24-000001",
+              "end": "2023-12-31",
+              "filed": "2024-02-15",
+              "form": "10-K",
+              "fp": "FY",
+              "fy": 2023,
+              "val": 100
+            }
+          ]
+        }
+      },
+      "LongTermDebtNoncurrent": {
+        "units": {
+          "USD": [
+            {
+              "accn": "0000900009-24-000001",
+              "end": "2023-12-31",
+              "filed": "2024-02-15",
+              "form": "10-K",
+              "fp": "FY",
+              "fy": 2023,
+              "val": 300
+            }
+          ]
+        }
+      },
+      "Revenues": {
+        "units": {
+          "USD": [
+            {
+              "accn": "0000900009-24-000001",
+              "end": "2023-12-31",
+              "filed": "2024-02-15",
+              "form": "10-K",
+              "fp": "FY",
+              "fy": 2023,
+              "start": "2023-01-01",
+              "val": 500
+            }
+          ]
+        }
+      }
+    }
+  }
+}
