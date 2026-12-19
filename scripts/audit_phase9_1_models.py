@@ -126,7 +126,7 @@ def main() -> int:
         "passed": insurer["institution"]["partial"] is True,
     })
 
-    amazon = service.valuation("AMZN")
+    amazon = service.valuation("AMZN", assumptions={"debt": 0.0})
     checks.append({
         "ticker": "AMZN",
         "check": "negative_dcf_preserved",

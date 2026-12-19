@@ -1,0 +1,55 @@
+{
+  "_atlas_debt_support": [],
+  "cik": "0000900014",
+  "entityName": "Atlas Debt Fixture debt_none",
+  "facts": {
+    "us-gaap": {
+      "CashAndCashEquivalentsAtCarryingValue": {
+        "units": {
+          "USD": [
+            {
+              "accn": "0000900014-24-000001",
+              "end": "2023-12-31",
+              "filed": "2024-02-15",
+              "form": "10-K",
+              "fp": "FY",
+              "fy": 2023,
+              "val": 100
+            }
+          ]
+        }
+      },
+      "CommonStockSharesOutstanding": {
+        "units": {
+          "shares": [
+            {
+              "accn": "0000900014-24-000001",
+              "end": "2023-12-31",
+              "filed": "2024-02-15",
+              "form": "10-K",
+              "fp": "FY",
+              "fy": 2023,
+              "val": 100
+            }
+          ]
+        }
+      },
+      "Revenues": {
+        "units": {
+          "USD": [
+            {
+              "accn": "0000900014-24-000001",
+              "end": "2023-12-31",
+              "filed": "2024-02-15",
+              "form": "10-K",
+              "fp": "FY",
+              "fy": 2023,
+              "start": "2023-01-01",
+              "val": 500
+            }
+          ]
+        }
+      }
+    }
+  }
+}

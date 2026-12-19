@@ -41,7 +41,9 @@ SOURCE_METRICS = {
     "liabilities": ("Total liabilities", "USD"),
     "equity": ("Shareholders' equity", "USD"),
     "cash_and_equivalents": ("Cash and equivalents", "USD"),
-    "total_debt": ("Total debt", "USD"),
+    # Units for debt and EV results come from the typed metric result; the catalog
+    # must not assert a hard-coded USD unit that can contradict a non-USD or missing result.
+    "total_debt": ("Total debt", None),
     "shares_outstanding": ("Shares outstanding", "shares"),
     "eps_diluted": ("Diluted EPS", "USD/share"),
     "research_and_development": ("Research and development", "USD"),
@@ -54,8 +56,8 @@ SOURCE_METRICS = {
     "market_cap": ("Market capitalisation", "currency"),
     "pe": ("P/E", "ratio"),
     "ps": ("P/S", "ratio"),
-    "ev": ("Enterprise value", "USD"),
-    "ev_revenue": ("EV / revenue", "ratio"),
+    "ev": ("Enterprise value", None),
+    "ev_revenue": ("EV / revenue", None),
     "earnings_yield": ("Earnings yield", "fraction"),
     "fcf_yield": ("FCF yield", "fraction"),
     "book_to_market": ("Book / market", "fraction"),
