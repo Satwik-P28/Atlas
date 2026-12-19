@@ -22,7 +22,7 @@ from typing import Any, Iterable, Sequence
 
 from ..core.concepts import concept_metadata
 from ..core.errors import UnknownEntity, ValidationError
-from ..core.units import parse_unit
+from ..core.units import same_unit_and_scale
 from ..finance.debt import load_debt_candidates, load_debt_support, resolve_debt
 from ..core.temporal import AsOfMode, iso, iso_date, parse_date, utcnow
 from ..entities.master import SecurityMaster
@@ -912,11 +912,7 @@ def issuer_metrics(
             str(total_debt_metric.get("unit") or ""),
             str(cash_metric.get("unit") or ""),
         ]
-        try:
-            parsed = [parse_unit(unit) for unit in units]
-            compatible = all(parsed[0].is_compatible_with(item) for item in parsed[1:])
-        except Exception:
-            compatible = False
+        compatible = all(same_unit_and_scale(units[0], unit) for unit in units[1:])
         if not compatible:
             ev_reason = "unit_mismatch"
             ev_missing_inputs.extend([
@@ -1012,12 +1008,9 @@ def issuer_metrics(
             formula=DERIVED_FORMULAS["ev_revenue"],
         )
     else:
-        try:
-            units_ok = parse_unit(str(ev_metric.get("unit") or "")).is_compatible_with(
-                parse_unit(str(revenue_metric.get("unit") or ""))
-            )
-        except Exception:
-            units_ok = False
+        units_ok = same_unit_and_scale(
+            str(ev_metric.get("unit") or ""), str(revenue_metric.get("unit") or "")
+        )
         if not units_ok:
             metrics["ev_revenue"] = _typed_missing(
                 "ev_revenue", "EV / revenue", "unit_mismatch",

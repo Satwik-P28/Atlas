@@ -12,6 +12,9 @@ is labelled as such. T-DISJOINT is a positive control.
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+import sys
 from decimal import Decimal
 from pathlib import Path
 
@@ -52,42 +55,28 @@ def _expected(case: str) -> dict:
     return json.loads((FIXTURES / case / "expected.json").read_text())
 
 
-def _seed(tmp_path: Path, case: str) -> dict:
-    expected = _expected(case)
+def _seed_payload(
+    tmp_path: Path,
+    key: str,
+    *,
+    facts: dict,
+    submissions: dict,
+    expected: dict,
+    ticker: str,
+    price: Decimal = Decimal("10.00"),
+    ts: str = "2024-02-16T20:00:00Z",
+    observed: str = "2024-02-16T20:01:00Z",
+) -> dict:
     cik = expected["cik"]
-    if case == "googl":
-        facts_path = ROOT / "fixtures" / "sec_googl" / "companyfacts_CIK0001652044.json"
-        submissions_path = ROOT / "fixtures" / "sec_googl" / "submissions_CIK0001652044.json"
-        as_of = expected["as_of"]
-        price = Decimal("100.00")
-        ts = "2021-02-04T20:00:00Z"
-        observed = "2021-02-04T20:01:00Z"
-    else:
-        facts_path = FIXTURES / case / "companyfacts.json"
-        submissions_path = FIXTURES / case / "submissions.json"
-        as_of = expected["as_of"]
-        price = Decimal("10.00")
-        ts = "2024-02-16T20:00:00Z"
-        observed = "2024-02-16T20:01:00Z"
-
-    db_path = tmp_path / f"{case}.db"
+    db_path = tmp_path / f"{key}.db"
     db = Database(db_path)
     db.migrate()
     ensure_default_sources(db)
-    facts = json.loads(facts_path.read_text())
-    submissions = json.loads(submissions_path.read_text())
-    if case == "googl":
-        # The archive lists four provisional cover-page tickers. Pin the GOOGL primary
-        # security for the deterministic market seed without changing any facts.
-        submissions = dict(submissions)
-        submissions["tickers"] = ["GOOGL"]
-        submissions["exchanges"] = ["Nasdaq"]
     report = SecIngestor(db).sync_payloads(
         cik,
         submissions_payload=submissions,
         companyfacts_payload=facts,
     )
-    ticker = TICKER[case]
     security_id = next(
         item["security_id"] for item in report.securities if item.get("ticker") == ticker
     )
@@ -119,10 +108,37 @@ def _seed(tmp_path: Path, case: str) -> dict:
         "path": db_path,
         "issuer_id": report.issuer_id,
         "security_id": security_id,
-        "as_of": as_of,
+        "as_of": expected["as_of"],
         "expected": expected,
-        "case": case,
+        "case": key,
     }
+
+
+def _seed(tmp_path: Path, case: str) -> dict:
+    expected = _expected(case)
+    if case == "googl":
+        facts = json.loads(
+            (ROOT / "fixtures" / "sec_googl" / "companyfacts_CIK0001652044.json").read_text()
+        )
+        submissions = json.loads(
+            (ROOT / "fixtures" / "sec_googl" / "submissions_CIK0001652044.json").read_text()
+        )
+        # The archive lists four provisional cover-page tickers. Pin the GOOGL primary
+        # security for the deterministic market seed without changing any facts.
+        submissions = dict(submissions)
+        submissions["tickers"] = ["GOOGL"]
+        submissions["exchanges"] = ["Nasdaq"]
+        return _seed_payload(
+            tmp_path, case, facts=facts, submissions=submissions, expected=expected,
+            ticker="GOOGL", price=Decimal("100.00"),
+            ts="2021-02-04T20:00:00Z", observed="2021-02-04T20:01:00Z",
+        )
+    facts = json.loads((FIXTURES / case / "companyfacts.json").read_text())
+    submissions = json.loads((FIXTURES / case / "submissions.json").read_text())
+    return _seed_payload(
+        tmp_path, case, facts=facts, submissions=submissions, expected=expected,
+        ticker=TICKER[case],
+    )
 
 
 def _get_metrics(ctx: dict) -> dict:
@@ -699,3 +715,156 @@ def test_atl_wo_1_t_valuation_defaults(tmp_path):
     )
     assert accepted.status_code == 200, accepted.text
     assert accepted.json()["assumptions"]["debt"] == 0.0
+
+
+# --------------------------------------------------- review regression cases
+def _modified_case(tmp_path: Path, base_case: str, key: str, mutate) -> dict:
+    facts = json.loads((FIXTURES / base_case / "companyfacts.json").read_text())
+    submissions = json.loads((FIXTURES / base_case / "submissions.json").read_text())
+    expected = _expected(base_case)
+    mutate(facts)
+    return _seed_payload(
+        tmp_path, key, facts=facts, submissions=submissions, expected=expected,
+        ticker=TICKER[base_case],
+    )
+
+
+def _set_fact_unit(facts: dict, element: str, new_unit: str) -> None:
+    element_facts = facts["facts"]["us-gaap"][element]
+    units = element_facts["units"]
+    old_unit = next(unit for unit in units if unit != new_unit)
+    element_facts["units"] = {new_unit: units[old_unit]}
+
+
+def _apply_mixed_currency_short_term(facts: dict) -> None:
+    _set_fact_unit(facts, "LongTermDebtCurrent", "EUR")
+    accession = "0000900007-24-000001"
+    support = []
+    for element, component in (
+        ("CommercialPaper", "us-gaap:LongTermDebtCurrent"),
+        ("LongTermDebtCurrent", "us-gaap:CommercialPaper"),
+    ):
+        support.append({
+            "accession": accession,
+            "accounting_support": "Fixture filing presentation declares the two short-term tags disjoint.",
+            "components": [component],
+            "decision": "disjoint_from",
+            "element": element,
+            "fixture_document": "debt/ambiguous_short_term/companyfacts.json",
+            "period_end": "2023-12-31",
+            "taxonomy": "us-gaap",
+        })
+    facts["_atlas_debt_support"] = support
+
+
+def _apply_scale_mismatch(facts: dict) -> None:
+    _set_fact_unit(facts, "LongTermDebtCurrent", "USD millions")
+
+
+def _apply_reported_total_scale_mismatch(facts: dict) -> None:
+    _set_fact_unit(facts, "DebtLongtermAndShorttermCombinedAmount", "USD millions")
+
+
+_UNIT_REFUSAL_KEYS = ("derived_total_debt", "total_debt", "ev", "ev_revenue")
+_SUMMARY_KEYS = ("short_term_debt", *_UNIT_REFUSAL_KEYS)
+
+
+def _metric_summary(metrics: dict) -> dict:
+    return {
+        key: {
+            "status": metrics[key].get("status"),
+            "value": metrics[key].get("value"),
+            "unit": metrics[key].get("unit"),
+            "reason_code": metrics[key].get("reason_code"),
+            "missing_inputs": metrics[key].get("missing_inputs"),
+        }
+        for key in _SUMMARY_KEYS
+    }
+
+
+def _assert_unit_mismatch_refusal(
+    metrics: dict, keys: tuple[str, ...] = _UNIT_REFUSAL_KEYS
+) -> None:
+    for key in keys:
+        metric = metrics[key]
+        assert metric["status"] == "missing", key
+        assert metric["value"] is None, key
+        assert metric["unit"] is None, key
+        assert metric["reason_code"] == "unit_mismatch", key
+        assert metric["missing_inputs"], key
+
+
+def _probe_mixed_currency_short_term(tmp_dir: str) -> dict:
+    ctx = _modified_case(
+        Path(tmp_dir), "ambiguous_short_term", "mixed_currency_probe",
+        _apply_mixed_currency_short_term,
+    )
+    return _metric_summary(_get_metrics(ctx)["metrics"])
+
+
+def test_atl_wo_1_same_category_mixed_currency_is_deterministic_unit_mismatch(tmp_path):
+    ctx = _modified_case(
+        tmp_path, "ambiguous_short_term", "mixed_currency",
+        _apply_mixed_currency_short_term,
+    )
+    metrics = _get_metrics(ctx)["metrics"]
+    assert metrics["long_term_debt"]["status"] == "reported"
+    assert metrics["long_term_debt"]["unit"] == "USD"
+    _assert_unit_mismatch_refusal(metrics, keys=_SUMMARY_KEYS)
+    assert all(metrics[key]["value"] is None for key in _SUMMARY_KEYS)
+
+    summaries = []
+    for seed in ("0", "1", "2", "3"):
+        seed_dir = tmp_path / f"seed_{seed}"
+        seed_dir.mkdir()
+        env = os.environ.copy()
+        env["PYTHONHASHSEED"] = seed
+        env["PYTHONPATH"] = os.pathsep.join(
+            filter(None, [str(ROOT / "src"), env.get("PYTHONPATH")])
+        )
+        script = (
+            "import json, sys; "
+            f"sys.path.insert(0, {str(ROOT / 'tests')!r}); "
+            "import test_atl_wo_1_debt as t; "
+            f"print(json.dumps(t._probe_mixed_currency_short_term({str(seed_dir)!r}), "
+            "sort_keys=True))"
+        )
+        result = subprocess.run(
+            [sys.executable, "-c", script], cwd=ROOT, env=env,
+            capture_output=True, text=True, check=False,
+        )
+        assert result.returncode == 0, result.stderr
+        summaries.append(json.loads(result.stdout.strip().splitlines()[-1]))
+    assert all(summary == summaries[0] for summary in summaries[1:])
+    for summary in summaries:
+        for key in _SUMMARY_KEYS:
+            assert summary[key]["status"] == "missing", (key, summary)
+            assert summary[key]["value"] is None, (key, summary)
+            assert summary[key]["reason_code"] == "unit_mismatch", (key, summary)
+
+
+def test_atl_wo_1_scale_mismatched_units_are_not_summed(tmp_path):
+    ctx = _modified_case(tmp_path, "disjoint", "scale_mismatch", _apply_scale_mismatch)
+    metrics = _get_metrics(ctx)["metrics"]
+    assert metrics["long_term_debt"]["status"] == "reported"
+    assert metrics["long_term_debt"]["value"] == pytest.approx(300.0)
+    assert metrics["long_term_debt"]["unit"] == "USD"
+    assert metrics["short_term_debt"]["status"] == "reported"
+    assert metrics["short_term_debt"]["value"] == pytest.approx(100.0)
+    assert metrics["short_term_debt"]["unit"] == "USD millions"
+    _assert_unit_mismatch_refusal(metrics)
+    assert all(metrics[key]["value"] is None for key in _UNIT_REFUSAL_KEYS)
+
+
+def test_atl_wo_1_ev_refuses_scale_mismatched_reported_total(tmp_path):
+    ctx = _modified_case(
+        tmp_path, "reported_total", "ev_scale_mismatch",
+        _apply_reported_total_scale_mismatch,
+    )
+    metrics = _get_metrics(ctx)["metrics"]
+    assert metrics["total_debt"]["status"] == "reported"
+    assert metrics["total_debt"]["value"] == pytest.approx(400.0)
+    assert metrics["total_debt"]["unit"] == "USD millions"
+    _assert_unit_mismatch_refusal(metrics, keys=("ev", "ev_revenue"))
+    assert metrics["ev"]["value"] is None
+    assert metrics["ev_revenue"]["value"] is None

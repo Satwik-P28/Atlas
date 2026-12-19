@@ -18,7 +18,7 @@ from decimal import Decimal
 from typing import Any, Iterable, Mapping, Sequence
 
 from ..core.temporal import iso, iso_date
-from ..core.units import parse_unit
+from ..core.units import same_unit_and_scale
 
 RULE_DERIVED_TOTAL = "atlas.derived.total_debt.v2"
 RULE_LONG_TERM = "atlas.derived.long_term_debt.v1"
@@ -446,7 +446,7 @@ def _disjoint_declared(
 
 
 def _same_unit(left: str, right: str) -> bool:
-    return parse_unit(left).is_compatible_with(parse_unit(right))
+    return same_unit_and_scale(left, right)
 
 
 def _component_input(candidate: DebtCandidate, role: str = "addend") -> dict[str, Any]:
@@ -500,13 +500,8 @@ def _resolve_component(
             missing_inputs=[{"key": category, "reason_code": "unavailable"}],
             period_end=period_end, formula=formula,
         )
-    units = {candidate.unit for candidate in facts}
-    compatible_units = True
     first_unit = facts[0].unit
-    for unit in list(units)[1:]:
-        if not _same_unit(first_unit, unit):
-            compatible_units = False
-            break
+    compatible_units = all(_same_unit(first_unit, candidate.unit) for candidate in facts[1:])
     if len(facts) == 1:
         candidate = facts[0]
         decision, matched = _decision(candidate, supports)

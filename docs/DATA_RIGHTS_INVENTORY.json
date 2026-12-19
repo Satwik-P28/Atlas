@@ -53,7 +53,7 @@
    "rights_class": "project_authored",
    "redistribution": "allowed",
    "basis": "Fixture payloads and expected outputs are authored by this project for testing; the GOOGL manifest inherits the SEC-derived facts entry above and contains no market-vendor data.",
-   "verification": "fixtures/debt/README.md and fixtures/debt/googl_manifest.json pin the fixture scope and base-revision expectations.",
+   "verification": "fixtures/debt/README.md and fixtures/debt/googl/expected.json pin the fixture scope and base-revision expectations.",
    "contains_personal_data": false,
    "contains_executable_code": false
   },
