@@ -337,26 +337,50 @@ def resolve_financial_question(context: ToolContext, arguments: dict[str, Any]) 
         if binding is None:  # pragma: no cover - bind() mirrors the resolved status
             raise ToolError("binding_failed", "the resolved cell could not be bound")
         answer = resolver.answers.lookup_bound(binding, cutoff)
+        evidence_payload = {
+            "document_id": binding.document_id,
+            "accession": binding.accession,
+            "table_id": binding.table_id,
+            "unit_id": binding.unit_id,
+            "cell_id": binding.cell_id,
+            "row": binding.row,
+            "column": binding.column,
+            "row_label": binding.row_label,
+            "column_label": binding.column_label,
+            "currency": binding.currency,
+            "scale": binding.scale,
+            "period": binding.period,
+            "rights": binding.rights,
+        }
+        footnote_refs = list(getattr(binding, "footnotes", ()) or ())
+        if footnote_refs:
+            evidence_payload.update({
+                "raw": binding.raw,
+                "value": binding.value,
+                "footnotes": footnote_refs,
+                "footnote_content": [dict(entry) for entry in
+                                     (getattr(binding, "footnote_content", ()) or ())],
+                "footnote_status": getattr(binding, "footnote_status", None),
+                "interpretation_supported": getattr(binding, "interpretation_supported", None),
+                "interpretation_reason": getattr(binding, "interpretation_reason", None),
+            })
+        refusal = None
+        if answer.get("outcome") != "answered":
+            refusal = {
+                "reason": answer.get("reason"),
+                "context": answer.get("context"),
+                "explanation": (
+                    "Atlas refused rather than return an unqualified answer: the bound "
+                    "evidence did not support the requested interpretation."
+                ),
+            }
         return _bound({
             **header,
             "answered": answer.get("outcome") == "answered",
             "refused": answer.get("outcome") != "answered",
+            **({"refusal": refusal} if refusal is not None else {}),
             "answer": answer,
-            "evidence": {
-                "document_id": binding.document_id,
-                "accession": binding.accession,
-                "table_id": binding.table_id,
-                "unit_id": binding.unit_id,
-                "cell_id": binding.cell_id,
-                "row": binding.row,
-                "column": binding.column,
-                "row_label": binding.row_label,
-                "column_label": binding.column_label,
-                "currency": binding.currency,
-                "scale": binding.scale,
-                "period": binding.period,
-                "rights": binding.rights,
-            },
+            "evidence": evidence_payload,
             "availability": _availability({
                 "availability_time": binding.availability_time,
                 "availability_precision": binding.availability_precision,

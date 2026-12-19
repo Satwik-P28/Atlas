@@ -1,0 +1,85 @@
+{
+  "_atlas_debt_support": [],
+  "cik": "0000900006",
+  "entityName": "Atlas Debt Fixture ambiguous_overlap",
+  "facts": {
+    "us-gaap": {
+      "CashAndCashEquivalentsAtCarryingValue": {
+        "units": {
+          "USD": [
+            {
+              "accn": "0000900006-24-000001",
+              "end": "2023-12-31",
+              "filed": "2024-02-15",
+              "form": "10-K",
+              "fp": "FY",
+              "fy": 2023,
+              "val": 100
+            }
+          ]
+        }
+      },
+      "CommonStockSharesOutstanding": {
+        "units": {
+          "shares": [
+            {
+              "accn": "0000900006-24-000001",
+              "end": "2023-12-31",
+              "filed": "2024-02-15",
+              "form": "10-K",
+              "fp": "FY",
+              "fy": 2023,
+              "val": 100
+            }
+          ]
+        }
+      },
+      "LongTermDebt": {
+        "units": {
+          "USD": [
+            {
+              "accn": "0000900006-24-000001",
+              "end": "2023-12-31",
+              "filed": "2024-02-15",
+              "form": "10-K",
+              "fp": "FY",
+              "fy": 2023,
+              "val": 400
+            }
+          ]
+        }
+      },
+      "LongTermDebtCurrent": {
+        "units": {
+          "USD": [
+            {
+              "accn": "0000900006-24-000001",
+              "end": "2023-12-31",
+              "filed": "2024-02-15",
+              "form": "10-K",
+              "fp": "FY",
+              "fy": 2023,
+              "val": 100
+            }
+          ]
+        }
+      },
+      "Revenues": {
+        "units": {
+          "USD": [
+            {
+              "accn": "0000900006-24-000001",
+              "end": "2023-12-31",
+              "filed": "2024-02-15",
+              "form": "10-K",
+              "fp": "FY",
+              "fy": 2023,
+              "start": "2023-01-01",
+              "val": 500
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "cik": "0000900011",
+  "entityType": "corporation",
+  "exchanges": [
+    "Nasdaq"
+  ],
+  "filings": {
+    "recent": {
+      "acceptanceDateTime": [
+        "2024-02-15T16:05:00Z"
+      ],
+      "accessionNumber": [
+        "0000900011-24-000001"
+      ],
+      "filingDate": [
+        "2024-02-15"
+      ],
+      "form": [
+        "10-K"
+      ],
+      "isInlineXBRL": [
+        0
+      ],
+      "isXBRL": [
+        1
+      ],
+      "primaryDocument": [
+        "fixture.htm"
+      ],
+      "reportDate": [
+        "2023-12-31"
+      ]
+    }
+  },
+  "fiscalYearEnd": "1231",
+  "name": "Atlas Debt Fixture unit_mismatch",
+  "sic": "3571",
+  "tickers": [
+    "FIX11"
+  ]
+}

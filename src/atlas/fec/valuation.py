@@ -212,7 +212,24 @@ def defaults_from_metrics(metrics: dict[str, Any]) -> dict[str, Any]:
     growth = values.get("revenue_growth", {}).get("value")
     capex = values.get("capex", {}).get("value")
     cash = values.get("cash_and_equivalents", {}).get("value")
-    debt = values.get("total_debt", {}).get("value")
+    total_debt_metric = values.get("total_debt")
+    debt = total_debt_metric.get("value") if isinstance(total_debt_metric, dict) else None
+    debt_missing: dict[str, Any] | None = None
+    if debt is None:
+        if isinstance(total_debt_metric, dict) and total_debt_metric.get("status") == "missing":
+            debt_missing = {
+                "status": "missing",
+                "reason_code": total_debt_metric.get("reason_code") or "unavailable",
+                "missing_inputs": total_debt_metric.get("missing_inputs") or [],
+                "evidence_ids": total_debt_metric.get("evidence_ids") or [],
+            }
+        else:
+            debt_missing = {
+                "status": "missing",
+                "reason_code": "unavailable",
+                "missing_inputs": [{"key": "total_debt", "reason_code": "unavailable"}],
+                "evidence_ids": [],
+            }
     shares = values.get("shares_outstanding", {}).get("value")
     shares_provenance: dict[str, Any] | None = None
     if shares:
@@ -273,9 +290,14 @@ def defaults_from_metrics(metrics: dict[str, Any]) -> dict[str, Any]:
         "operating_margin": float(margin) if margin is not None else 0.15,
         "capex_pct_revenue": abs(float(capex) / float(revenue)) if capex and revenue else 0.05,
         "cash": float(cash or 0),
-        "debt": float(debt or 0),
+        "debt": float(debt) if debt is not None else 0.0,
         "shares": float(shares),
     })
+    if debt is None:
+        # A missing total debt is never presented as numeric zero. The caller must
+        # supply an explicit debt assumption before the DCF can use a debt bridge.
+        base["debt"] = None
+        base["debt_missing"] = debt_missing
     base["revenue"] = float(revenue)
     base["provenance"] = {
         key: {
@@ -291,6 +313,17 @@ def defaults_from_metrics(metrics: dict[str, Any]) -> dict[str, Any]:
     }
     if shares_provenance is not None:
         base["provenance"]["shares_outstanding"] = shares_provenance
+    if debt_missing is not None:
+        base["provenance"]["total_debt"] = {
+            "value": None,
+            "kind": "missing",
+            "status": "missing",
+            "reason_code": debt_missing["reason_code"],
+            "missing_inputs": debt_missing["missing_inputs"],
+            "evidence_ids": debt_missing["evidence_ids"],
+            "formula": None,
+            "period_end": (total_debt_metric or {}).get("period_end") if isinstance(total_debt_metric, dict) else None,
+        }
     return base
 
 
@@ -335,6 +368,17 @@ def run_dcf(
     defaults = defaults_from_metrics(metrics)
     merged = dict(defaults)
     merged.update(assumptions or {})
+    merged.pop("debt_missing", None)
+    merged.pop("provenance", None)
+    if merged.get("debt") is None:
+        missing = defaults.get("debt_missing") or {}
+        reason = missing.get("reason_code") or "unavailable"
+        raise MissingDataError(
+            "total debt is missing; supply an explicit debt assumption before running the DCF",
+            reason_code=reason,
+            missing_inputs=missing.get("missing_inputs") or [],
+            issuer=issuer["issuer_id"],
+        )
     normalised = _normalise(merged)
     normalised["revenue"] = float(merged["revenue"])
     normalised["provenance"] = defaults.get("provenance", {})

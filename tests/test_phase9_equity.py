@@ -76,12 +76,14 @@ def test_coverage_and_valuation_are_reported_separately(phase9):
     assert readiness["JPM"]["eligibility"] == "unsupported_methodology"
     assert readiness["GS"]["eligibility"] == "unsupported_methodology"
     assert readiness["GS"]["financial_institution"] is True
-    # Phase 9.1 adds valid institution methods: JPM and GS execute residual income
-    # alongside the three industrial DCFs. The generic DCF is still rejected for them.
-    assert coverage["valuation_executes"] == 5
-    assert coverage["dcf_executes"] == 3
+    # Phase 9.1 adds valid institution methods for JPM and GS. Under ATL-WO-1 the
+    # archived industrial issuers have no filing/period debt support, so a default
+    # readiness run refuses their DCF instead of substituting zero debt; explicit caller
+    # debt assumptions are required to execute the DCF arithmetic.
+    assert coverage["valuation_executes"] == 2
+    assert coverage["dcf_executes"] == 0
     assert coverage["institution_models_execute"] == 2
-    assert coverage["valuation_economically_supported"] == 3
+    assert coverage["valuation_economically_supported"] == 0
     assert coverage["methodology_rejected"] == 2
     assert coverage["with_prices"] == 0
 
@@ -121,7 +123,9 @@ def test_missing_valuation_inputs_are_declared_not_invented():
 
 
 def test_every_dcf_component_is_independently_recomputed(phase9):
-    analysis = _service(phase9).analyse("AAPL")
+    # ATL-WO-1: the archived issuer has no supported total debt, so the caller supplies
+    # an explicit debt assumption before the DCF equity bridge can run.
+    analysis = _service(phase9).analyse("AAPL", assumptions={"debt": 0.0})
     audit = analysis["valuation"]["audit"]
     assert audit["arithmetic_valid"] is True
     assert audit["component_count"] == 8
@@ -157,7 +161,7 @@ def test_share_denominator_fallbacks_are_labelled_and_limited(phase9):
 
 
 def test_negative_dcf_value_is_preserved_without_tuning(phase9):
-    analysis = _service(phase9).analyse("AMZN")
+    analysis = _service(phase9).analyse("AMZN", assumptions={"debt": 0.0})
     valuation = analysis["valuation"]
     assert valuation["status"] == "supported"
     assert valuation["dcf"]["outputs"]["value_per_share"] < 0
@@ -295,14 +299,14 @@ def test_absent_market_prices_never_become_a_zero(phase9):
     metrics = get_issuer_metrics(phase9, issuer["issuer_id"])
     assert metrics.get("price") is None
     assert "market_cap" not in metrics["metrics"]
-    analysis = _service(phase9).analyse("AAPL")
+    analysis = _service(phase9).analyse("AAPL", assumptions={"debt": 0.0})
     assert analysis["valuation"]["dcf"]["data_status"]["price"] is None
     assert analysis["valuation"]["dcf"]["data_status"]["price_source"] is None
     assert "not bundled" in analysis["report"]
 
 
 def test_report_is_source_linked_and_contains_the_audit(phase9):
-    analysis = _service(phase9).analyse("AAPL")
+    analysis = _service(phase9).analyse("AAPL", assumptions={"debt": 0.0})
     report = analysis["report"]
     assert "## Valuation methodology and eligibility" in report
     assert "### Independent component audit" in report
@@ -316,8 +320,8 @@ def test_report_is_source_linked_and_contains_the_audit(phase9):
 
 def test_package_is_deterministic_and_reproduces_from_a_clean_database(phase9, tmp_path):
     service = _service(phase9)
-    first = service.create_package("AAPL")
-    second = service.create_package("AAPL")
+    first = service.create_package("AAPL", assumptions={"debt": 0.0})
+    second = service.create_package("AAPL", assumptions={"debt": 0.0})
     assert first["package_sha256"] == second["package_sha256"]
     loaded = read_package(first["payload"])
     files = loaded["files"]
@@ -362,26 +366,31 @@ def test_api_exposes_coverage_report_and_package(phase9):
     assert coverage.status_code == 200
     payload = coverage.json()
     assert payload["issuers"] == len(TICKERS)
-    assert payload["valuation_executes"] == 5
-    assert payload["dcf_executes"] == 3
+    # ATL-WO-1: default readiness refuses DCF for industrial issuers without supported
+    # total debt; institution models still execute.
+    assert payload["valuation_executes"] == 2
+    assert payload["dcf_executes"] == 0
     assert payload["institution_models_execute"] == 2
 
     workspace = client.get("/api/equity/AAPL/workspace")
     assert workspace.status_code == 200
     assert workspace.json()["company"]["cik"] == "0000320193"
 
-    report = client.post("/api/equity/AAPL/report", json={"assumptions": {}})
+    report = client.post("/api/equity/AAPL/report", json={"assumptions": {"debt": 0.0}})
     assert report.status_code == 200
     body = report.json()
     assert body["valuation"]["audit"]["arithmetic_valid"] is True
     assert "### Independent component audit" in body["report"]
 
-    package = client.post("/api/equity/AAPL/package", json={})
+    package = client.post("/api/equity/AAPL/package", json={"assumptions": {"debt": 0.0}})
     assert package.status_code == 200
     assert package.json()["package_base64"]
+    # ATL-WO-1: the download route has no assumptions body, so without an explicit
+    # caller debt assumption it refuses rather than packaging a zero-debt valuation.
     download = client.get("/api/equity/AAPL/package.atlas")
-    assert download.status_code == 200
-    assert download.content[:2] == b"PK"
+    assert download.status_code == 422
+    assert download.json()["error"]["code"] == "missing_data"
+    assert "total debt is missing" in download.json()["error"]["message"]
 
     bank = client.post("/api/equity/JPM/package", json={})
     assert bank.status_code == 200

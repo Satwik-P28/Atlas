@@ -505,9 +505,29 @@ def _section_financial_answer(context: DemoContext) -> None:
         context.results["financial_answer"] = {"status": "binding_failed"}
         return
     answer = resolver.answers.lookup_bound(binding, cutoff)
+    footnote_refs = list(getattr(binding, "footnotes", ()) or ())
+    footnote_content = [dict(entry) for entry in
+                        (getattr(binding, "footnote_content", ()) or ())]
+    if answer.get("outcome") != "answered":
+        context.say(f"answer     : refused ({answer.get('reason')})")
+        context.say(f"outcome    : {answer.get('outcome')}  verification refused")
+        context.results["financial_answer"] = {
+            "status": "refused",
+            "reason": answer.get("reason"),
+            "context": answer.get("context"),
+            "raw": binding.raw,
+            "footnotes": footnote_refs,
+            "footnote_content": footnote_content,
+        }
+        return
     context.say(f"answer     : {answer.get('display') or answer.get('value')} {binding.currency} "
                 f"({binding.row_label}, {binding.period}, {binding.statement_title})")
     context.say(f"outcome    : {answer.get('outcome')}  verification={answer.get('verification')}")
+    if footnote_refs:
+        context.say(f"footnotes  : {', '.join(f'({marker})' for marker in footnote_refs)} "
+                    f"(original value: {binding.raw})")
+        for entry in footnote_content:
+            context.say(f"             ({entry.get('marker')}) {entry.get('text')}")
     context.say(f"source     : {binding.accession} {binding.statement_family} "
                 f"table {binding.table_id} cell {binding.cell_id} row {binding.row} "
                 f"column {binding.column}")
@@ -541,6 +561,9 @@ def _section_financial_answer(context: DemoContext) -> None:
         "concept": DEMO_ANSWER_CONCEPT,
         "period": DEMO_ANSWER_PERIOD,
         "value": str(binding.value),
+        "raw": binding.raw,
+        "footnotes": footnote_refs,
+        "footnote_content": footnote_content,
         "verification": report.get("level"),
         "answer_outcome": answer.get("outcome"),
         "certificate_fingerprint": certificate["certificate_fingerprint"],

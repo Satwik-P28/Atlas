@@ -38,6 +38,7 @@ from .core.concepts import CONCEPTS
 from .core.ids import issuer_id_for_cik, normalize_cik
 from .core.temporal import parse_date
 from .core.units import parse_unit
+from .finance.debt import DEBT_CONCEPTS
 from .storage.db import Database
 
 SEVERITY_ERROR = "error"
@@ -232,6 +233,10 @@ def _expected_observations(payload: Mapping[str, Any], report: ReconcileReport) 
                         )
                         continue
                     key = (concept_key, unit.raw, start, str(end), accession)
+                    if concept_key in DEBT_CONCEPTS:
+                        # Debt candidates are preserved per source element so the resolver
+                        # can classify overlap and inclusion; they are not priority-collapsed.
+                        key = (*key, f"{namespace}:{tag}")
                     if key in asserted:
                         existing = asserted[key]
                         if existing.value != value:
@@ -265,16 +270,8 @@ def _expected_observations(payload: Mapping[str, Any], report: ReconcileReport) 
                     existing = selected.get(key)
                     if existing is None or priority < existing[0]:
                         selected[key] = (priority, expectation)
-        for _, expectation in selected.values():
-            expected[
-                (
-                    expectation.concept,
-                    expectation.unit,
-                    expectation.period_start,
-                    expectation.period_end,
-                    expectation.accession,
-                )
-            ] = expectation
+        for key, (_, expectation) in selected.items():
+            expected[key] = expectation
     report.expected_observations = len(expected)
     return expected
 
@@ -294,7 +291,8 @@ def reconcile_companyfacts(
     rows = db.query(
         "SELECT evidence_id, concept, unit, COALESCE(period_start,'') AS ps, period_end, "
         "accession_number, value_numeric, value_text, availability_time, availability_precision, "
-        "revision_kind, filed_date, acceptance_datetime, fiscal_year, fiscal_period, quality "
+        "revision_kind, filed_date, acceptance_datetime, fiscal_year, fiscal_period, quality, "
+        "taxonomy, source_concept "
         "FROM evidence WHERE entity_id = ? AND record_kind = 'financial_fact' "
         "AND derivation_kind IN ('source_observation','normalized_source_observation')",
         (entity_id,),
@@ -309,6 +307,8 @@ def reconcile_companyfacts(
             row["period_end"],
             row["accession_number"] or "",
         )
+        if row["concept"] in DEBT_CONCEPTS:
+            key = (*key, f"{row['taxonomy']}:{row['source_concept']}")
         stored.setdefault(key, []).append(row)
 
     filings = {

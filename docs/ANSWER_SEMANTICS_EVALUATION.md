@@ -38,6 +38,12 @@ reason). Correctness is reported at three levels that are easy to conflate:
 | **citation** | the cited accession, row label and raw text are the reviewed ones |
 | **fully source-correct** | numerical **and** citation **and** the cited accession is the filing the gold fact comes from |
 
+A cited **row label** is compared in canonical form: case, surrounding whitespace and a trailing
+footnote marker are ignored, because the marker is provenance rather than part of the row's name.
+JPMorgan prints `Total assets(a)` for the row review recorded as `Total assets`, and scoring the
+strings literally reported a faithful citation as a citation failure. The citation itself keeps the
+label exactly as printed, which is what a reader checks the filing against.
+
 The headline `exact_answer_rate` is the **combined** criterion. A correct amount attributed to the
 wrong filing, row or raw text is a `citation_failure`, not a hit: the answer cannot be checked by a
 reader against the evidence it names.
