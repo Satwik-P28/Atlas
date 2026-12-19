@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from atlas.core.temporal import ReportingPeriod, availability_from_instant
+from atlas.core.temporal import PeriodType, ReportingPeriod, availability_from_instant
 from atlas.entities.master import SecurityMaster
 from atlas.evidence.kernel import EvidenceKernel
 from atlas.evidence.model import EvidenceRecord
@@ -46,6 +46,7 @@ def _period(kind: str) -> ReportingPeriod:
         return ReportingPeriod(
             end=date(2024, 12, 31), start=None,
             fiscal_year=2024, fiscal_period="FY",
+            period_type=PeriodType.INSTANT,
         )
     raise AssertionError(f"unknown fixture period {kind}")
 
@@ -155,11 +156,60 @@ def _entry(data: dict, key: str) -> dict:
     return metric
 
 
+def _assert_metric_spec(metric: dict, key: str, spec: dict) -> None:
+    """Assert every required expected field recorded in a fixture case."""
+    assert metric.get("status") == spec["status"], (key, metric)
+    if spec["value"] is None:
+        assert metric.get("value") is None, (key, metric)
+    else:
+        assert metric.get("value") == pytest.approx(spec["value"]), (key, metric)
+    assert metric.get("unit") == spec["unit"], (key, metric)
+    assert metric.get("reason_code") == spec["reason_code"], (key, metric)
+    assert metric.get("mismatch_kind") == spec["mismatch_kind"], (key, metric)
+    missing = metric.get("missing_inputs")
+    if spec["missing_inputs"] == []:
+        assert missing == [], (key, metric)
+    else:
+        assert isinstance(missing, list), (key, metric)
+        assert sorted(item["key"] for item in missing) == sorted(spec["missing_inputs"]), (key, metric)
+    mismatch = metric.get("mismatch_inputs")
+    if spec["mismatch_inputs"] is None:
+        assert mismatch is None, (key, metric)
+    else:
+        assert isinstance(mismatch, list), (key, metric)
+        assert sorted(item["key"] for item in mismatch) == sorted(spec["mismatch_inputs"]), (key, metric)
+        for item in mismatch:
+            assert set(item) == {"key", "unit", "currency"}, (key, item)
+    assert bool(metric.get("evidence_ids")) == spec["evidence"], (key, metric)
+    if spec.get("candidates") is not None:
+        candidates = metric.get("candidates")
+        assert isinstance(candidates, list) and len(candidates) == spec["candidates"], (key, metric)
+    if "kind" in spec:
+        assert metric.get("kind") == spec["kind"], (key, metric)
+
+
+def _assert_expect(data: dict, case: dict) -> None:
+    expect = case["expect"]
+    for key, spec in expect.get("metrics", {}).items():
+        _assert_metric_spec(_entry(data, key), key, spec)
+    for key in expect.get("missing_absent_for", []):
+        assert key not in data["missing"], (key, data["missing"])
+    for key in expect.get("top_missing", []):
+        assert key in data["missing"], (key, data["missing"])
+    for key, source in expect.get("sources", {}).items():
+        metric = _entry(data, key)
+        assert metric["value"] == pytest.approx(source["value"]), (key, metric)
+        assert metric["unit"] == source["unit"], (key, metric)
+    for key in expect.get("downstream", []):
+        assert key in expect.get("metrics", {}), ("fixture downstream entry", key)
+
+
 def _assert_refused(metric: dict, key: str, *, reason: str,
                     kind: str | None = None,
                     missing_keys: list[str] | None = None,
                     mismatch_keys: list[str] | None = None,
-                    mismatch_inputs_null: bool | None = None) -> None:
+                    mismatch_inputs_null: bool | None = None,
+                    require_inputs: bool = True) -> None:
     # Base fail-then-pass anchor: on 276a7946 a mismatch returns a numeric value
     # with no reason_code. The message names that wrong number.
     assert not (metric.get("value") is not None and metric.get("reason_code") is None), (
@@ -192,7 +242,10 @@ def _assert_refused(metric: dict, key: str, *, reason: str,
             assert set(item) == {"key", "unit", "currency"}, item
         if mismatch_keys is not None:
             assert {item["key"] for item in mismatch} == set(mismatch_keys), mismatch
-    assert isinstance(metric.get("inputs"), list) and metric["inputs"], metric
+    if require_inputs:
+        assert isinstance(metric.get("inputs"), list) and metric["inputs"], metric
+    else:
+        assert isinstance(metric.get("inputs"), list), metric
 
 
 def _assert_derived(metric: dict, key: str, value: float, unit: str, *,
@@ -212,6 +265,7 @@ def _assert_derived(metric: dict, key: str, value: float, unit: str, *,
 # ------------------------------------------------------------------ currency
 def test_t_currency_margin(tmp_path):
     data = _metrics(_setup(tmp_path, "currency_margin"))
+    _assert_expect(data, FIXTURES["cases"]["currency_margin"])
     margin = _entry(data, "gross_margin")
     _assert_refused(
         margin, "gross_margin", reason="unit_mismatch", kind="currency",
@@ -232,6 +286,7 @@ def test_t_currency_margin(tmp_path):
 
 def test_t_currency_fcf_yield(tmp_path):
     data = _metrics(_setup(tmp_path, "currency_fcf"))
+    _assert_expect(data, FIXTURES["cases"]["currency_fcf"])
     fcf = _entry(data, "free_cash_flow")
     _assert_refused(
         fcf, "free_cash_flow", reason="unit_mismatch", kind="currency",
@@ -251,6 +306,7 @@ def test_t_currency_fcf_yield(tmp_path):
 
 def test_t_currency_market_ratio(tmp_path):
     data = _metrics(_setup(tmp_path, "currency_market_ratio"))
+    _assert_expect(data, FIXTURES["cases"]["currency_market_ratio"])
     pe = _entry(data, "pe")
     _assert_refused(
         pe, "pe", reason="unit_mismatch", kind="currency",
@@ -272,6 +328,7 @@ def test_t_currency_market_ratio(tmp_path):
 def test_t_multi_currency(tmp_path):
     env = _setup(tmp_path, "multi_currency")
     data = _metrics(env)
+    _assert_expect(data, FIXTURES["cases"]["multi_currency"])
     revenue = _entry(data, "revenue")
     assert not (revenue.get("value") is not None and revenue.get("reason_code") is None), (
         f"base picked one numeric revenue fact: value={revenue.get('value')!r} "
@@ -311,6 +368,7 @@ def test_t_multi_currency(tmp_path):
 # ---------------------------------------------------------------- dimensions
 def test_t_dimension(tmp_path):
     data = _metrics(_setup(tmp_path, "dimension"))
+    _assert_expect(data, FIXTURES["cases"]["dimension"])
     margin = _entry(data, "gross_margin")
     _assert_refused(
         margin, "gross_margin", reason="unit_mismatch", kind="dimension",
@@ -326,6 +384,7 @@ def test_t_dimension(tmp_path):
 
 def test_t_dimension_downstream(tmp_path):
     data = _metrics(_setup(tmp_path, "dimension_downstream"))
+    _assert_expect(data, FIXTURES["cases"]["dimension_downstream"])
     fcf = _entry(data, "free_cash_flow")
     _assert_refused(
         fcf, "free_cash_flow", reason="unit_mismatch", kind="dimension",
@@ -342,6 +401,7 @@ def test_t_dimension_downstream(tmp_path):
 
 def test_t_downstream_kind(tmp_path):
     data = _metrics(_setup(tmp_path, "downstream_kind"))
+    _assert_expect(data, FIXTURES["cases"]["downstream_kind"])
     fcf = _entry(data, "free_cash_flow")
     _assert_refused(
         fcf, "free_cash_flow", reason="unit_mismatch", kind="currency",
@@ -365,6 +425,7 @@ def test_t_downstream_kind(tmp_path):
 @pytest.mark.parametrize("case_name", ["scale_thousands", "scale_millions"])
 def test_t_scale(tmp_path, case_name):
     data = _metrics(_setup(tmp_path, case_name))
+    _assert_expect(data, FIXTURES["cases"][case_name])
     margin = _entry(data, "gross_margin")
     _assert_refused(
         margin, "gross_margin", reason="unit_mismatch", kind="scale",
@@ -379,6 +440,7 @@ def test_t_scale(tmp_path, case_name):
 )
 def test_t_scale_case(tmp_path, case_name):
     data = _metrics(_setup(tmp_path, case_name))
+    _assert_expect(data, FIXTURES["cases"][case_name])
     margin = _entry(data, "gross_margin")
     _assert_derived(margin, "gross_margin", 0.4, "fraction", require_status=True)
     assert margin.get("mismatch_kind") is None
@@ -392,6 +454,7 @@ def test_t_unknown(tmp_path, bad_unit):
         _setup(tmp_path, "unknown", tag=f"unknown-{bad_unit!r}",
                extra_overrides={"gross_profit": {"unit": bad_unit}})
     )
+    _assert_expect(data, FIXTURES["cases"]["unknown"])
     margin = _entry(data, "gross_margin")
     _assert_refused(
         margin, "gross_margin", reason="unit_mismatch", kind="unknown_unit",
@@ -406,6 +469,7 @@ def test_t_unknown(tmp_path, bad_unit):
 # ------------------------------------------------------- missing / inapplicable
 def test_t_missing(tmp_path):
     data = _metrics(_setup(tmp_path, "missing"))
+    _assert_expect(data, FIXTURES["cases"]["missing"])
     margin = _entry(data, "gross_margin")
     assert margin.get("status") == "missing", "contract-shape exception: base omits derived key"
     assert margin.get("value") is None
@@ -418,6 +482,7 @@ def test_t_missing(tmp_path):
 
 def test_t_pe_ps_nonpositive(tmp_path):
     pe_data = _metrics(_setup(tmp_path, "pe_negative", tag="pe_negative"))
+    _assert_expect(pe_data, FIXTURES["cases"]["pe_negative"])
     pe = _entry(pe_data, "pe")
     assert pe.get("status") == "missing", "contract-shape exception: base omits derived key"
     assert pe.get("value") is None
@@ -430,6 +495,7 @@ def test_t_pe_ps_nonpositive(tmp_path):
 
     for index, case_name in enumerate(("ps_zero", "ps_negative")):
         ps_data = _metrics(_setup(tmp_path, case_name, tag=f"ps-{index}"))
+        _assert_expect(ps_data, FIXTURES["cases"][case_name])
         ps = _entry(ps_data, "ps")
         assert ps.get("status") == "missing", "contract-shape exception: base omits derived key"
         assert ps.get("value") is None
@@ -442,6 +508,7 @@ def test_t_pe_ps_nonpositive(tmp_path):
 
 def test_t_revenue_growth(tmp_path):
     data = _metrics(_setup(tmp_path, "revenue_growth_currency"))
+    _assert_expect(data, FIXTURES["cases"]["revenue_growth_currency"])
     growth = _entry(data, "revenue_growth")
     _assert_refused(
         growth, "revenue_growth", reason="unit_mismatch", kind="currency",
@@ -455,8 +522,41 @@ def test_t_revenue_growth(tmp_path):
 
 
 # ----------------------------------------------------------- positive controls
+def test_t_double_dollar(tmp_path):
+    data = _metrics(_setup(tmp_path, "double_dollar"))
+    _assert_expect(data, FIXTURES["cases"]["double_dollar"])
+    margin = _entry(data, "gross_margin")
+    _assert_refused(
+        margin, "gross_margin", reason="unit_mismatch", kind="unknown_unit",
+        missing_keys=["gross_profit", "revenue"],
+        mismatch_keys=["gross_profit", "revenue"], mismatch_inputs_null=False,
+    )
+
+
+@pytest.mark.parametrize(
+    "raw",
+    ["$$USD", "$$$USD", "USD$", "US$D", "USD dollars", "USD thousand extra", "USD mm"],
+)
+def test_t_strict_unit_tokenizer_rejects(raw):
+    from atlas.finance.derived_units import parse_strict_unit
+
+    parsed = parse_strict_unit(raw)
+    assert parsed.valid is False, parsed
+    assert parsed.kind.value == "unknown", parsed
+
+
+def test_t_strict_unit_single_dollar():
+    from atlas.finance.derived_units import parse_strict_unit
+
+    parsed = parse_strict_unit("$USD")
+    assert parsed.valid is True, parsed
+    assert parsed.currency == "USD", parsed
+    assert parsed.scale == 1, parsed
+
+
 def test_t_positive_usd(tmp_path):
     data = _metrics(_setup(tmp_path, "positive_usd"))
+    _assert_expect(data, FIXTURES["cases"]["positive_usd"])
     expected = {
         "gross_margin": (0.4, "fraction"),
         "operating_margin": (0.2, "fraction"),
@@ -475,11 +575,18 @@ def test_t_positive_usd(tmp_path):
     for key, (value, unit) in expected.items():
         _assert_derived(_entry(data, key), key, value, unit)
     assert data["metrics"]["liabilities_to_assets"]["unit"] == "fraction"
-    assert data["missing"] == []
+    # WO1-owned keys may be typed missing on an integrated revision; assert only
+    # that WO4-owned results are absent from the top-level missing list.
+    wo1_owned = {
+        "total_debt", "ev", "ev_revenue", "long_term_debt", "short_term_debt",
+        "reported_total_debt", "derived_total_debt",
+    }
+    assert [key for key in data["missing"] if key not in wo1_owned] == [], data["missing"]
 
 
 def test_t_positive_eur(tmp_path):
     data = _metrics(_setup(tmp_path, "positive_eur"))
+    _assert_expect(data, FIXTURES["cases"]["positive_eur"])
     cap = _entry(data, "market_cap")
     assert cap.get("unit") == "EUR", f"base hard-coded unit={cap.get('unit')!r} for EUR market"
     assert cap["value"] == pytest.approx(500.0)
@@ -507,16 +614,21 @@ def test_t_positive_eur(tmp_path):
 # ------------------------------------------------------------------- screener
 def test_t_screener(tmp_path):
     env = _setup(tmp_path, "screener_fcf")
+    case = FIXTURES["cases"]["screener_fcf"]
+    _assert_expect(_metrics(env), case)
+    screen_expect = case["expect"]["screen"]
     body = {"filters": [{"metric": "fcf_yield", "op": "gt", "value": 0.1}]}
     response = env["client"].post("/api/screeners/run", json=body)
     assert response.status_code == 200, response.text
     data = response.json()
-    assert data["matched"] == 0, (
+    assert data["matched"] == screen_expect["post_matched"], (
         f"base matched the refused numeric fcf_yield: matched={data['matched']} rows={data['rows']}"
     )
     assert data["rows"] == []
-    assert data["universe"]["excluded_for_missing_inputs"] == 1
-    assert data["skipped"] and "fcf_yield" in data["skipped"][0]["missing"]
+    assert data["universe"]["excluded_for_missing_inputs"] == screen_expect["base_matched"]
+    assert data["skipped"]
+    for key in screen_expect["skipped"]:
+        assert key in data["skipped"][0]["missing"]
 
 
 def test_t_screener_catalog(tmp_path):
@@ -531,11 +643,13 @@ def test_t_screener_catalog(tmp_path):
 
 # ---------------------------------------------------------------------- cache
 def test_t_cache(tmp_path):
+    case = FIXTURES["cases"]["cache_margin"]
     assert metric_store.MODEL_VERSION != PRE_WO4_MODEL_VERSION, (
         "MODEL_VERSION must change from the pre-WO4 version so old snapshots are not served"
     )
     env = _setup(tmp_path, "cache_margin")
     first = _metrics(env)
+    _assert_expect(first, case)
     margin = _entry(first, "gross_margin")
     assert not (margin.get("value") is not None and margin.get("reason_code") is None), (
         f"base returned numeric result for gross_margin: value={margin.get('value')!r}"
@@ -565,6 +679,7 @@ def test_t_cache(tmp_path):
     warm = env["client"].get(f"/api/companies/{env['issuer']}/metrics")
     assert warm.status_code == 200, warm.text
     warm_data = warm.json()
+    _assert_expect(warm_data, case)
     warm_margin = _entry(warm_data, "gross_margin")
     assert warm_margin.get("value") is None, (
         f"stale pre-WO4 snapshot was served: {warm_margin!r}"
@@ -582,13 +697,18 @@ def test_t_wo1_compat(tmp_path):
         "basis" in total_debt or "support" in total_debt
     ):
         pytest.skip("T-WO1-COMPAT runs only on WO1-enabled revisions (no WO1 contract fields)")
+    _assert_expect(data, FIXTURES["cases"]["wo1_compat"])
     _assert_refused(
         total_debt, "total_debt", reason="unit_mismatch", kind="currency",
         missing_keys=["long_term_debt", "short_term_debt"],
     )
+    # WO1 typed missing EV results keep WO1's contract shape (empty inputs); WO4
+    # adds only the mismatch_kind metadata and must not overwrite WO1 fields.
     ev = _entry(data, "ev")
     _assert_refused(ev, "ev", reason="unit_mismatch", kind="currency",
-                    missing_keys=["total_debt"], mismatch_inputs_null=True)
+                    missing_keys=["total_debt"], mismatch_inputs_null=True,
+                    require_inputs=False)
     ev_revenue = _entry(data, "ev_revenue")
     _assert_refused(ev_revenue, "ev_revenue", reason="unit_mismatch", kind="currency",
-                    missing_keys=["ev"], mismatch_inputs_null=True)
+                    missing_keys=["ev"], mismatch_inputs_null=True,
+                    require_inputs=False)
