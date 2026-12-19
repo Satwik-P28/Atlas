@@ -8,6 +8,12 @@ identity resolution, and nothing writes evidence.
 The unchanged statements, research, market, filing and health helpers are re-exported
 from ``_read_models_base``. The metrics section below owns the ATL-WO-4 strict derived
 unit guard and overrides the base metrics implementation.
+
+WO-1 integration note: WO-1 changes read_models.py imports, the ``total_debt`` formula
+and ``issuer_metrics``. At merge, fold those WO-1 blocks into this wrapper instead of
+letting ``_read_models_base`` hide them: keep WO-1 debt resolution (basis/support) and
+its EV/ev_revenue block. This wrapper already skips overwriting WO-1-owned debt/EV keys
+and only adds shared ``mismatch_kind`` metadata to typed unit_mismatch results.
 """
 
 from __future__ import annotations
@@ -134,6 +140,14 @@ def issuer_metrics(
 
     metrics: dict[str, dict[str, Any]] = {}
     input_meta: dict[str, dict[str, Any]] = {}
+    wo1_owned_keys = {
+        "long_term_debt", "short_term_debt", "reported_total_debt",
+        "derived_total_debt", "total_debt", "ev", "ev_revenue",
+    }
+
+    def _is_wo1_metric(entry: dict[str, Any] | None) -> bool:
+        """True when WO1 owns this result (typed debt/EV contract fields)."""
+        return isinstance(entry, dict) and ("basis" in entry or "support" in entry)
 
     def source_metric(concept: str, label: str) -> dict[str, Any] | None:
         candidates = _period_facts(facts, concept, reference_end)
@@ -369,6 +383,9 @@ def issuer_metrics(
         extra: dict[str, Any] | None = None,
         text_decimals: int | None = None,
     ) -> dict[str, Any]:
+        # WO1 owns debt and EV resolution after merge; never overwrite its result.
+        if key in wo1_owned_keys and _is_wo1_metric(metrics.get(key)):
+            return metrics[key]
         state_map = {state["key"]: state for state in states}
         present = [state for state in states if state["present"]]
         blockers: dict[str, str] = {}
@@ -665,6 +682,39 @@ def issuer_metrics(
             zero_denominator_keys=("revenue",),
             extra=market_extra, text_decimals=3,
         )
+
+    # WO1 already resolves debt/EV and emits its own typed missing reason. Keep its
+    # values, basis and support; add only the shared mismatch_kind metadata when it
+    # is absent so the WO4 contract applies to those results after integration.
+    def _wo1_mismatch_kind(entry: dict[str, Any]) -> str | None:
+        units = []
+        for item in entry.get("inputs") or []:
+            if isinstance(item, dict) and item.get("unit"):
+                units.append((
+                    str(item.get("key") or "input"),
+                    parse_strict_unit(str(item["unit"])),
+                ))
+        if len(units) >= 2:
+            classified = classify_operation(units, None)
+            if classified is not None:
+                return classified
+        for item in entry.get("missing_inputs") or []:
+            key = item.get("key") if isinstance(item, dict) else None
+            upstream = metrics.get(str(key)) if key else None
+            if isinstance(upstream, dict) and upstream.get("mismatch_kind"):
+                return pick_mismatch_kind([upstream["mismatch_kind"]])
+        return None
+
+    for key in ("derived_total_debt", "total_debt", "ev", "ev_revenue"):
+        entry = metrics.get(key)
+        if (
+            _is_wo1_metric(entry)
+            and entry.get("reason_code") == "unit_mismatch"
+            and entry.get("mismatch_kind") is None
+        ):
+            kind = _wo1_mismatch_kind(entry)
+            if kind is not None:
+                entry["mismatch_kind"] = kind
 
     missing_keys = [
         key
