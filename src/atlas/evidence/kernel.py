@@ -21,6 +21,7 @@ directions.
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -37,7 +38,8 @@ from .selection_sql import GroupSelection, select_sql
 
 #: Identifier of the point-in-time selection policy. Stored on every result so a
 #: future policy change is visible rather than silently altering historical answers.
-SELECTION_POLICY = "atlas.select.point_in_time.v2"
+SELECTION_POLICY = "atlas.select.point_in_time.v3"
+_REVISION_KINDS = frozenset({"amendment", "restatement", "correction"})
 
 #: Selection implementations. ``sql`` and ``python`` must agree exactly; the
 #: differential test ``tests/test_selection_engines.py`` is the guard.
@@ -65,6 +67,7 @@ class IngestOutcome:
     concept: str
     superseded: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    issues: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def inserted(self) -> bool:
@@ -80,9 +83,11 @@ class IngestSummary:
     supersessions: int = 0
     outcomes: list[IngestOutcome] = field(default_factory=list)
     rejections: list[dict[str, Any]] = field(default_factory=list)
+    issues: list[dict[str, Any]] = field(default_factory=list)
 
     def add(self, outcome: IngestOutcome) -> None:
         self.supersessions += len(outcome.superseded)
+        self.issues.extend(outcome.issues)
         if outcome.status == IngestStatus.INSERTED:
             self.inserted += 1
         elif outcome.status == IngestStatus.SUPERSEDING:
@@ -104,8 +109,19 @@ class IngestSummary:
             "superseding": self.superseding,
             "rejected": self.rejected,
             "supersessions": self.supersessions,
+            "issues": len(self.issues),
             "written": self.written,
         }
+
+
+@dataclass(slots=True)
+class RevisionResolution:
+    status: str
+    target_id: str | None = None
+    evidence_kind: str | None = None
+    reason: str | None = None
+    issue_code: str | None = None
+    issue_detail: str | None = None
 
 
 @dataclass(slots=True)
@@ -143,6 +159,10 @@ class SelectedFact:
     quality_flags: list[str] = field(default_factory=list)
     lineage: dict[str, Any] = field(default_factory=dict)
     limitations: str | None = None
+    status: str = "selected"
+    reason_code: str | None = None
+    superseded_assertions: list[dict[str, Any]] = field(default_factory=list)
+    supersessions: list[dict[str, Any]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         payload = {name: getattr(self, name) for name in self.__slots__}
@@ -163,6 +183,7 @@ class SelectionResult:
     excluded_not_yet_available: int = 0
     excluded_unknown_availability: int = 0
     contradictions: list[dict[str, Any]] = field(default_factory=list)
+    supersessions: list[dict[str, Any]] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     truncated: bool = False
 
@@ -191,6 +212,7 @@ class SelectionResult:
             "excluded_not_yet_available": self.excluded_not_yet_available,
             "excluded_unknown_availability": self.excluded_unknown_availability,
             "contradictions": self.contradictions,
+            "supersessions": self.supersessions,
             "notes": self.notes,
             "truncated": self.truncated,
             "facts": [fact.to_dict() for fact in self.facts],
@@ -279,13 +301,22 @@ class EvidenceKernel:
         prior = self._lineage_versions(record.lineage_key(), exclude_id=record.evidence_id) if supersede else []
         superseded: list[str] = []
         revisions: list[str] = []
+        issues: list[dict[str, Any]] = []
+        edge_reason: str | None = None
         if supersede:
-            for candidate in prior:
-                if not self._candidate_supersedes(record, candidate):
-                    continue
-                superseded.append(candidate.evidence_id)
-                if not record.same_value(candidate):
-                    revisions.append(candidate.source_concept or candidate.concept)
+            resolution = self._resolve_revision(record, prior)
+            if resolution.issue_code:
+                issues.append(
+                    self._record_ingestion_issue(
+                        record, resolution.issue_code, resolution.issue_detail or resolution.issue_code
+                    )
+                )
+            if resolution.status == "valid" and resolution.target_id:
+                target = next((item for item in prior if item.evidence_id == resolution.target_id), None)
+                if target is not None and not record.same_value(target):
+                    superseded.append(target.evidence_id)
+                    revisions.append(target.source_concept or target.concept)
+                    edge_reason = resolution.reason
         # Ingestion order is assigned by the kernel, not the caller: it is a property of
         # when Atlas learned the fact, and it breaks ties between records whose public
         # availability timestamps are identical.
@@ -297,7 +328,7 @@ class EvidenceKernel:
         self._next_ingest_seq += 1
         self.db.execute(_INSERT_SQL, record.to_row())
         for old_id in superseded:
-            self._link_supersession(old_id, record.evidence_id, reason or self._supersession_reason(record, old_id))
+            self._link_supersession(old_id, record.evidence_id, reason or edge_reason or "")
         # A derived record that names its inputs is indexed immediately, so the reverse
         # dependency question is answerable without a later scan. Recording is inside the
         # caller's transaction: if an input does not exist, the whole ingest rolls back
@@ -319,6 +350,7 @@ class EvidenceKernel:
             concept=record.concept,
             superseded=superseded,
             notes=notes,
+            issues=issues,
         )
 
     def ingest_many(
@@ -390,37 +422,144 @@ class EvidenceKernel:
             (superseded_id, superseding_id, reason, iso(utcnow())),
         )
 
-    def _supersession_reason(self, record: EvidenceRecord, old_id: str) -> str:
-        old = self.get(old_id, required=False)
-        if old is None:  # pragma: no cover - defensive
-            return "later_version"
-        if old.accession_number and record.accession_number:
-            if record.accession_number != old.accession_number:
-                if record.revision_kind in {"amendment", "restatement"}:
-                    return f"{record.revision_kind}_of_{old.accession_number}"
-                return "later_filing_same_period"
-        return "later_version"
+    def _filing_row(self, accession_number: str | None) -> Mapping[str, Any] | None:
+        if not accession_number:
+            return None
+        return self.db.query_one(
+            "SELECT accession_number, form_type, is_amendment, amends_accession "
+            "FROM filing WHERE accession_number = ?",
+            (accession_number,),
+        )
 
-    def _candidate_supersedes(self, new: EvidenceRecord, old: EvidenceRecord) -> bool:
-        """Whether ``new`` is a *changed* later version of the same fact.
+    def _record_ingestion_issue(
+        self, record: EvidenceRecord, code: str, detail: str
+    ) -> dict[str, Any]:
+        issue = {
+            "code": code,
+            "severity": "warning",
+            "subject_id": record.evidence_id,
+            "accession_number": record.accession_number,
+            "detail": detail,
+        }
+        issue_id = "DQI-" + hashlib.sha256(
+            f"ingestion|{record.evidence_id}|{code}|{detail}".encode("utf-8")
+        ).hexdigest()[:20].upper()
+        self.db.execute(
+            "INSERT OR IGNORE INTO data_quality_issue "
+            "(issue_id, scope, subject_id, code, severity, detail, detected_at) "
+            "VALUES (?,?,?,?,?,?,?)",
+            (issue_id, "ingestion", record.evidence_id, code, "warning", detail, iso(utcnow())),
+        )
+        return issue
 
-        Supersession means "the earlier assertion is no longer current". A mere
-        re-assertion of an identical value in a later filing is not a revision: the
-        value never changed, and marking it superseded would misrepresent the source
-        history and inflate revision noise. Such records are still retained (they are
-        separate observations from separate documents) and the selection policy simply
-        reports the earliest evidence of the unchanged value.
+    def _resolve_revision(
+        self, record: EvidenceRecord, lineage_peers: Sequence[EvidenceRecord]
+    ) -> RevisionResolution:
+        """Resolve one record's claimed revision against explicit evidence only."""
+        if record.revision_kind not in _REVISION_KINDS:
+            return RevisionResolution("none")
+        filing = self._filing_row(record.accession_number)
+        if record.revision_kind == "amendment":
+            form_ok = bool(record.form_type and record.form_type.strip().upper().endswith("/A"))
+            filing_ok = bool(filing is not None and int(filing["is_amendment"] or 0) == 1)
+            if not (form_ok or filing_ok):
+                return RevisionResolution(
+                    "failed",
+                    issue_detail="amendment revision kind lacks form /A or filing is_amendment evidence",
+                )
+        record_link = record.supersedes or None
+        filing_link = str(filing["amends_accession"]) if filing is not None and filing["amends_accession"] else None
+        if not record_link and not filing_link:
+            return RevisionResolution("failed", issue_detail="claimed revision has no target link")
+        peers = [item for item in lineage_peers if item.evidence_id != record.evidence_id]
 
-        A record whose availability is unknown may be older than what we hold, so it
-        can never supersede anything.
-        """
-        if new.evidence_id == old.evidence_id:
-            return False
-        if new.availability_time is None or old.availability_time is None:
-            return False
-        if new.availability_time < old.availability_time:
-            return False
-        return not new.same_value(old)
+        def by_record(link: str) -> EvidenceRecord | None:
+            return next((item for item in peers if item.evidence_id == link), None)
+
+        def by_filing(link: str) -> list[EvidenceRecord]:
+            return [item for item in peers if item.accession_number == link]
+
+        evidence_kind: str
+        target: EvidenceRecord | None
+        if record_link and filing_link:
+            record_target = by_record(record_link)
+            filing_matches = by_filing(filing_link)
+            filing_target = filing_matches[0] if len(filing_matches) == 1 else None
+            if (
+                record_target is None
+                or filing_target is None
+                or record_target.evidence_id != filing_target.evidence_id
+            ):
+                return RevisionResolution(
+                    "failed",
+                    issue_code="conflicting_supersession_targets",
+                    issue_detail=(
+                        f"record.supersedes={record_link} and filing.amends_accession={filing_link} "
+                        "do not resolve to the same predecessor"
+                    ),
+                )
+            target = record_target
+            evidence_kind = "record.supersedes"
+        elif record_link:
+            target = by_record(record_link)
+            evidence_kind = "record.supersedes"
+            if target is None:
+                exists = self.get(record_link, required=False)
+                code = "supersession_target_invalid" if exists is not None else "supersession_target_not_found"
+                return RevisionResolution(
+                    "failed",
+                    issue_code=code,
+                    issue_detail=f"record.supersedes={record_link} does not resolve inside this lineage",
+                )
+        else:
+            assert filing_link is not None
+            matches = by_filing(filing_link)
+            evidence_kind = "filing.amends_accession"
+            if len(matches) == 0:
+                exists = self.db.query_one(
+                    "SELECT evidence_id FROM evidence WHERE accession_number = ? LIMIT 1",
+                    (filing_link,),
+                )
+                code = "supersession_target_invalid" if exists is not None else "supersession_target_not_found"
+                return RevisionResolution(
+                    "failed",
+                    issue_code=code,
+                    issue_detail=f"filing.amends_accession={filing_link} does not resolve inside this lineage",
+                )
+            if len(matches) > 1:
+                return RevisionResolution(
+                    "failed",
+                    issue_code="supersession_target_invalid",
+                    issue_detail=f"filing.amends_accession={filing_link} matches multiple records in this lineage",
+                )
+            target = matches[0]
+        assert target is not None
+        if (
+            not record.accession_number
+            or not target.accession_number
+            or record.accession_number == target.accession_number
+        ):
+            return RevisionResolution(
+                "failed",
+                issue_detail="supersession requires distinct non-empty accession numbers",
+            )
+        if not record.availability_known or not target.availability_known:
+            return RevisionResolution(
+                "failed",
+                issue_detail="supersession requires known public availability for both records",
+            )
+        assert record.availability_time is not None and target.availability_time is not None
+        if record.availability_time < target.availability_time:
+            return RevisionResolution(
+                "failed",
+                issue_detail="revision is publicly available earlier than its target",
+            )
+        return RevisionResolution(
+            "valid",
+            target_id=target.evidence_id,
+            evidence_kind=evidence_kind,
+            reason=f"{record.revision_kind}_of_{target.accession_number}",
+        )
 
     def _lineage_versions(self, key: Sequence[str], exclude_id: str | None = None) -> list[EvidenceRecord]:
         sql = (
@@ -550,25 +689,54 @@ class EvidenceKernel:
             else []
         )
 
+        include_unknown_rows = bool(include_unknown and availability_mode)
         if engine == ENGINE_SQL:
-            groups = select_sql(self.db, entity_id=entity_id, ts=ts, column=column, wanted=wanted)
+            groups = select_sql(
+                self.db,
+                entity_id=entity_id,
+                ts=ts,
+                column=column,
+                wanted=wanted,
+                include_unknown=include_unknown_rows,
+            )
         else:
-            known_rows = self._fetch_known_candidates(entity_id, ts, column, wanted)
-            groups = self._groups_from_records(known_rows, column=column)
+            rows = list(self._fetch_known_candidates(entity_id, ts, column, wanted))
+            if include_unknown_rows:
+                seen_ids = {str(row["evidence_id"]) for row in rows}
+                rows.extend(
+                    dict(row)
+                    for row in self._unknown_rows(entity_id, wanted)
+                    if str(row["evidence_id"]) not in seen_ids
+                )
+            groups = self._groups_from_records(rows, column=column)
 
         facts: list[SelectedFact] = []
         contradictions: list[dict[str, Any]] = []
+        supersessions: list[dict[str, Any]] = []
         for group in groups:
-            fact, contradiction = self._fact_from_group(group)
+            fact, contradiction, group_edges = self._resolve_group(group.records, column=column)
             if contradiction is not None:
                 contradictions.append(contradiction)
             if fact is not None:
                 facts.append(fact)
+            supersessions.extend(self._edge_payload(edge) for edge in group_edges)
 
-        if include_unknown:
-            for record in unknown_candidates:
-                facts.append(self._fact_from_record(record, revisions=0, superseded=[], flags=["availability_unknown"]))
-
+        contradictions.sort(
+            key=lambda item: (
+                item["concept"],
+                item.get("period_start") or "",
+                item.get("period_end") or "",
+                item.get("unit") or "",
+            )
+        )
+        supersessions.sort(
+            key=lambda item: (
+                item["predecessor"].get("availability_time") or "",
+                item["predecessor"]["evidence_id"],
+                item["successor"].get("availability_time") or "",
+                item["successor"]["evidence_id"],
+            )
+        )
         facts.sort(key=lambda f: (f.period_end or "", f.period_start or "", f.concept, f.unit))
         truncated = False
         if limit is not None:
@@ -601,6 +769,7 @@ class EvidenceKernel:
                 0 if (include_unknown or not availability_mode) else len(unknown_candidates)
             ),
             contradictions=contradictions,
+            supersessions=supersessions,
             notes=notes,
             truncated=truncated,
         )
@@ -670,149 +839,231 @@ class EvidenceKernel:
         sql = f"SELECT COUNT(*) FROM evidence WHERE entity_id = ? AND {column} IS NOT NULL AND {column} > ?" + concept_clause
         return int(self.db.scalar(sql, params, 0) or 0)
 
+    def _candidate(self, record: EvidenceRecord) -> dict[str, Any]:
+        return {
+            "evidence_id": record.evidence_id,
+            "value": record.value_numeric if record.value_numeric is not None else record.value_text,
+            "value_numeric": record.value_numeric,
+            "value_text": record.value_text,
+            "unit": record.unit,
+            "concept": record.concept,
+            "period_start": record.period_start,
+            "period_end": record.period_end,
+            "source_id": record.source_id,
+            "source_concept": (
+                f"{record.taxonomy}:{record.source_concept}"
+                if record.taxonomy and record.source_concept
+                else record.source_concept
+            ),
+            "accession_number": record.accession_number,
+            "form_type": record.form_type,
+            "filed_date": record.filed_date,
+            "acceptance_datetime": record.acceptance_datetime,
+            "availability_time": record.availability_time,
+            "availability_precision": record.availability_precision,
+            "availability_basis": record.availability_basis,
+            "observed_at": record.observed_at,
+            "ingest_seq": record.ingest_seq,
+            "revision_kind": record.revision_kind,
+            "quality": record.quality,
+            "verification": record.verification,
+            "derivation_kind": record.derivation_kind,
+            "raw_doc_id": record.raw_doc_id,
+            "limitations": record.limitations,
+        }
+
+    def _edge_payload(self, edge: Mapping[str, Any]) -> dict[str, Any]:
+        return {
+            "reason": edge["reason"],
+            "evidence_kind": edge["evidence_kind"],
+            "predecessor": self._candidate(edge["predecessor"]),
+            "successor": self._candidate(edge["successor"]),
+        }
+
     def _groups_from_records(
         self,
         rows: Sequence[Mapping[str, Any]],
         *,
         column: str,
     ) -> list[GroupSelection]:
-        """Group candidates and apply the documented ranking in Python.
-
-        Mirrors :func:`atlas.evidence.selection_sql.select_sql` step for step; the two
-        implementations are compared by a differential test rather than assumed equal.
-        """
-        by_group: dict[tuple[str, str, str, str], list[EvidenceRecord]] = defaultdict(list)
+        """Group eligible candidates by their full lineage key."""
+        by_group: dict[tuple[str, ...], list[EvidenceRecord]] = defaultdict(list)
         for row in rows:
             record = EvidenceRecord.from_row(row)
-            by_group[
-                (record.concept, record.period_start or "", record.period_end or "", record.unit)
-            ].append(record)
-
+            by_group[record.lineage_key()].append(record)
+        # Tier precedence is an existing rule: a source observation outranks a derived
+        # value for the same economic fact. Keep only the lowest tier per economic key.
+        min_tier: dict[tuple[str, ...], int] = {}
+        for key in by_group:
+            econ = key[:6]
+            min_tier[econ] = min(min_tier.get(econ, int(key[6])), int(key[6]))
         groups: list[GroupSelection] = []
-        for (concept, period_start, period_end, unit), versions in by_group.items():
-            by_tier: dict[int, list[EvidenceRecord]] = defaultdict(list)
-            for record in versions:
-                by_tier[record.tier].append(record)
-            tier = min(by_tier)
-            pool = by_tier[tier]
-            # Availability ascending, best quality last, latest ingestion last.
-            pool.sort(
-                key=lambda r: (
-                    getattr(r, column) or "",
-                    -r.quality_rank()[0],
-                    -r.quality_rank()[1],
-                    r.ingest_seq,
-                    r.evidence_id,
-                )
-            )
-            latest = pool[-1]
-            latest_instant = getattr(latest, column) or ""
-            same_moment = [r for r in pool if (getattr(r, column) or "") == latest_instant]
-            conflicting = (
-                same_moment
-                if len({r.value_numeric or r.value_text for r in same_moment}) > 1
-                else None
-            )
-            chosen = conflicting[0] if conflicting else self._earliest_of_value(pool, column, latest)
+        for key, records in by_group.items():
+            if int(key[6]) != min_tier[key[:6]]:
+                continue
+            records.sort(key=lambda r: (r.evidence_id, r.ingest_seq))
+            latest_instant = max((getattr(r, column) or "" for r in records), default="")
             groups.append(
                 GroupSelection(
-                    concept=concept,
-                    period_start=period_start or None,
-                    period_end=period_end or None,
-                    unit=unit,
-                    revisions=len(pool),
-                    tier=tier,
+                    concept=key[2],
+                    period_start=key[4] or None,
+                    period_end=key[5] or None,
+                    unit=key[3],
+                    revisions=len(records),
+                    tier=int(key[6]),
                     latest_instant=latest_instant,
-                    chosen=chosen,
-                    conflicting=conflicting,
+                    chosen=None,
+                    records=records,
                 )
             )
+        groups.sort(key=lambda g: (g.period_end or "", g.period_start or "", g.concept, g.unit, g.tier))
         return groups
 
-    def _earliest_of_value(
-        self, pool: Sequence[EvidenceRecord], column: str, latest: EvidenceRecord
-    ) -> EvidenceRecord:
-        """Earliest evidence of a value that never changed.
+    def _conflict_kind(
+        self,
+        tips: Sequence[EvidenceRecord],
+        resolutions: Mapping[str, RevisionResolution],
+    ) -> str:
+        def value(record: EvidenceRecord) -> str:
+            return record.value_numeric if record.value_numeric is not None else (record.value_text or "")
 
-        Provenance should point at the document that first established the number, not
-        at the most recent comparative that repeated it.
-        """
-        target_value = latest.value_numeric or latest.value_text
-        equivalent = [r for r in pool if (r.value_numeric or r.value_text) == target_value]
-        equivalent.sort(
-            key=lambda r: (
-                getattr(r, column) or "",
-                r.quality_rank()[0],
-                r.quality_rank()[1],
-                r.ingest_seq,
-                r.evidence_id,
+        for left_index, left in enumerate(tips):
+            for right in tips[left_index + 1 :]:
+                if value(left) == value(right):
+                    continue
+                if left.accession_number and left.accession_number == right.accession_number:
+                    return "same_filing"
+        for tip in tips:
+            if not any(value(tip) != value(other) for other in tips if other.evidence_id != tip.evidence_id):
+                continue
+            resolution = resolutions.get(tip.evidence_id)
+            if tip.revision_kind in _REVISION_KINDS and resolution is not None and resolution.status == "failed":
+                return "unresolved_revision"
+        for left_index, left in enumerate(tips):
+            for right in tips[left_index + 1 :]:
+                if value(left) == value(right):
+                    continue
+                if (
+                    (left.accession_number or "") != (right.accession_number or "")
+                    and (left.availability_time or "") != (right.availability_time or "")
+                ):
+                    return "cross_filing"
+        return "same_instant"
+
+    def _resolve_group(
+        self,
+        records: Sequence[EvidenceRecord],
+        *,
+        column: str,
+    ) -> tuple[SelectedFact | None, dict[str, Any] | None, list[dict[str, Any]]]:
+        if not records:
+            return None, None, []
+        records = list(records)
+        resolutions = {record.evidence_id: self._resolve_revision(record, records) for record in records}
+        edges: list[dict[str, Any]] = []
+        superseded_ids: set[str] = set()
+        for record in records:
+            resolution = resolutions[record.evidence_id]
+            if resolution.status != "valid" or not resolution.target_id:
+                continue
+            target = next((item for item in records if item.evidence_id == resolution.target_id), None)
+            if target is None or record.same_value(target):
+                continue
+            edges.append(
+                {
+                    "predecessor": target,
+                    "successor": record,
+                    "reason": resolution.reason,
+                    "evidence_kind": resolution.evidence_kind,
+                }
+            )
+            superseded_ids.add(target.evidence_id)
+        tips = [record for record in records if record.evidence_id not in superseded_ids]
+        if not tips:
+            tips = list(records)
+        latest_instant = max((getattr(record, column) or "" for record in tips), default="")
+        values = {
+            record.value_numeric if record.value_numeric is not None else (record.value_text or "")
+            for record in tips
+        }
+        if len(values) > 1:
+            conflict_kind = self._conflict_kind(tips, resolutions)
+            ordered_candidates = sorted(tips, key=lambda record: (record.availability_time or "", record.evidence_id))
+            contradiction = {
+                "reason_code": "conflicting",
+                "conflict_kind": conflict_kind,
+                "concept": records[0].concept,
+                "period_start": records[0].period_start,
+                "period_end": records[0].period_end or "",
+                "unit": records[0].unit,
+                "time": latest_instant,
+                "values": sorted(values),
+                "evidence_ids": sorted(record.evidence_id for record in tips),
+                "selected": None,
+                "candidates": [self._candidate(record) for record in ordered_candidates],
+                "accessions": sorted({record.accession_number for record in tips if record.accession_number}),
+                "form_types": sorted({record.form_type for record in tips if record.form_type}),
+                "note": "conflicting assertions are unresolved; no value is selected",
+            }
+            return None, contradiction, edges
+
+        chosen = sorted(
+            tips,
+            key=lambda record: (
+                getattr(record, column) or "",
+                record.quality_rank()[0],
+                record.quality_rank()[1],
+                record.ingest_seq,
+                record.evidence_id,
+            ),
+        )[0]
+        predecessor_ids: set[str] = set()
+        stack = [chosen.evidence_id]
+        while stack:
+            successor_id = stack.pop()
+            for edge in edges:
+                if edge["successor"].evidence_id != successor_id:
+                    continue
+                predecessor_id = edge["predecessor"].evidence_id
+                if predecessor_id not in predecessor_ids:
+                    predecessor_ids.add(predecessor_id)
+                    stack.append(predecessor_id)
+        predecessors = sorted(
+            (record for record in records if record.evidence_id in predecessor_ids),
+            key=lambda record: (record.availability_time or "", record.evidence_id),
+        )
+        applied_edges = [
+            edge
+            for edge in edges
+            if edge["successor"].evidence_id in predecessor_ids | {chosen.evidence_id}
+            and edge["predecessor"].evidence_id in predecessor_ids
+        ]
+        applied_edges.sort(
+            key=lambda edge: (
+                edge["predecessor"].availability_time or "",
+                edge["predecessor"].evidence_id,
+                edge["successor"].availability_time or "",
+                edge["successor"].evidence_id,
             )
         )
-        return equivalent[0] if equivalent else latest
-
-    def _adjudicate(self, rows: Sequence[EvidenceRecord]) -> EvidenceRecord:
-        """Choose one record when several assert different values at the same instant.
-
-        Identical availability means public time cannot order them. The revision chain
-        can: a record that supersedes another in the set is the later assertion. Only
-        when the chain is silent does quality, then ingestion order, decide. The caller
-        always reports the conflict, so this is adjudication, never concealment.
-        """
-        ids = [r.evidence_id for r in rows]
-        placeholders = ", ".join("?" for _ in ids)
-        superseded_within = {
-            row["superseded_id"]
-            for row in self.db.query(
-                f"SELECT superseded_id FROM evidence_supersession WHERE superseding_id IN ({placeholders})",
-                ids,
-            )
-        }
-        candidates = [r for r in rows if r.evidence_id not in superseded_within] or list(rows)
-        candidates.sort(key=lambda r: (r.quality_rank()[0], r.quality_rank()[1], -r.ingest_seq, r.evidence_id))
-        return candidates[0]
-
-    def _fact_from_group(
-        self, group: GroupSelection
-    ) -> tuple[SelectedFact | None, dict[str, Any] | None]:
-        chosen = group.chosen
-        contradiction: dict[str, Any] | None = None
         flags: list[str] = []
-        if group.conflicting:
-            chosen = self._adjudicate(group.conflicting)
-            contradiction = {
-                "concept": group.concept,
-                "period_end": group.period_end or "",
-                "unit": group.unit,
-                "time": group.latest_instant,
-                "values": sorted({r.value_numeric or r.value_text or "" for r in group.conflicting}),
-                "evidence_ids": sorted(r.evidence_id for r in group.conflicting),
-                "selected": chosen.evidence_id,
-                "note": (
-                    "multiple values asserted with identical availability; reported as a "
-                    "contradiction and adjudicated by revision-chain tip, then quality, then "
-                    "ingestion order"
-                ),
-            }
-            flags.append("contradictory_evidence")
         if chosen.quality in {"suspect", "quarantined"}:
             flags.append(f"quality_{chosen.quality}")
-        if group.revisions > 1:
+        if len(records) > 1:
             flags.append("multiple_versions")
         if chosen.derivation_kind == "estimate":
             flags.append("estimated_value")
-        superseded = [
-            row["superseded_id"]
-            for row in self.db.query(
-                "SELECT superseded_id FROM evidence_supersession WHERE superseding_id = ?",
-                (chosen.evidence_id,),
-            )
-        ]
-        return (
-            self._fact_from_record(
-                chosen, revisions=group.revisions, superseded=superseded, flags=flags
-            ),
-            contradiction,
+        if not chosen.availability_known:
+            flags.append("availability_unknown")
+        fact = self._fact_from_record(
+            chosen,
+            revisions=len(records),
+            superseded=[record.evidence_id for record in predecessors],
+            superseded_assertions=[self._candidate(record) for record in predecessors],
+            supersessions=[self._edge_payload(edge) for edge in applied_edges],
+            flags=flags,
         )
+        return fact, None, edges
 
     def _fact_from_record(
         self,
@@ -821,6 +1072,8 @@ class EvidenceKernel:
         revisions: int,
         superseded: list[str],
         flags: list[str],
+        superseded_assertions: list[dict[str, Any]] | None = None,
+        supersessions: list[dict[str, Any]] | None = None,
     ) -> SelectedFact:
         return SelectedFact(
             concept=record.concept,
@@ -854,6 +1107,10 @@ class EvidenceKernel:
             quality_flags=flags,
             lineage=record.lineage,
             limitations=record.limitations,
+            status="selected",
+            reason_code=None,
+            superseded_assertions=superseded_assertions or [],
+            supersessions=supersessions or [],
         )
 
     # --------------------------------------------------------------- provenance

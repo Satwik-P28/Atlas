@@ -477,17 +477,45 @@ def statements(
         return 60 <= days <= 120 and (fact.fiscal_period or "").startswith("Q")
 
     facts = [fact for fact in facts if keep(fact)]
-    ends = sorted({fact.period_end for fact in facts if fact.period_end}, reverse=True)[:limit]
+
+    def conflict_keeps(item: dict[str, Any]) -> bool:
+        concept_axis = axis.get(item["concept"])
+        if concept_axis == "instant":
+            return bool(item.get("period_end"))
+        start = item.get("period_start")
+        end = item.get("period_end")
+        if not start or not end:
+            return False
+        try:
+            days = (parse_date(end) - parse_date(start)).days
+        except (ValueError, TypeError):
+            return False
+        if period == "FY":
+            return 330 <= days <= 400
+        return 60 <= days <= 120
+
+    statement_conflicts = [
+        item
+        for item in result.contradictions
+        if item["concept"] in wanted and conflict_keeps(item)
+    ]
+    end_set = {fact.period_end for fact in facts if fact.period_end}
+    end_set.update(item["period_end"] for item in statement_conflicts if item.get("period_end"))
+    ends = sorted(end_set, reverse=True)[:limit]
     included = set(ends)
     columns = []
     for end in ends:
         sample = next(
             (f for f in facts if f.period_end == end and axis.get(f.concept) == "duration"), None
         ) or next((f for f in facts if f.period_end == end), None)
+        conflict_sample = next(
+            (item for item in statement_conflicts if item.get("period_end") == end), None
+        )
+        first_candidate = conflict_sample["candidates"][0] if conflict_sample and conflict_sample.get("candidates") else {}
         columns.append(
             {
                 "period_end": end,
-                "period_start": sample.period_start if sample else None,
+                "period_start": sample.period_start if sample else first_candidate.get("period_start"),
                 "fiscal_year": sample.fiscal_year if sample else None,
                 "fiscal_period": sample.fiscal_period if sample else period,
                 "revision_kind": sample.revision_kind if sample else None,
@@ -501,6 +529,40 @@ def statements(
         present = 0
         for column in columns:
             fact = by_cell.get((row["concept"], column["period_end"]))
+            conflict = next(
+                (
+                    item
+                    for item in statement_conflicts
+                    if item["concept"] == row["concept"]
+                    and (item.get("period_end") or "") == column["period_end"]
+                    and (
+                        not column.get("period_start")
+                        or (item.get("period_start") or "") == column["period_start"]
+                    )
+                ),
+                None,
+            )
+            if conflict is not None:
+                present += 1
+                cells.append(
+                    {
+                        "value": None,
+                        "unit": row["unit"],
+                        "status": "missing",
+                        "missing": True,
+                        "reason_code": "conflicting",
+                        "conflict_kind": conflict["conflict_kind"],
+                        "evidence_id": None,
+                        "evidence_ids": conflict["evidence_ids"],
+                        "candidates": conflict["candidates"],
+                        "flags": ["conflicting_evidence"],
+                        "accession_number": None,
+                        "form_type": None,
+                        "revision_kind": None,
+                        "revision_count": len(conflict["candidates"]),
+                    }
+                )
+                continue
             if fact is None:
                 cells.append({"value": None, "unit": row["unit"], "missing": True})
                 continue
@@ -509,6 +571,8 @@ def statements(
                 {
                     "value": fact.value,
                     "unit": fact.unit,
+                    "status": "selected",
+                    "reason_code": None,
                     "evidence_id": fact.evidence_id,
                     "missing": False,
                     "flags": fact.quality_flags,
@@ -521,6 +585,9 @@ def statements(
                     "quality": fact.quality,
                     "accession_number": fact.accession_number,
                     "form_type": fact.form_type,
+                    "superseded_versions": fact.superseded_versions,
+                    "superseded_assertions": fact.superseded_assertions,
+                    "supersessions": fact.supersessions,
                 }
             )
         if present:
@@ -536,6 +603,7 @@ def statements(
         "excluded_not_yet_available": result.excluded_not_yet_available,
         "excluded_unknown_availability": result.excluded_unknown_availability,
         "contradictions": result.contradictions,
+        "supersessions": result.supersessions,
         "notes": result.notes,
         "columns": columns,
         "rows": table_rows,
@@ -586,6 +654,34 @@ def issuer_metrics(
         )
         previous_end = earlier[0] if earlier else None
 
+    contradictions = result.contradictions
+    supersessions = result.supersessions
+    concept_axes = concept_metadata()
+
+    def conflict_for(concept: str, period_end: str | None) -> dict[str, Any] | None:
+        matches = [
+            item
+            for item in contradictions
+            if item["concept"] == concept
+            and (period_end is None or (item.get("period_end") or "") == period_end)
+        ]
+        if concept_axes.get(concept, {}).get("period_type") == "instant":
+            matches = [item for item in matches if not item.get("period_start")]
+        else:
+            filtered = []
+            for item in matches:
+                start, end = item.get("period_start"), item.get("period_end")
+                if not start or not end:
+                    continue
+                try:
+                    days = (parse_date(end) - parse_date(start)).days
+                except (ValueError, TypeError):
+                    continue
+                if 330 <= days <= 400:
+                    filtered.append(item)
+            matches = filtered
+        return matches[0] if matches else None
+
     master = SecurityMaster(db)
     security = (master.securities_for_issuer(issuer["issuer_id"]) or [None])[0]
     mic = _default_mic(master, security["security_id"]) if security else None
@@ -624,8 +720,27 @@ def issuer_metrics(
     latest_bar = price_selection.observation if price_selection else None
 
     metrics: dict[str, dict[str, Any]] = {}
+    propagated_missing: list[str] = []
 
     def source_metric(concept: str, label: str) -> dict[str, Any] | None:
+        conflict = conflict_for(concept, reference_end)
+        if conflict is not None:
+            return {
+                "key": concept,
+                "label": label,
+                "status": "missing",
+                "value": None,
+                "text": None,
+                "unit": None,
+                "kind": "source_observation",
+                "reason_code": "conflicting",
+                "conflict_kind": conflict["conflict_kind"],
+                "evidence_ids": conflict["evidence_ids"],
+                "candidates": conflict["candidates"],
+                "missing_inputs": [{"key": concept, "reason_code": "conflicting"}],
+                "period_end": reference_end or conflict.get("period_end"),
+                "source": "SEC XBRL company facts",
+            }
         fact = _fact_for(facts, concept, reference_end)
         if fact is None or fact.value is None:
             return None
@@ -643,6 +758,11 @@ def issuer_metrics(
             "period_end": fact.period_end,
             "evidence_ids": [fact.evidence_id],
             "source": "SEC XBRL company facts",
+            "status": "selected",
+            "reason_code": None,
+            "superseded_versions": fact.superseded_versions,
+            "superseded_assertions": fact.superseded_assertions,
+            "supersessions": fact.supersessions,
         }
 
     sources = [
@@ -712,6 +832,58 @@ def issuer_metrics(
                 "note": "Prior fiscal year-end instant used only for average-equity ROE.",
             }
 
+    conflict_rank = {"same_filing": 4, "unresolved_revision": 3, "cross_filing": 2, "same_instant": 1}
+
+    def add_propagated_missing(
+        key: str,
+        label: str,
+        *,
+        kind: str,
+        formula: str,
+        blocking: Sequence[str],
+        inputs: Sequence[str] = (),
+        period_end: str | None = None,
+        note: str | None = None,
+        comparison_period_end: str | None = None,
+    ) -> None:
+        reasons = [str(metrics.get(name, {}).get("reason_code") or "conflicting") for name in blocking]
+        reason = "conflicting" if "conflicting" in reasons else reasons[0]
+        kinds = [str(metrics.get(name, {}).get("conflict_kind")) for name in blocking if metrics.get(name, {}).get("conflict_kind")]
+        conflict_kind = max(kinds, key=lambda item: conflict_rank.get(item, 0)) if kinds else None
+        evidence_ids = sorted(
+            {
+                evidence_id
+                for name in blocking
+                for evidence_id in metrics.get(name, {}).get("evidence_ids", [])
+            }
+        )
+        payload: dict[str, Any] = {
+            "key": key,
+            "label": label,
+            "status": "missing",
+            "value": None,
+            "text": None,
+            "unit": None,
+            "kind": kind,
+            "formula": formula,
+            "period_end": period_end,
+            "reason_code": reason,
+            "conflict_kind": conflict_kind,
+            "missing_inputs": [
+                {"key": name, "reason_code": str(metrics.get(name, {}).get("reason_code") or "conflicting")}
+                for name in blocking
+            ],
+            "inputs": list(inputs),
+            "evidence_ids": evidence_ids,
+        }
+        if comparison_period_end is not None:
+            payload["comparison_period_end"] = comparison_period_end
+        if note is not None:
+            payload["note"] = note
+        metrics[key] = payload
+        if key not in propagated_missing:
+            propagated_missing.append(key)
+
     def derived(
         key: str,
         label: str,
@@ -723,6 +895,24 @@ def issuer_metrics(
         note: str | None = None,
     ) -> None:
         if numerator is None:
+            return
+        required = [name for name in (numerator, denominator) if name]
+        blocking = [
+            name
+            for name in required
+            if name in metrics and metrics[name].get("status") == "missing"
+        ]
+        if blocking:
+            add_propagated_missing(
+                key,
+                label,
+                kind="derived_ratio",
+                formula=DERIVED_FORMULAS[key],
+                blocking=blocking,
+                inputs=inputs or required,
+                period_end=reference_end,
+                note=note,
+            )
             return
         top = metrics.get(numerator, {}).get("value")
         bottom = metrics.get(denominator, {}).get("value") if denominator else 1.0
@@ -742,6 +932,8 @@ def issuer_metrics(
             "evidence_ids": evidence,
             "inputs": list(inputs),
             "note": note,
+            "status": "selected",
+            "reason_code": None,
         }
 
     derived("gross_margin", "Gross margin", "gross_profit", "revenue")
@@ -749,26 +941,67 @@ def issuer_metrics(
     derived("net_margin", "Net margin", "net_income", "revenue")
     if "liabilities" in metrics and "assets" in metrics:
         derived("liabilities_to_assets", "Liabilities / assets", "liabilities", "assets")
-    if "net_income" in metrics and "equity" in metrics and metrics["equity"]["value"]:
+    if "net_income" in metrics and "equity" in metrics:
         derived("roe", "Return on equity", "net_income", "equity")
 
     # Free cash flow is an additive combination, not a ratio.
     if "operating_cash_flow" in metrics and "capex" in metrics:
-        fcf = Decimal(str(metrics["operating_cash_flow"]["value"])) - abs(Decimal(str(metrics["capex"]["value"])))
-        metrics["free_cash_flow"] = {
-            "key": "free_cash_flow",
-            "label": "Free cash flow",
-            "value": float(fcf),
-            "text": f"{fcf:.2f}",
-            "unit": "USD",
-            "kind": "derived_difference",
-            "formula": DERIVED_FORMULAS["free_cash_flow"],
-            "period_end": reference_end,
-            "evidence_ids": metrics["operating_cash_flow"]["evidence_ids"] + metrics["capex"]["evidence_ids"],
-            "note": "capex is normalised to a magnitude before subtraction",
-        }
+        fcf_blocking = [
+            name
+            for name in ("operating_cash_flow", "capex")
+            if metrics[name].get("status") == "missing"
+        ]
+        if fcf_blocking:
+            add_propagated_missing(
+                "free_cash_flow",
+                "Free cash flow",
+                kind="derived_difference",
+                formula=DERIVED_FORMULAS["free_cash_flow"],
+                blocking=fcf_blocking,
+                period_end=reference_end,
+                note="capex is normalised to a magnitude before subtraction",
+            )
+        else:
+            fcf = Decimal(str(metrics["operating_cash_flow"]["value"])) - abs(Decimal(str(metrics["capex"]["value"])))
+            metrics["free_cash_flow"] = {
+                "key": "free_cash_flow",
+                "label": "Free cash flow",
+                "value": float(fcf),
+                "text": f"{fcf:.2f}",
+                "unit": "USD",
+                "kind": "derived_difference",
+                "formula": DERIVED_FORMULAS["free_cash_flow"],
+                "period_end": reference_end,
+                "evidence_ids": metrics["operating_cash_flow"]["evidence_ids"] + metrics["capex"]["evidence_ids"],
+                "note": "capex is normalised to a magnitude before subtraction",
+                "status": "selected",
+                "reason_code": None,
+            }
 
-    if previous_end and reference_end:
+    current_revenue_conflict = conflict_for("revenue", reference_end) if reference_end else None
+    previous_revenue_conflict = conflict_for("revenue", previous_end) if previous_end else None
+    if current_revenue_conflict is not None or previous_revenue_conflict is not None:
+        conflict_source = current_revenue_conflict or previous_revenue_conflict
+        assert conflict_source is not None
+        metrics["revenue_growth"] = {
+            "key": "revenue_growth",
+            "label": "Revenue growth (YoY)",
+            "status": "missing",
+            "value": None,
+            "text": None,
+            "unit": None,
+            "kind": "derived_growth",
+            "formula": DERIVED_FORMULAS["revenue_growth"],
+            "period_end": reference_end,
+            "comparison_period_end": previous_end,
+            "reason_code": "conflicting",
+            "conflict_kind": conflict_source["conflict_kind"],
+            "missing_inputs": [{"key": "revenue", "reason_code": "conflicting"}],
+            "evidence_ids": conflict_source["evidence_ids"],
+        }
+        if "revenue_growth" not in propagated_missing:
+            propagated_missing.append("revenue_growth")
+    elif previous_end and reference_end:
         current = _fact_for(facts, "revenue", reference_end)
         previous = _fact_for(facts, "revenue", previous_end)
         if current and previous and current.value and previous.value and _dec(previous.value):
@@ -784,10 +1017,41 @@ def issuer_metrics(
                 "period_end": reference_end,
                 "comparison_period_end": previous_end,
                 "evidence_ids": [current.evidence_id, previous.evidence_id],
+                "status": "selected",
+                "reason_code": None,
             }
 
-    if latest_bar and "shares_outstanding" in metrics:
-        shares = Decimal(str(metrics["shares_outstanding"]["value"]))
+    def _typed_missing(key: str, label: str, reason: str, missing_inputs: Sequence[dict[str, str]],
+                       *, evidence: Sequence[str] = (), support: Sequence[dict[str, Any]] = (),
+                       formula: str | None = None, conflict_kind: str | None = None,
+                       note: str | None = None) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "key": key,
+            "label": label,
+            "status": "missing",
+            "value": None,
+            "text": None,
+            "unit": None,
+            "reason_code": reason,
+            "evidence_ids": list(dict.fromkeys(str(eid) for eid in evidence)),
+            "missing_inputs": list(missing_inputs),
+            "inputs": [],
+            "support": list(support),
+            "period_end": reference_end,
+            "price_as_of": latest_bar.session_date if latest_bar else None,
+            "price_observation_id": latest_bar.observation_id if latest_bar else None,
+            "kind": "derived_market",
+            "formula": formula,
+        }
+        if conflict_kind is not None:
+            payload["conflict_kind"] = conflict_kind
+        if note is not None:
+            payload["note"] = note
+        return payload
+
+    shares_metric = metrics.get("shares_outstanding", {})
+    if latest_bar and shares_metric.get("status") != "missing" and shares_metric.get("value") is not None:
+        shares = Decimal(str(shares_metric["value"]))
         cap = Decimal(str(latest_bar.close)) * shares
         cap_unit = str(latest_bar.currency or "USD")
         metrics["market_cap"] = {
@@ -857,6 +1121,48 @@ def issuer_metrics(
                     f"{_source_status(db, latest_bar.source_id)}"
                 ),
             }
+    # A share-count conflict makes market capitalisation and its dependent ratios
+    # typed missing with inherited reason and candidates, never silently absent.
+    if (
+        shares_metric.get("status") == "missing"
+        and shares_metric.get("reason_code") == "conflicting"
+        and "market_cap" not in metrics
+    ):
+        shares_reason = str(shares_metric.get("reason_code") or "conflicting")
+        metrics["market_cap"] = _typed_missing(
+            "market_cap", "Market capitalisation", shares_reason,
+            [{"key": "shares_outstanding", "reason_code": shares_reason}],
+            evidence=shares_metric.get("evidence_ids", []),
+            formula=DERIVED_FORMULAS["market_cap"],
+            conflict_kind=shares_metric.get("conflict_kind"),
+        )
+        propagated_missing.append("market_cap")
+        for ratio_key, ratio_label, base_concept in (
+            ("pe", "P/E", "net_income"),
+            ("ps", "P/S", "revenue"),
+            ("earnings_yield", "Earnings yield", "net_income"),
+            ("fcf_yield", "FCF yield", "free_cash_flow"),
+            ("book_to_market", "Book / market", "equity"),
+        ):
+            blocking = [{"key": "market_cap", "reason_code": shares_reason}]
+            if base_concept not in metrics:
+                blocking.append({"key": base_concept, "reason_code": "unavailable"})
+            elif metrics[base_concept].get("status") == "missing":
+                blocking.append({
+                    "key": base_concept,
+                    "reason_code": str(metrics[base_concept].get("reason_code") or "unavailable"),
+                })
+            evidence_ids = list(metrics["market_cap"].get("evidence_ids", []))
+            if base_concept in metrics:
+                evidence_ids.extend(metrics[base_concept].get("evidence_ids", []))
+            metrics[ratio_key] = _typed_missing(
+                ratio_key, ratio_label, shares_reason, blocking,
+                evidence=evidence_ids,
+                formula=DERIVED_FORMULAS[ratio_key],
+                conflict_kind=shares_metric.get("conflict_kind"),
+            )
+            propagated_missing.append(ratio_key)
+
     # Enterprise value consumes only the typed resolved total debt. Any missing or
     # invalid input produces a typed missing result that preserves the upstream reason.
     ev_evidence: list[str] = []
@@ -865,48 +1171,46 @@ def issuer_metrics(
     if "cash_and_equivalents" in metrics:
         ev_evidence.extend(metrics["cash_and_equivalents"].get("evidence_ids", []))
     total_debt_metric = metrics["total_debt"]
-    if total_debt_metric.get("status") == "missing":
-        ev_evidence.extend(total_debt_metric.get("evidence_ids", []))
+    ev_evidence.extend(total_debt_metric.get("evidence_ids", []))
     cash_metric = metrics.get("cash_and_equivalents")
     market_cap_metric = metrics.get("market_cap")
 
-    def _typed_missing(key: str, label: str, reason: str, missing_inputs: Sequence[dict[str, str]],
-                       *, evidence: Sequence[str] = (), support: Sequence[dict[str, Any]] = (),
-                       formula: str | None = None) -> dict[str, Any]:
-        return {
-            "key": key,
-            "label": label,
-            "status": "missing",
-            "value": None,
-            "text": None,
-            "unit": None,
-            "reason_code": reason,
-            "evidence_ids": list(dict.fromkeys(str(eid) for eid in evidence)),
-            "missing_inputs": missing_inputs,
-            "inputs": [],
-            "support": list(support),
-            "period_end": reference_end,
-            "price_as_of": latest_bar.session_date if latest_bar else None,
-            "price_observation_id": latest_bar.observation_id if latest_bar else None,
-            "kind": "derived_market",
-            "formula": formula,
-        }
-
     ev_missing_inputs: list[dict[str, str]] = []
+    ev_blocker_reasons: list[str] = []
+    ev_conflict_kinds: list[str] = []
     ev_reason: str | None = None
+    reason_rank = {
+        "conflicting": 0, "ambiguous": 1, "unit_mismatch": 2,
+        "incomplete": 3, "inapplicable": 4, "unavailable": 5,
+    }
+
+    def _note_ev_blocker(name: str, metric: dict[str, Any] | None, *, nested: bool = False) -> None:
+        if metric is None:
+            reason = "unavailable"
+            ev_blocker_reasons.append(reason)
+            ev_missing_inputs.append({"key": name, "reason_code": reason})
+            return
+        reason = str(metric.get("reason_code") or "unavailable")
+        ev_blocker_reasons.append(reason)
+        ev_missing_inputs.append({"key": name, "reason_code": reason})
+        conflict_kind = metric.get("conflict_kind")
+        if conflict_kind:
+            ev_conflict_kinds.append(str(conflict_kind))
+        if nested:
+            ev_missing_inputs.extend(metric.get("missing_inputs") or [])
+
     if total_debt_metric.get("status") == "missing":
-        ev_reason = str(total_debt_metric.get("reason_code") or "unavailable")
-        ev_missing_inputs.append({"key": "total_debt", "reason_code": ev_reason})
+        td_reason = str(total_debt_metric.get("reason_code") or "unavailable")
+        ev_blocker_reasons.append(td_reason)
+        ev_missing_inputs.append({"key": "total_debt", "reason_code": td_reason})
         ev_missing_inputs.extend(total_debt_metric.get("missing_inputs") or [])
-    if market_cap_metric is None:
-        reason = "unavailable"
-        ev_reason = ev_reason or reason
-        ev_missing_inputs.append({"key": "market_cap", "reason_code": reason})
-    if cash_metric is None:
-        reason = "unavailable"
-        ev_reason = ev_reason or reason
-        ev_missing_inputs.append({"key": "cash_and_equivalents", "reason_code": reason})
-    if ev_reason is None and market_cap_metric is not None and total_debt_metric.get("status") != "missing" and cash_metric is not None:
+        if total_debt_metric.get("conflict_kind"):
+            ev_conflict_kinds.append(str(total_debt_metric["conflict_kind"]))
+    if market_cap_metric is None or market_cap_metric.get("status") == "missing":
+        _note_ev_blocker("market_cap", market_cap_metric, nested=True)
+    if cash_metric is None or cash_metric.get("status") == "missing":
+        _note_ev_blocker("cash_and_equivalents", cash_metric)
+    if not ev_blocker_reasons:
         units = [
             str(market_cap_metric.get("unit") or ""),
             str(total_debt_metric.get("unit") or ""),
@@ -914,13 +1218,18 @@ def issuer_metrics(
         ]
         compatible = all(same_unit_and_scale(units[0], unit) for unit in units[1:])
         if not compatible:
-            ev_reason = "unit_mismatch"
+            ev_blocker_reasons.append("unit_mismatch")
             ev_missing_inputs.extend([
                 {"key": "total_debt", "reason_code": "unit_mismatch"},
                 {"key": "cash_and_equivalents", "reason_code": "unit_mismatch"},
             ])
 
-    if ev_reason is not None:
+    if ev_blocker_reasons:
+        ev_reason = min(ev_blocker_reasons, key=lambda code: reason_rank.get(code, 9))
+        ev_conflict_kind = (
+            max(ev_conflict_kinds, key=lambda item: conflict_rank.get(item, 0))
+            if ev_conflict_kinds else None
+        )
         unique_ev_missing: list[dict[str, str]] = []
         seen_missing: set[tuple[str, str]] = set()
         for item in ev_missing_inputs:
@@ -935,7 +1244,10 @@ def issuer_metrics(
             evidence=ev_evidence,
             support=total_debt_metric.get("support") or [],
             formula=DERIVED_FORMULAS["ev"],
+            conflict_kind=ev_conflict_kind,
         )
+        if "ev" not in propagated_missing:
+            propagated_missing.append("ev")
     else:
         cap_dec = Decimal(str(market_cap_metric["value"]))
         debt_dec = Decimal(str(total_debt_metric["value"]))
@@ -974,7 +1286,37 @@ def issuer_metrics(
     ev_metric = metrics["ev"]
     revenue_metric = metrics.get("revenue")
     revenue_value = revenue_metric.get("value") if revenue_metric else None
-    if ev_metric.get("status") == "missing":
+    if current_revenue_conflict is not None:
+        missing = [{"key": "revenue", "reason_code": "conflicting"}]
+        evidence_ids = list(current_revenue_conflict.get("evidence_ids", []))
+        conflict_kind = current_revenue_conflict.get("conflict_kind")
+        if ev_metric.get("status") == "missing":
+            missing.extend(ev_metric.get("missing_inputs") or [])
+            evidence_ids.extend(ev_metric.get("evidence_ids", []))
+            ev_conflict_kind = ev_metric.get("conflict_kind")
+            if ev_conflict_kind and (
+                not conflict_kind
+                or conflict_rank.get(ev_conflict_kind, 0) > conflict_rank.get(conflict_kind, 0)
+            ):
+                conflict_kind = ev_conflict_kind
+        unique: list[dict[str, str]] = []
+        seen: set[tuple[str, str]] = set()
+        for item in missing:
+            pair = (str(item.get("key")), str(item.get("reason_code")))
+            if pair in seen:
+                continue
+            seen.add(pair)
+            unique.append({"key": pair[0], "reason_code": pair[1]})
+        metrics["ev_revenue"] = _typed_missing(
+            "ev_revenue", "EV / revenue", "conflicting", unique,
+            evidence=evidence_ids,
+            support=ev_metric.get("support") or [],
+            formula=DERIVED_FORMULAS["ev_revenue"],
+            conflict_kind=conflict_kind,
+        )
+        if "ev_revenue" not in propagated_missing:
+            propagated_missing.append("ev_revenue")
+    elif ev_metric.get("status") == "missing":
         reason = str(ev_metric.get("reason_code") or "unavailable")
         missing = [{"key": "ev", "reason_code": reason}, *(ev_metric.get("missing_inputs") or [])]
         unique: list[dict[str, str]] = []
@@ -990,6 +1332,7 @@ def issuer_metrics(
             evidence=ev_metric.get("evidence_ids", []),
             support=ev_metric.get("support") or [],
             formula=DERIVED_FORMULAS["ev_revenue"],
+            conflict_kind=ev_metric.get("conflict_kind"),
         )
     elif revenue_metric is None or revenue_value is None:
         metrics["ev_revenue"] = _typed_missing(
@@ -1044,6 +1387,49 @@ def issuer_metrics(
                 "support": ev_metric.get("support") or [],
             }
 
+    if current_revenue_conflict is not None and "ev_revenue" not in metrics:
+        metrics["ev_revenue"] = {
+            "key": "ev_revenue",
+            "label": "EV / revenue",
+            "status": "missing",
+            "value": None,
+            "text": None,
+            "unit": None,
+            "kind": "derived_market",
+            "formula": DERIVED_FORMULAS["ev_revenue"],
+            "period_end": reference_end,
+            "reason_code": "conflicting",
+            "conflict_kind": current_revenue_conflict["conflict_kind"],
+            "missing_inputs": [{"key": "revenue", "reason_code": "conflicting"}],
+            "evidence_ids": current_revenue_conflict["evidence_ids"],
+        }
+        if "ev_revenue" not in propagated_missing:
+            propagated_missing.append("ev_revenue")
+
+    missing = [
+        key
+        for key in ("revenue", "net_income", "gross_profit", "operating_income", "assets", "liabilities", "equity")
+        if key not in metrics or metrics[key].get("status") == "missing"
+    ]
+    for key in propagated_missing:
+        if key not in missing:
+            missing.append(key)
+    for key in ("total_debt", "ev", "ev_revenue"):
+        if key in metrics and metrics[key].get("status") == "missing" and key not in missing:
+            missing.append(key)
+    # Every conflicted source key and every metric missing because of a conflict is
+    # named at top level, not only the seven headline statement concepts.
+    for item in contradictions:
+        concept = item.get("concept")
+        if concept and concept not in missing and conflict_for(concept, reference_end) is not None:
+            missing.append(concept)
+    for key, metric in metrics.items():
+        if metric.get("status") != "missing":
+            continue
+        if metric.get("reason_code") == "conflicting" or metric.get("conflict_kind") is not None:
+            if key not in missing:
+                missing.append(key)
+
     return {
         "issuer": {"issuer_id": issuer["issuer_id"], "legal_name": issuer["legal_name"]},
         "as_of": instant,
@@ -1060,17 +1446,9 @@ def issuer_metrics(
         "market_cutoff": market_cutoff,
         "completeness": result.completeness,
         "metrics": metrics,
-        "missing": [
-            *[
-                key
-                for key in ("revenue", "net_income", "gross_profit", "operating_income", "assets", "liabilities", "equity")
-                if key not in metrics
-            ],
-            *[
-                key for key in ("total_debt", "ev", "ev_revenue")
-                if key in metrics and metrics[key].get("status") == "missing"
-            ],
-        ],
+        "contradictions": contradictions,
+        "supersessions": supersessions,
+        "missing": missing,
         "notes": [
             "ratios are computed at read time and are not stored as evidence",
             "a metric whose inputs are missing is omitted rather than estimated",
@@ -1276,15 +1654,31 @@ def peers(
 
 
 def revisions(db: Database, issuer_identifier: str, *, limit: int = 50) -> dict[str, Any]:
-    """Evidence revisions plus amended filings for one issuer."""
+    """Evidence revisions, conflict sides and amended filings for one issuer."""
     issuer = resolve_company(db, issuer_identifier)
     capped = max(1, min(int(limit), 200))
+    kernel = EvidenceKernel(db)
+    selection = kernel.as_of(issuer["issuer_id"], "9999-12-31T23:59:59Z")
+    conflict_ids = sorted(
+        {
+            evidence_id
+            for contradiction in selection.contradictions
+            for evidence_id in contradiction.get("evidence_ids", [])
+        }
+    )
+    where = "revision_kind != 'original'"
+    params: list[Any] = [issuer["issuer_id"]]
+    if conflict_ids:
+        placeholders = ", ".join("?" for _ in conflict_ids)
+        where = f"(revision_kind != 'original' OR evidence_id IN ({placeholders}))"
+        params.extend(conflict_ids)
+    params.append(capped)
     rows = db.query(
-        "SELECT evidence_id, concept, period_end, revision_kind, supersedes, availability_time, "
-        "value_numeric, value_text, unit, accession_number, form_type FROM evidence "
-        "WHERE entity_id = ? AND revision_kind != 'original' "
-        "ORDER BY availability_time DESC, evidence_id LIMIT ?",
-        (issuer["issuer_id"], capped),
+        "SELECT evidence_id, concept, period_start, period_end, revision_kind, supersedes, "
+        "availability_time, value_numeric, value_text, unit, accession_number, form_type, quality "
+        f"FROM evidence WHERE entity_id = ? AND {where} "
+        "ORDER BY availability_time ASC, evidence_id ASC LIMIT ?",
+        params,
     )
     amendments = db.query(
         "SELECT accession_number, form_type, filed_date, period_of_report, is_amendment, "
@@ -1303,9 +1697,12 @@ def revisions(db: Database, issuer_identifier: str, *, limit: int = 50) -> dict[
         ],
         "amended_filings": [dict(row) for row in amendments],
         "counts": {"evidence_revisions": len(rows), "amended_filings": len(amendments)},
+        "contradictions": selection.contradictions,
+        "supersessions": selection.supersessions,
         "notes": [
             "A revision is retained as a new evidence record; the original is never overwritten.",
             "Amended filings are SEC form amendments, which may or may not change a financial value.",
+            "Both sides of an unresolved conflict are listed, including earlier original records.",
         ],
         "schema": TERMINAL_SCHEMA,
     }
@@ -1763,6 +2160,32 @@ def xray(db: Database, evidence_id: str) -> dict[str, Any]:
     kernel = EvidenceKernel(db)
     report = kernel.provenance(evidence_id)
     payload = report.to_dict()
+    record = report.record
+    selection = kernel.as_of(
+        record.entity_id,
+        "9999-12-31T23:59:59Z",
+        concepts=[record.concept],
+        include_unknown=True,
+    )
+    conflicts = [
+        item
+        for item in selection.contradictions
+        if evidence_id in item.get("evidence_ids", [])
+    ]
+    edges = [
+        item
+        for item in selection.supersessions
+        if evidence_id
+        in {
+            item["predecessor"]["evidence_id"],
+            item["successor"]["evidence_id"],
+        }
+    ]
+    payload["conflicts"] = conflicts
+    payload["supersessions"] = edges
+    payload["conflict_status"] = (
+        "conflicting" if conflicts else ("evidenced_revision" if edges else "no_conflict")
+    )
     payload["terminal"] = {
         "policy": SELECTION_POLICY,
         "schema": TERMINAL_SCHEMA,

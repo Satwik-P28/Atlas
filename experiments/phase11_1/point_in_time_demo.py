@@ -57,6 +57,9 @@ RESTATED = {
     "availability": "2024-08-14T16:02:00Z",
     "source_concept": "RevenueFromContractWithCustomerExcludingAssessedTax",
     "revision_kind": "restatement",
+    #: ATL-WO-2: a /A form alone is filing-level evidence only. The later record must carry
+    #: an explicit target link to the original assertion it supersedes.
+    "supersedes": "ORIGINAL",
 }
 
 #: "Before" is after the original was public and before the amendment was filed. "After" is
@@ -130,6 +133,7 @@ def build(database_path: Path) -> dict[str, Any]:
     try:
         original = _record(ORIGINAL)
         restated = _record(RESTATED)
+        restated.supersedes = original.evidence_id
         first = kernel.ingest(original)
         second = kernel.ingest(restated)
 
@@ -165,6 +169,7 @@ def build(database_path: Path) -> dict[str, Any]:
                         "accession_number": RESTATED["accession_number"],
                         "form_type": RESTATED["form_type"],
                         "availability_time": RESTATED["availability"],
+                        "target_link": ORIGINAL["accession_number"],
                         "accession_url": f"https://example.invalid/atlas-demo/{RESTATED['accession_number']}",
                     },
                 },
@@ -188,6 +193,12 @@ def build(database_path: Path) -> dict[str, Any]:
                 "before": {"facts": len(before.facts), "not_yet_available": before.excluded_not_yet_available},
                 "after": {"facts": len(after.facts), "not_yet_available": after.excluded_not_yet_available},
             },
+            "supersessions": [
+                {"reason": edge["reason"], "evidence_kind": edge["evidence_kind"],
+                 "predecessor": edge["predecessor"]["evidence_id"],
+                 "successor": edge["successor"]["evidence_id"]}
+                for edge in after.supersessions
+            ],
             "revision_chain": chain,
             "history": [
                 {"evidence_id": record.evidence_id, "value": record.value_numeric,

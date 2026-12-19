@@ -40,7 +40,7 @@ or build a narrow core that later phases cannot use.
 2. **Evidence handles.** A selected fact carries `evidence_id`; a derived fact carries
    `lineage.inputs[].evidence_id`. That is the join key for "which computations depend on
    this evidence".
-3. **Versioned policy ids.** `atlas.select.point_in_time.v2`,
+3. **Versioned policy ids.** `atlas.select.point_in_time.v3`,
    `atlas.derived.gross_profit.v1`, `atlas.normalize.magnitude_outflow.v1`. A result is
    interpretable years later because the policy that produced it is named.
 4. **Explicit knowledge time.** `as_of` + `mode` travel with every query, so Phase 2 does

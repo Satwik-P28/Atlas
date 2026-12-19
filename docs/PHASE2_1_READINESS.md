@@ -8,7 +8,7 @@ measured in this workspace, not estimated.
 ## 1. What changed, and what did not
 
 The Phase 2 terminal architecture is preserved: the Temporal Evidence Kernel remains the
-only source of facts, selection policy `atlas.select.point_in_time.v2` is unchanged, and
+only source of facts, selection policy `atlas.select.point_in_time.v3` applies, and
 the HTTP API is still a presentation layer over `atlas.terminal.read_models`. Phase 2.1
 adds a real-market path, read-path indexes and caching, independent validation, research
 views and versioned research-object contracts. No Financial-Economic Compiler or

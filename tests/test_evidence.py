@@ -47,6 +47,7 @@ def test_restatement_creates_a_new_record_and_preserves_the_original(kernel, mak
         revision_kind="amendment",
         availability=availability_from_instant("2024-08-15T20:31:44Z", "test.acceptance"),
     )
+    amended.supersedes = original.evidence_id
     kernel.ingest(original)
     outcome = kernel.ingest(amended)
     assert outcome.status == IngestStatus.SUPERSEDING
@@ -62,8 +63,11 @@ def test_supersession_links_are_recorded_in_both_directions(kernel, make_fact, d
     amended = make_fact(
         value=Decimal("90000000"),
         accession_number="0001999999-24-000009",
+        form_type="10-Q/A",
+        revision_kind="amendment",
         availability=availability_from_instant("2024-08-15T20:31:44Z", "t"),
     )
+    amended.supersedes = original.evidence_id
     kernel.ingest(original)
     kernel.ingest(amended)
     rows = db.query("SELECT superseded_id, superseding_id FROM evidence_supersession")
@@ -101,6 +105,7 @@ def test_as_of_excludes_later_disclosure(kernel, make_fact):
         revision_kind="amendment",
         availability=availability_from_instant("2024-08-15T20:31:44Z", "t"),
     )
+    restated.supersedes = original.evidence_id
     kernel.ingest(original)
     kernel.ingest(restated)
 
@@ -215,10 +220,12 @@ def test_contradictory_values_with_identical_availability_are_flagged(kernel, ma
     kernel.ingest(make_fact(value=Decimal("100"), accession_number="0001999999-24-000004"))
     kernel.ingest(make_fact(value=Decimal("101"), accession_number="0001999999-24-000005"))
     result = kernel.as_of(ENTITY, "2026-01-01T00:00:00Z")
+    assert result.facts == []
     assert result.contradictions
     assert result.contradictions[0]["concept"] == "revenue"
     assert len(result.contradictions[0]["values"]) == 2
-    assert "contradictory_evidence" in result.facts[0].quality_flags
+    assert result.contradictions[0]["selected"] is None
+    assert len(result.contradictions[0]["candidates"]) == 2
 
 
 def test_annual_and_quarterly_periods_coexist(kernel, make_fact):
@@ -343,9 +350,13 @@ def test_missing_evidence_raises(kernel):
 
 
 def test_stats_summarise_activity(kernel, make_fact):
-    kernel.ingest(make_fact())
-    kernel.ingest(make_fact(value=Decimal("1"), accession_number="A-2",
-                            availability=availability_from_instant("2024-09-01T00:00:00Z", "t")))
+    first = make_fact()
+    kernel.ingest(first)
+    second = make_fact(value=Decimal("1"), accession_number="A-2", form_type="10-Q/A",
+                       revision_kind="amendment",
+                       availability=availability_from_instant("2024-09-01T00:00:00Z", "t"))
+    second.supersedes = first.evidence_id
+    kernel.ingest(second)
     stats = kernel.stats()
     assert stats["evidence_records"] == 2
     assert stats["distinct_accessions"] == 2

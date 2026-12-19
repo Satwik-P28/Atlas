@@ -147,9 +147,11 @@ def test_validation_detects_ticker_overlap_warning(db, master):
 def test_validation_detects_supersession_cycle(db, make_fact):
     kernel = EvidenceKernel(db)
     first = make_fact()
-    second = make_fact(value=Decimal("1"), accession_number="A-2",
+    second = make_fact(value=Decimal("1"), accession_number="A-2", form_type="10-Q/A",
+                       revision_kind="amendment",
                        availability=__import__("atlas").core.temporal.availability_from_instant(
                            "2024-09-01T00:00:00Z", "t"))
+    second.supersedes = first.evidence_id
     kernel.ingest(first)
     kernel.ingest(second)
     # Deliberately corrupt the graph to prove the detector works.

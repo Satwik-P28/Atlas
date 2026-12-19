@@ -116,7 +116,14 @@ def test_duckdb_answers_without_importing_the_universe(tmp_path: Path) -> None:
         assert {row["consolidated_scope"] for row in rows} == {CONSOLIDATED_SCOPE}
         statement = columnar.statement("2")
         assert statement["period_end"] == "2023-12-31"
-        assert {"assets", "revenue"} <= set(statement["concepts"])
+        # The unlinked /A filing conflicts with the original; unrelated concepts remain.
+        assert "assets" in statement["concepts"]
+        assert "revenue" not in statement["concepts"]
+        revenue_conflict = next(
+            item for item in statement["contradictions"] if item["concept"] == "revenue"
+        )
+        assert revenue_conflict["conflict_kind"] == "unresolved_revision"
+        assert revenue_conflict["selected"] is None
         # A cutoff before the first filing exposes no observation.
         assert columnar.point_in_time("2", "2020-01-01T00:00:00Z") == []
         assert columnar.point_in_time("2", "2025-01-01T00:00:00Z")
@@ -365,12 +372,19 @@ def test_amendment_and_same_instant_conflict_are_reported(tmp_path: Path) -> Non
     columnar = _open(root)
     try:
         statement = columnar.statement("1")
-        assert statement["concepts"]["revenue"] in {"900", "1000"}
+        assert "revenue" not in statement["concepts"]
         assert statement["contradictions"], "two values at one instant must be disclosed"
-        assert set(statement["contradictions"][0]["values"]) == {"900", "1000"}
+        contradiction = statement["contradictions"][0]
+        assert contradiction["reason_code"] == "conflicting"
+        assert contradiction["conflict_kind"] == "unresolved_revision"
+        assert contradiction["selected"] is None
+        assert set(contradiction["values"]) == {"900", "1000"}
+        assert len(contradiction["candidates"]) == 2
         report = columnar.restatement_report("1")
-        assert [item["category"] for item in report["findings"]] == ["amendment_revision"]
+        assert [item["category"] for item in report["findings"]] == ["unresolved_revision"]
         assert report["findings"][0]["amended"] is True
+        assert report["findings"][0]["evidence_status"] == "no_evidenced_target_link"
+        assert report["findings"][0]["supersessions"] == []
     finally:
         columnar.close()
 
@@ -425,5 +439,20 @@ def test_columnar_selection_matches_the_evidence_kernel(tmp_path: Path) -> None:
     }
     for concept, value in statement["concepts"].items():
         assert kernel_values.get(concept) == value, concept
+    kernel_conflicts = {
+        item["concept"]: item for item in selection.contradictions
+        if item["period_end"] == statement["period_end"]
+    }
+    statement_conflicts = {
+        item["concept"]: item for item in statement["contradictions"]
+        if item["period_end"] == statement["period_end"]
+    }
+    assert set(statement_conflicts) == set(kernel_conflicts)
+    for concept, conflict in statement_conflicts.items():
+        assert conflict["conflict_kind"] == kernel_conflicts[concept]["conflict_kind"]
+        assert conflict["selected"] is None
+        assert set(conflict["values"]) == set(kernel_conflicts[concept]["values"])
+        assert concept not in statement["concepts"]
+        assert concept not in kernel_values
     assert outcome["records"] > 0
     assert selection.excluded_unknown_availability == 0
