@@ -47,6 +47,7 @@ from cohort_rules import (
     SLOT_CONCEPTS,
     SLOTS,
     Refusal,
+    SourceError,
     canonical,
     check_fact,
     common_accession,
@@ -134,8 +135,9 @@ def _operand(cik: str, row: dict[str, Any], role: str) -> dict[str, Any]:
 def itemise_issuer(root: Path, issuer: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Fill the six frozen slots for one issuer.
 
-    Sets the period fields on the issuer.  Returns items and refusals; both
-    are empty when the payload is unreadable.
+    Sets the period fields on the issuer.  Returns items and refusals.  An
+    unreadable or structurally invalid payload returns no items and refuses
+    every slot once with `source_unreadable`.
     """
     items: list[dict[str, Any]] = []
     refusals: list[dict[str, Any]] = []
@@ -164,8 +166,8 @@ def itemise_issuer(root: Path, issuer: dict[str, Any]) -> tuple[list[dict[str, A
 
     try:
         facts = load_facts(root, issuer["source"])
-    except (OSError, ValueError, KeyError):
-        refuse_all(Refusal("no_facts", issuer["source"]))
+    except (OSError, ValueError, KeyError, SourceError) as error:
+        refuse_all(Refusal("source_unreadable", f"{issuer['source']}: {error}"))
         return items, refusals
     filed = filings(facts)
     if not facts or not filed:

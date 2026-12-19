@@ -240,7 +240,10 @@ def test_a_non_finite_value_is_one_source_error(tmp_path, value) -> None:
     assert result["certified"] == 0
 
 
-@pytest.mark.parametrize("mutation", ["end", "end_type", "accn"])
+@pytest.mark.parametrize(
+    "mutation",
+    ["end", "end_type", "start", "start_null", "start_type", "accn", "val"],
+)
 def test_a_malformed_row_field_is_one_source_error(tmp_path, mutation) -> None:
     root, cohort = cohort_for(tmp_path, base_rows())
     path = root / "fixtures/phase9/sec/TST/companyfacts.json"
@@ -250,13 +253,54 @@ def test_a_malformed_row_field_is_one_source_error(tmp_path, mutation) -> None:
         row["end"] = "2024-13-01"
     elif mutation == "end_type":
         row["end"] = 20241231
-    else:
+    elif mutation == "start":
+        row["start"] = "2024-13-01"
+    elif mutation == "start_null":
+        row["start"] = None
+    elif mutation == "start_type":
+        row["start"] = 20240101
+    elif mutation == "accn":
         row["accn"] = None
+    else:
+        row["val"] = "NaN"
     path.write_text(json.dumps(doc))
     cohort.pop("inputs")
     result = oracle.verify(root, cohort)
-    assert "source_unreadable" in kinds(result)
+    assert [problem["kind"] for problem in result["problems"]] == ["source_unreadable"]
     assert result["problem_count"] == 1
+    assert result["certified"] == 0
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    ["start_null", "start", "end", "end_type", "accn", "val"],
+)
+def test_a_malformed_row_is_a_structured_refusal_in_authoring(tmp_path, mutation) -> None:
+    """The authoring path refuses a malformed payload once per issuer, not a crash."""
+    path = write_payload(tmp_path, base_rows())
+    doc = json.loads(path.read_text())
+    row = doc["facts"]["us-gaap"]["Revenues"]["units"]["USD"][0]
+    if mutation == "start_null":
+        row["start"] = None
+    elif mutation == "start":
+        row["start"] = "2024-13-01"
+    elif mutation == "end":
+        row["end"] = "2024-13-01"
+    elif mutation == "end_type":
+        row["end"] = 20241231
+    elif mutation == "accn":
+        row["accn"] = None
+    else:
+        row["val"] = "NaN"
+    path.write_text(json.dumps(doc))
+    cohort = ca.author(tmp_path, exclude_used=False)
+    assert cohort["items"] == []
+    refusals = cohort["refusals"]
+    assert refusals
+    assert {refusal["reason"] for refusal in refusals} == {"source_unreadable"}
+    assert {refusal["cik"] for refusal in refusals} == {CIK}
+    assert {refusal["slot"] for refusal in refusals} == set(rules.SLOTS)
+    assert len({refusal["detail"] for refusal in refusals}) == 1
 
 
 # --- GT-R4-B5: timestamps and the accession-level rule ----------------------

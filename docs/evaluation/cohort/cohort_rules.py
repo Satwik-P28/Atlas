@@ -30,6 +30,7 @@ import hashlib
 import json
 import re
 from datetime import date, datetime, timezone
+from decimal import Decimal, InvalidOperation
 from fractions import Fraction
 from pathlib import Path
 from typing import Any
@@ -95,6 +96,7 @@ IDENTITY_FIELDS = (
 REASONS = (
     "used_issuer",
     "no_facts",
+    "source_unreadable",
     "no_common_year",
     "no_common_accession",
     "no_fact",
@@ -127,6 +129,10 @@ class Refusal(Exception):
         super().__init__(f"{code}: {detail}")
         self.code = code
         self.detail = detail
+
+
+class SourceError(Exception):
+    """The source is not a structurally valid companyfacts payload."""
 
 
 def canonical(obj: Any) -> bytes:
@@ -476,5 +482,54 @@ def vintage(
     }
 
 
+def _is_iso_date(text: str) -> bool:
+    try:
+        return date.fromisoformat(text).isoformat() == text
+    except ValueError:
+        return False
+
+
+def require_shape(doc: Any, label: str = "") -> None:
+    """Reject a structurally invalid payload before any row is used."""
+    if not isinstance(doc, dict) or "facts" not in doc or "cik" not in doc:
+        raise SourceError(f"not a companyfacts payload: {label}")
+    if not isinstance(doc["facts"], dict):
+        raise SourceError(f"facts is not an object: {label}")
+    for namespace, tags in doc["facts"].items():
+        if not isinstance(tags, dict):
+            raise SourceError(f"taxonomy {namespace!r} is not an object: {label}")
+        for tag, body in tags.items():
+            if not isinstance(body, dict):
+                raise SourceError(f"concept {tag!r} is not an object: {label}")
+            units = body.get("units")
+            if not isinstance(units, dict):
+                raise SourceError(f"units of {tag!r} is not an object: {label}")
+            for unit, values in units.items():
+                if not isinstance(values, list):
+                    raise SourceError(f"unit {unit!r} of {tag!r} is not a list: {label}")
+                for row in values:
+                    if not isinstance(row, dict):
+                        raise SourceError(f"row of {tag!r} is not an object: {label}")
+                    if "end" not in row or "accn" not in row or "val" not in row:
+                        raise SourceError(f"row of {tag!r} lacks end, accn or val: {label}")
+                    value = row.get("end")
+                    if not isinstance(value, str) or not _is_iso_date(value):
+                        raise SourceError(f"row of {tag!r} has a malformed end: {label}")
+                    if "start" in row:
+                        value = row["start"]
+                        if not isinstance(value, str) or not _is_iso_date(value):
+                            raise SourceError(f"row of {tag!r} has a malformed start: {label}")
+                    if not isinstance(row["accn"], str) or not row["accn"].strip():
+                        raise SourceError(f"row of {tag!r} has a malformed accn: {label}")
+                    try:
+                        number = Decimal(str(row["val"]))
+                    except (InvalidOperation, ValueError) as error:
+                        raise SourceError(f"row of {tag!r} has a non-numeric val: {label}") from error
+                    if not number.is_finite():
+                        raise SourceError(f"row of {tag!r} has a non-finite val: {label}")
+
+
 def load_facts(root: Path, relative: str) -> list[dict[str, Any]]:
-    return normalise(json.loads((root / relative).read_text()))
+    doc = json.loads((root / relative).read_text())
+    require_shape(doc, Path(relative).name)
+    return normalise(doc)

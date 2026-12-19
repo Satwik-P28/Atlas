@@ -196,12 +196,13 @@ def _require_shape(doc: Any, path: Path) -> None:
                         raise SourceError(f"row of {tag!r} is not an object: {path.name}")
                     if "end" not in row or "accn" not in row or "val" not in row:
                         raise SourceError(f"row of {tag!r} lacks end, accn or val: {path.name}")
-                    for field in ("end", "start"):
-                        value = row.get(field)
-                        if value is None and field == "start":
-                            continue
+                    value = row.get("end")
+                    if not isinstance(value, str) or not _is_iso_date(value):
+                        raise SourceError(f"row of {tag!r} has a malformed end: {path.name}")
+                    if "start" in row:
+                        value = row["start"]
                         if not isinstance(value, str) or not _is_iso_date(value):
-                            raise SourceError(f"row of {tag!r} has a malformed {field}: {path.name}")
+                            raise SourceError(f"row of {tag!r} has a malformed start: {path.name}")
                     if not isinstance(row["accn"], str) or not row["accn"].strip():
                         raise SourceError(f"row of {tag!r} has a malformed accn: {path.name}")
                     try:
@@ -296,6 +297,8 @@ def _locate(rows: list[dict[str, Any]], tag: str, end: str, accn: str) -> tuple[
     if row["instant"] != (tag in INSTANT_TAGS):
         raise ValueError(f"instant/duration mismatch {tag}")
     if not row["instant"]:
+        if not isinstance(row["start"], str):
+            raise ValueError(f"malformed start {tag} {end} {accn}")
         days = _days(row["start"], row["end"])
         if not DURATION_MIN <= days <= DURATION_MAX:
             raise ValueError(f"non-annual duration {days}d")
