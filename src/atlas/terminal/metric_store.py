@@ -26,7 +26,7 @@ from ..core.temporal import AsOfMode, iso, iso_date, utcnow
 from ..storage.db import Database
 from . import read_models
 
-MODEL_VERSION = "atlas.materialized_metrics.v3"
+MODEL_VERSION = "atlas.materialized_metrics.v4"
 
 
 def normalize_as_of(as_of: str | None) -> str:
