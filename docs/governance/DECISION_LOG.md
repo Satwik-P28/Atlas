@@ -19,3 +19,10 @@ This file is the established record location for Atlas governance decisions. Ent
 - PR #89 was closed as superseded, not merged, at head `13c0ca06822d5031eb2a98a98ffd9430326c391e`.
 - Point 4 was resolved by commits `38feae544385ded94db97a3c4b042d6a8a447eba` and `767db4ebacf995c6cd3869437307cbfd93972435` in merged PR #86, with regression coverage in `docs/evaluation/cohort/test_plan_section_2_scope.py`.
 - The historical review document remains in the closed PR. No main-tree copy is required.
+
+## Correction to ATL-RELEASE-002-R1 (2026-12-20): corrective-action controls
+
+This append-only entry adds two controls to the corrective action in ATL-RELEASE-002-R1. The prior entries are unchanged.
+
+- The independently reviewed P2 follow-up PR requires a separate owner and reviewer.
+- The P2 follow-up PR has no auto merge.
