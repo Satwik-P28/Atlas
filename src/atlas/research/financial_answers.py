@@ -156,6 +156,9 @@ class FinancialAnswerEngine:
             return None
         from .financial_concepts import CONCEPTS, _label_score
 
+        if metric in CONCEPTS:
+            concept = CONCEPTS[metric]
+            return "balance_sheet" if concept.statement == "balance" else concept.statement
         best = None
         best_score = 0.0
         for concept in CONCEPTS.values():
@@ -226,10 +229,15 @@ class FinancialAnswerEngine:
         return valid, invalid
 
     def _evidence_refusal(self, reason: str, cells: Iterable[Cell], *,
-                          expected_family: str | None = None, **context: Any) -> dict[str, Any]:
+                          expected_family: str | None = None,
+                          expected_by_cell: dict[int, str | None] | None = None,
+                          **context: Any) -> dict[str, Any]:
         rejected: list[dict[str, Any]] = []
         for cell in cells:
-            valid, _non_cons, cause = self._cell_evidence(cell, expected_family)
+            cell_expected = expected_family
+            if expected_by_cell is not None and id(cell) in expected_by_cell:
+                cell_expected = expected_by_cell[id(cell)]
+            valid, _non_cons, cause = self._cell_evidence(cell, cell_expected)
             rejected.append({
                 "cell_id": cell.cell_id, "row_label": cell.row_label,
                 "period": cell.period, "value": cell.value, "raw": cell.raw,
@@ -580,8 +588,10 @@ class FinancialAnswerEngine:
                           current_period: str, prior_period: str) -> dict[str, Any]:
         cells = self.cells(issuer_id, cutoff)
         current, prior = self.find(cells, metric, current_period), self.find(cells, metric, prior_period)
+        expected = self._expected_family_for_metric(metric)
         refusal, cur, prev = self._require_selection(current, prior, current_period,
-                                                     prior_period)
+                                                     prior_period, left_expected=expected,
+                                                     right_expected=expected)
         if refusal:
             return refusal
         kind = _fec_type(cur)
@@ -606,7 +616,9 @@ class FinancialAnswerEngine:
         cells = self.cells(issuer_id, cutoff)
         top, bottom = self.find(cells, numerator, period), self.find(cells, denominator, period)
         refusal, top_cell, bottom_cell = self._require_selection(
-            top, bottom, period, period, allow_same_period=True)
+            top, bottom, period, period, allow_same_period=True,
+            left_expected=self._expected_family_for_metric(numerator),
+            right_expected=self._expected_family_for_metric(denominator))
         if refusal:
             return refusal
         return self._run(
@@ -626,7 +638,9 @@ class FinancialAnswerEngine:
         cells = self.cells(issuer_id, cutoff)
         top, bottom = self.find(cells, numerator, period), self.find(cells, revenue, period)
         refusal, top_cell, bottom_cell = self._require_selection(
-            top, bottom, period, period, allow_same_period=True)
+            top, bottom, period, period, allow_same_period=True,
+            left_expected=self._expected_family_for_metric(numerator),
+            right_expected=self._expected_family_for_metric(revenue))
         if refusal:
             return refusal
         return self._run(
@@ -684,14 +698,16 @@ class FinancialAnswerEngine:
 
     # ---------------------------------------------------------------- plumbing
     def _require_selection(self, left: list[Cell], right: list[Cell], left_period: str,
-                           right_period: str, allow_same_period: bool = False
+                           right_period: str, allow_same_period: bool = False,
+                           left_expected: str | None = None,
+                           right_expected: str | None = None
                            ) -> tuple[dict[str, Any] | None, Cell | None, Cell | None]:
         if not left or not right:
             return self._refuse("missing_input",
                                 missing=[p for p, cells in ((left_period, left), (right_period, right))
                                          if not cells]), None, None
-        left_valid, left_invalid = self._evidence_partition(left)
-        right_valid, right_invalid = self._evidence_partition(right)
+        left_valid, left_invalid = self._evidence_partition(left, left_expected)
+        right_valid, right_invalid = self._evidence_partition(right, right_expected)
         if len({cell.value for cell in left_valid}) > 1 or len({cell.value for cell in right_valid}) > 1:
             return self._refuse("metric_ambiguous"), None, None
         invalid_on_empty: list[tuple[Cell, bool, str | None]] = []
@@ -705,7 +721,10 @@ class FinancialAnswerEngine:
         if invalid_on_empty:
             reason = ("scope_mismatch" if any(non_cons for _, non_cons, _ in invalid_on_empty)
                       else "statement_scope_unresolved")
+            expected_by_cell = {id(cell): left_expected for cell in left}
+            expected_by_cell.update({id(cell): right_expected for cell in right})
             return self._evidence_refusal(reason, contested,
+                                          expected_by_cell=expected_by_cell,
                                           left=[cell.cell_id for cell, _, _ in left_invalid],
                                           right=[cell.cell_id for cell, _, _ in right_invalid]), None, None
         a, b = left_valid[0], right_valid[0]
@@ -733,9 +752,11 @@ class FinancialAnswerEngine:
         return None, a, b
 
     def _require(self, left: list[Cell], right: list[Cell], left_period: str, right_period: str,
-                 allow_same_period: bool = False) -> dict[str, Any] | None:
+                 allow_same_period: bool = False, left_expected: str | None = None,
+                 right_expected: str | None = None) -> dict[str, Any] | None:
         refusal, _a, _b = self._require_selection(left, right, left_period, right_period,
-                                                  allow_same_period)
+                                                  allow_same_period, left_expected=left_expected,
+                                                  right_expected=right_expected)
         return refusal
 
     def _footnote_refusal(self, cells: list[Cell]) -> dict[str, Any] | None:

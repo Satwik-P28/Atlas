@@ -172,7 +172,7 @@ def classify(text: str | None) -> StatementClass:
 def _scope(lowered: str, *, family: str | None) -> str:
     if any(marker in lowered for marker in _PARENT_MARKERS):
         return "parent"
-    if any(marker in lowered for marker in _SUBSIDIARY_MARKERS) and "subsidiaries" not in lowered:
+    if any(marker in lowered for marker in _SUBSIDIARY_MARKERS):
         return "subsidiary"
     if any(marker in lowered for marker in _CONSOLIDATING_MARKERS):
         return "consolidating_member"

@@ -326,6 +326,37 @@ def test_arithmetic_refuses_invalid_operands(fixture_id, method, value):
     assert packet["context"].get("rejected") or packet["context"].get("candidates")
 
 
+@pytest.mark.parametrize("method", ["ratio", "margin", "percentage_change"])
+def test_arithmetic_wrong_family_refuses(tmp_path, method):
+    """Every arithmetic producer checks each concept's expected statement family."""
+    if method in {"ratio", "margin"}:
+        engine = _engine("T-WRONG-FAMILY-01", tmp_path)
+        if method == "ratio":
+            packet = engine.ratio(ISSUER, CUTOFF, numerator="total liabilities",
+                                  denominator="total assets", period="2020")
+        else:
+            packet = engine.margin(ISSUER, CUTOFF, numerator="total liabilities",
+                                   revenue="total assets", period="2020")
+    else:
+        database = _database(tmp_path / "wrong-family-pct.db")
+        _issuer(database)
+        _ingest_html(database, """<html><body>
+<p>CONSOLIDATED STATEMENTS OF INCOME</p><p>($ in millions)</p>
+<table><tr><td></td><td>2020</td><td>2019</td></tr>
+<tr><td>Total assets</td><td>2,932</td><td>2,500</td></tr>
+<tr><td>Total liabilities</td><td>500</td><td>400</td></tr>
+<tr><td>Total equity</td><td>2,432</td><td>2,100</td></tr>
+</table></body></html>""")
+        engine = FinancialAnswerEngine(KnowledgeEngine(database))
+        packet = engine.percentage_change(ISSUER, CUTOFF, metric="total assets",
+                                          current_period="2020", prior_period="2019")
+    if packet.get("outcome") == "answered":
+        pytest.fail(f"{method} accepted wrong-family table: {packet.get('value')}")
+    assert packet.get("outcome") == "abstained"
+    assert packet.get("reason") == "statement_scope_unresolved"
+    assert "inputs" not in packet and "value" not in packet
+    assert packet["context"].get("rejected") or packet["context"].get("candidates")
+
 def test_mixed_note_plus_statement_operand_and_direct_require_cases():
     engine = FinancialAnswerEngine.__new__(FinancialAnswerEngine)
     valid = _synthetic_cell()
@@ -489,6 +520,29 @@ def test_scope_rule_requires_exact_adjacent_registrant_header(tmp_path):
         _assert_refused(_resolve(client, "revenue"), expected)
 
 
+def test_explicit_subsidiary_scope_returns_scope_mismatch(tmp_path):
+    path = tmp_path / "subsidiary.db"
+    database = _database(path)
+    _issuer(database)
+    _ingest_html(database, """<html><body>
+<p>Note 4 \u2014 Subsidiaries of the Registrant Balance Sheet</p>
+<p>($ in millions)</p>
+<table><tr><td></td><td>2020</td></tr>
+<tr><td>Total assets</td><td>2,932</td></tr>
+<tr><td>Total liabilities</td><td>500</td></tr>
+<tr><td>Total equity</td><td>2,432</td></tr></table></body></html>""")
+    database.close()
+    client = TestClient(create_app(path), raise_server_exceptions=False)
+    error = _assert_refused(_resolve(client, "total_assets"), "scope_mismatch")
+    resolution = error["context"]["resolution"]
+    assert resolution["status"] == "scope_mismatch"
+    candidates = resolution["candidates"]
+    assert candidates
+    assert all(item["entity_scope"] == "subsidiary" for item in candidates)
+    assert all(item["non_consolidated"] is True for item in candidates)
+    assert all(item["validated"] is False for item in candidates)
+
+
 def test_schedule_note_and_note_marker_candidates_are_refused(tmp_path):
     client = _client(tmp_path / "schedule", "T-SCHEDULE-01")
     _assert_refused(_resolve(client, "total_assets"), "statement_scope_unresolved")
@@ -517,16 +571,46 @@ def test_production_does_not_use_geometry_resolver_for_selection():
 
 def test_compatibility_guard_for_optional_work_order_surfaces(tmp_path):
     """Run WO-1/WO-4 checks only if their routes/fields exist on this checkout."""
-    import atlas.terminal.api as terminal_api
-
-    source_path = Path(terminal_api.__file__).resolve()
-    source = source_path.read_text(encoding="utf-8")
     # The guard is intentionally conditional: on the base and on WO-3 alone the optional
     # surfaces are absent, while after WO-1/WO-4 land the answer gate must still refuse.
-    client = _client(tmp_path, "T-UNTITLED-01")
-    _assert_refused(_resolve(client, "revenue"), "statement_scope_unresolved")
+    untitled = _client(tmp_path / "untitled", "T-UNTITLED-01")
+    _assert_refused(_resolve(untitled, "revenue"), "statement_scope_unresolved")
+    _assert_refused(_certificate(untitled, "revenue"), "statement_scope_unresolved")
+    note = _client(tmp_path / "note", "T-NOTE-01")
+    _assert_refused(_resolve(note, "total_assets"), "statement_scope_unresolved")
+    _assert_refused(_certificate(note, "total_assets"), "statement_scope_unresolved")
     titled = _client(tmp_path / "titled", "T-CAPTION-POS-01")
     assert _resolve(titled, "revenue").status_code == 200
-    if "/api/companies/" in source and "/metrics" in source:
+    from atlas.terminal import read_models
+
+    read_models_source = Path(read_models.__file__).resolve().read_text(encoding="utf-8")
+    wo1_fields_exist = ("missing_inputs" in read_models_source
+                        and "load_debt_candidates" in read_models_source)
+    routes = {getattr(route, "path", None) for route in titled.app.routes}
+    if "/api/companies/{identifier}/metrics" in routes and wo1_fields_exist:
         response = titled.get(f"/api/companies/{ISSUER}/metrics", headers=LOCAL)
-        assert response.status_code in {200, 404}
+        assert response.status_code == 200, response.text
+        data = response.json()
+        metrics = data["metrics"]
+        long_term = metrics["long_term_debt"]
+        assert long_term["status"] == "missing"
+        assert long_term["reason_code"] == "unavailable"
+        assert long_term["value"] is None
+        assert long_term["unit"] is None
+        assert long_term["missing_inputs"]
+        total = metrics["total_debt"]
+        assert total["status"] == "missing"
+        assert total["reason_code"] == "unavailable"
+        assert total["value"] is None
+        assert total["unit"] is None
+        assert total["basis"] is None
+        ev = metrics["ev"]
+        assert ev["status"] == "missing"
+        assert ev["reason_code"] == "unavailable"
+        assert ev["value"] is None
+        assert ev["unit"] is None
+        assert "total_debt" in data["missing"]
+        assert "ev" in data["missing"]
+        reasons = {metric.get("reason_code") for metric in metrics.values()
+                   if isinstance(metric, dict)}
+        assert "statement_scope_unresolved" not in reasons
