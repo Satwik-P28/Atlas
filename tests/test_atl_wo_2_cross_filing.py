@@ -27,7 +27,10 @@ from atlas.core.temporal import (
 from atlas.entities.master import SecurityMaster
 from atlas.evidence.kernel import ENGINE_PYTHON, ENGINE_SQL, EvidenceKernel
 from atlas.evidence.model import EvidenceRecord
-from atlas.finance.debt import store_support_records
+try:  # ATL-WO-1 symbol; absent on base 276a7946.
+    from atlas.finance.debt import store_support_records
+except ImportError:  # pragma: no cover - only on the unmodified base checkout
+    store_support_records = None
 from atlas.market.bars import Bar, BarStore
 from atlas.mcp.tools import TOOLS, ToolContext
 from atlas.open_data.columnar import build_from_archive
@@ -212,7 +215,7 @@ def _seed(db: Database, case_name: str, variant: str | None = None) -> dict:
         outcome = kernel.ingest(record)
         keys[spec["key"]] = record
         outcomes[spec["key"]] = outcome
-    if case.get("debt_support"):
+    if case.get("debt_support") and store_support_records is not None:
         store_support_records(
             db, entity_id=issuer_id, source_id="sec-edgar", records=case["debt_support"]
         )
@@ -278,6 +281,45 @@ def _summary(result) -> dict:
         "excluded_unknown_availability": result.excluded_unknown_availability,
         "policy": result.policy,
     }
+
+
+def _assert_case_conflict_metadata(db: Database, seeded: dict) -> None:
+    expected = seeded["case"]["expected"]
+    assert _edges(db, seeded["keys"]) == expected["edges"]
+    result = seeded["kernel"].as_of(
+        seeded["issuer_id"], expected.get("as_of", AS_OF_AFTER)
+    )
+    items = sorted(result.contradictions, key=lambda item: item["concept"])
+    assert len(items) == expected["availability_counts"]["contradictions"]
+    assert sorted({item["reason_code"] for item in items}) == sorted(expected["reason_codes"])
+    assert all(item["selected"] == expected["selected"] for item in items)
+    assert sorted({item["conflict_kind"] for item in items}) == sorted(
+        expected["conflict_kinds"].values()
+        if "conflict_kinds" in expected
+        else {expected["conflict_kind"]}
+    )
+    if "conflict_kinds" in expected:
+        assert {item["concept"]: item["conflict_kind"] for item in items} == expected["conflict_kinds"]
+    assert sorted({value for item in items for value in item["values"]}) == sorted(expected["values"])
+    assert sorted({accession for item in items for accession in item["accessions"]}) == sorted(
+        expected["candidate_accessions"]
+    )
+    conflict_concepts = {item["concept"] for item in items}
+    expected_evidence = sorted(
+        expected["evidence_ids"][key]
+        for key, record in seeded["keys"].items()
+        if record.concept in conflict_concepts
+    )
+    assert sorted(
+        evidence_id for item in items for evidence_id in item["evidence_ids"]
+    ) == expected_evidence
+    for item in items:
+        assert sorted(candidate["accession_number"] for candidate in item["candidates"]) == sorted(
+            item["accessions"]
+        )
+        for candidate in item["candidates"]:
+            assert CANDIDATE_FIELDS <= set(candidate)
+            assert candidate["accession_number"] in expected["candidate_accessions"]
 
 
 def _file_db(tmp_path: Path, name: str = "atlas.db") -> tuple[Database, Path]:
@@ -871,6 +913,7 @@ def test_t_market_ratio_missing_for_source_conflict(tmp_path, case_name, ratio_k
     db, path = _file_db(tmp_path, f"{case_name}.db")
     try:
         seeded = _seed(db, case_name)
+        _assert_case_conflict_metadata(db, seeded)
     finally:
         db.close()
     expected = seeded["case"]["expected"]
@@ -881,7 +924,8 @@ def test_t_market_ratio_missing_for_source_conflict(tmp_path, case_name, ratio_k
     metrics = payload["metrics"]
 
     assert metrics["market_cap"]["value"] == pytest.approx(100.0)
-    ratio = metrics[ratio_key]
+    ratio = metrics.get(ratio_key)
+    assert ratio is not None, f"metrics omitted {ratio_key} instead of a typed missing conflict"
     assert ratio["status"] == "missing"
     assert ratio["value"] is None
     assert ratio["unit"] is None
@@ -897,6 +941,7 @@ def test_t_market_ratio_multi_conflict_precedence(tmp_path):
     db, path = _file_db(tmp_path, "multi_conflict_precedence.db")
     try:
         seeded = _seed(db, "multi_conflict_precedence")
+        _assert_case_conflict_metadata(db, seeded)
     finally:
         db.close()
     expected = seeded["case"]["expected"]
@@ -906,8 +951,12 @@ def test_t_market_ratio_multi_conflict_precedence(tmp_path):
     ).json()
     metrics = payload["metrics"]
 
-    assert metrics["shares_outstanding"]["conflict_kind"] == "cross_filing"
-    assert metrics["net_income"]["conflict_kind"] == "unresolved_revision"
+    shares = metrics.get("shares_outstanding")
+    assert shares is not None, "metrics omitted shares_outstanding instead of a typed missing conflict"
+    assert shares["conflict_kind"] == "cross_filing"
+    net_income = metrics.get("net_income")
+    assert net_income is not None, "metrics omitted net_income instead of a typed missing conflict"
+    assert net_income["conflict_kind"] == "unresolved_revision"
     assert set(payload["missing"]) == set(expected["missing_keys"])
     pe_blocking = {
         ("market_cap", "conflicting"),

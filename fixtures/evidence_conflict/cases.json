@@ -1777,6 +1777,21 @@
           "excluded_not_yet_available": 0,
           "excluded_unknown_availability": 0
         },
+        "edges": [],
+        "conflict_concept": "revenue",
+        "reason_codes": [
+          "conflicting"
+        ],
+        "conflict_kind": "cross_filing",
+        "selected": null,
+        "values": [
+          "100",
+          "90"
+        ],
+        "candidate_accessions": [
+          "A1",
+          "A2"
+        ],
         "missing_keys": [
           "revenue",
           "gross_margin",
@@ -1785,8 +1800,7 @@
           "revenue_growth",
           "ps",
           "ev_revenue"
-        ],
-        "conflict_kind": "cross_filing"
+        ]
       }
     },
     "net_income_conflict_market": {
@@ -2010,14 +2024,28 @@
           "excluded_not_yet_available": 0,
           "excluded_unknown_availability": 0
         },
+        "edges": [],
+        "conflict_concept": "net_income",
+        "reason_codes": [
+          "conflicting"
+        ],
+        "conflict_kind": "cross_filing",
+        "selected": null,
+        "values": [
+          "10",
+          "12"
+        ],
+        "candidate_accessions": [
+          "A1",
+          "A2"
+        ],
         "missing_keys": [
           "net_income",
           "net_margin",
           "roe",
           "pe",
           "earnings_yield"
-        ],
-        "conflict_kind": "cross_filing"
+        ]
       }
     },
     "equity_conflict_market": {
@@ -2246,12 +2274,26 @@
           "excluded_not_yet_available": 0,
           "excluded_unknown_availability": 0
         },
+        "edges": [],
+        "conflict_concept": "equity",
+        "reason_codes": [
+          "conflicting"
+        ],
+        "conflict_kind": "cross_filing",
+        "selected": null,
+        "values": [
+          "300",
+          "320"
+        ],
+        "candidate_accessions": [
+          "A1",
+          "A2"
+        ],
         "missing_keys": [
           "equity",
           "roe",
           "book_to_market"
-        ],
-        "conflict_kind": "cross_filing"
+        ]
       }
     },
     "ocf_conflict_market": {
@@ -2475,12 +2517,26 @@
           "excluded_not_yet_available": 0,
           "excluded_unknown_availability": 0
         },
+        "edges": [],
+        "conflict_concept": "operating_cash_flow",
+        "reason_codes": [
+          "conflicting"
+        ],
+        "conflict_kind": "cross_filing",
+        "selected": null,
+        "values": [
+          "14",
+          "15"
+        ],
+        "candidate_accessions": [
+          "A1",
+          "A2"
+        ],
         "missing_keys": [
           "free_cash_flow",
           "fcf_yield",
           "operating_cash_flow"
-        ],
-        "conflict_kind": "cross_filing"
+        ]
       }
     },
     "capex_conflict_market": {
@@ -2704,12 +2760,26 @@
           "excluded_not_yet_available": 0,
           "excluded_unknown_availability": 0
         },
+        "edges": [],
+        "conflict_concept": "capex",
+        "reason_codes": [
+          "conflicting"
+        ],
+        "conflict_kind": "cross_filing",
+        "selected": null,
+        "values": [
+          "5",
+          "6"
+        ],
+        "candidate_accessions": [
+          "A1",
+          "A2"
+        ],
         "missing_keys": [
           "free_cash_flow",
           "fcf_yield",
           "capex"
-        ],
-        "conflict_kind": "cross_filing"
+        ]
       }
     },
     "multi_conflict_precedence": {
@@ -2951,6 +3021,25 @@
           "excluded_not_yet_available": 0,
           "excluded_unknown_availability": 0
         },
+        "edges": [],
+        "reason_codes": [
+          "conflicting"
+        ],
+        "conflict_kind": "unresolved_revision",
+        "conflict_kinds": {
+          "net_income": "unresolved_revision",
+          "shares_outstanding": "cross_filing"
+        },
+        "selected": null,
+        "values": [
+          "10",
+          "12"
+        ],
+        "candidate_accessions": [
+          "A1",
+          "A2",
+          "A3"
+        ],
         "missing_keys": [
           "net_income",
           "net_margin",
@@ -2964,8 +3053,7 @@
           "ev",
           "ev_revenue",
           "shares_outstanding"
-        ],
-        "conflict_kind": "unresolved_revision"
+        ]
       }
     }
   }
