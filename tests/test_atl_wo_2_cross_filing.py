@@ -856,6 +856,88 @@ def test_t_shares_conflict_top_missing_and_market_propagation(tmp_path):
     assert metrics["assets"]["value"] == pytest.approx(500.0)
 
 
+@pytest.mark.parametrize(
+    ("case_name", "ratio_key", "blocking_keys"),
+    [
+        ("revenue_conflict_market", "ps", ["revenue"]),
+        ("net_income_conflict_market", "pe", ["net_income"]),
+        ("net_income_conflict_market", "earnings_yield", ["net_income"]),
+        ("equity_conflict_market", "book_to_market", ["equity"]),
+        ("ocf_conflict_market", "fcf_yield", ["free_cash_flow", "operating_cash_flow"]),
+        ("capex_conflict_market", "fcf_yield", ["free_cash_flow", "capex"]),
+    ],
+)
+def test_t_market_ratio_missing_for_source_conflict(tmp_path, case_name, ratio_key, blocking_keys):
+    db, path = _file_db(tmp_path, f"{case_name}.db")
+    try:
+        seeded = _seed(db, case_name)
+    finally:
+        db.close()
+    expected = seeded["case"]["expected"]
+    client = TestClient(create_app(path), raise_server_exceptions=False)
+    payload = client.get(
+        f"/api/companies/{seeded['issuer_id']}/metrics?as_of={AS_OF_AFTER}"
+    ).json()
+    metrics = payload["metrics"]
+
+    assert metrics["market_cap"]["value"] == pytest.approx(100.0)
+    ratio = metrics[ratio_key]
+    assert ratio["status"] == "missing"
+    assert ratio["value"] is None
+    assert ratio["unit"] is None
+    assert ratio["reason_code"] == "conflicting"
+    assert ratio["conflict_kind"] == expected["conflict_kind"] == "cross_filing"
+    pairs = {(item["key"], item["reason_code"]) for item in ratio["missing_inputs"]}
+    assert pairs == {(key, "conflicting") for key in blocking_keys}
+    assert set(payload["missing"]) == set(expected["missing_keys"])
+    assert ratio_key in payload["missing"]
+
+
+def test_t_market_ratio_multi_conflict_precedence(tmp_path):
+    db, path = _file_db(tmp_path, "multi_conflict_precedence.db")
+    try:
+        seeded = _seed(db, "multi_conflict_precedence")
+    finally:
+        db.close()
+    expected = seeded["case"]["expected"]
+    client = TestClient(create_app(path), raise_server_exceptions=False)
+    payload = client.get(
+        f"/api/companies/{seeded['issuer_id']}/metrics?as_of={AS_OF_AFTER}"
+    ).json()
+    metrics = payload["metrics"]
+
+    assert metrics["shares_outstanding"]["conflict_kind"] == "cross_filing"
+    assert metrics["net_income"]["conflict_kind"] == "unresolved_revision"
+    assert set(payload["missing"]) == set(expected["missing_keys"])
+    pe_blocking = {
+        ("market_cap", "conflicting"),
+        ("shares_outstanding", "conflicting"),
+        ("net_income", "conflicting"),
+    }
+    for ratio_key in ("pe", "earnings_yield"):
+        ratio = metrics[ratio_key]
+        assert ratio["status"] == "missing"
+        assert ratio["value"] is None
+        assert ratio["unit"] is None
+        assert ratio["reason_code"] == "conflicting"
+        assert ratio["conflict_kind"] == "unresolved_revision"
+        assert {(item["key"], item["reason_code"]) for item in ratio["missing_inputs"]} == pe_blocking
+        assert ratio_key in payload["missing"]
+    for ratio_key in ("ps", "fcf_yield", "book_to_market"):
+        ratio = metrics[ratio_key]
+        assert ratio["status"] == "missing"
+        assert ratio["value"] is None
+        assert ratio["unit"] is None
+        assert ratio["reason_code"] == "conflicting"
+        assert ratio["conflict_kind"] == "cross_filing"
+        pairs = {(item["key"], item["reason_code"]) for item in ratio["missing_inputs"]}
+        assert pairs == {
+            ("market_cap", "conflicting"),
+            ("shares_outstanding", "conflicting"),
+        }
+        assert ratio_key in payload["missing"]
+
+
 def test_t_metric_cache_version_and_stale_snapshot(conflict_terminal):
     db = Database(conflict_terminal["path"])
     try:

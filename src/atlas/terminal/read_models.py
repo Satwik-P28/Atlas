@@ -833,6 +833,10 @@ def issuer_metrics(
             }
 
     conflict_rank = {"same_filing": 4, "unresolved_revision": 3, "cross_filing": 2, "same_instant": 1}
+    reason_rank = {
+        "conflicting": 0, "ambiguous": 1, "unit_mismatch": 2,
+        "incomplete": 3, "inapplicable": 4, "unavailable": 5,
+    }
 
     def add_propagated_missing(
         key: str,
@@ -1137,6 +1141,12 @@ def issuer_metrics(
             conflict_kind=shares_metric.get("conflict_kind"),
         )
         propagated_missing.append("market_cap")
+
+    # A ratio whose market capitalisation or base concept is blocked by a conflict is
+    # typed missing. Every blocking input and the highest-precedence conflict kind are
+    # preserved, including upstream conflicts such as free cash flow or share count.
+    if "market_cap" in metrics:
+        market_cap_blocked = metrics["market_cap"].get("status") == "missing"
         for ratio_key, ratio_label, base_concept in (
             ("pe", "P/E", "net_income"),
             ("ps", "P/S", "revenue"),
@@ -1144,24 +1154,64 @@ def issuer_metrics(
             ("fcf_yield", "FCF yield", "free_cash_flow"),
             ("book_to_market", "Book / market", "equity"),
         ):
-            blocking = [{"key": "market_cap", "reason_code": shares_reason}]
-            if base_concept not in metrics:
-                blocking.append({"key": base_concept, "reason_code": "unavailable"})
-            elif metrics[base_concept].get("status") == "missing":
-                blocking.append({
-                    "key": base_concept,
-                    "reason_code": str(metrics[base_concept].get("reason_code") or "unavailable"),
-                })
-            evidence_ids = list(metrics["market_cap"].get("evidence_ids", []))
-            if base_concept in metrics:
-                evidence_ids.extend(metrics[base_concept].get("evidence_ids", []))
-            metrics[ratio_key] = _typed_missing(
-                ratio_key, ratio_label, shares_reason, blocking,
-                evidence=evidence_ids,
-                formula=DERIVED_FORMULAS[ratio_key],
-                conflict_kind=shares_metric.get("conflict_kind"),
+            existing = metrics.get(ratio_key)
+            if existing is not None and existing.get("status") != "missing":
+                continue
+            base_metric = metrics.get(base_concept)
+            blockers: list[dict[str, str]] = []
+            seen_blockers: set[tuple[str, str]] = set()
+            reasons: list[str] = []
+            conflict_kinds: list[str] = []
+            ratio_evidence: list[str] = []
+            visited: set[str] = set()
+
+            def collect_blocker(
+                metric_key: str,
+                metric: dict[str, Any] | None,
+                override_reason: str | None = None,
+            ) -> None:
+                if metric_key in visited:
+                    return
+                visited.add(metric_key)
+                reason = override_reason or str((metric or {}).get("reason_code") or "unavailable")
+                pair = (metric_key, reason)
+                if pair not in seen_blockers:
+                    seen_blockers.add(pair)
+                    blockers.append({"key": pair[0], "reason_code": pair[1]})
+                reasons.append(reason)
+                if metric is None:
+                    return
+                if metric.get("conflict_kind"):
+                    conflict_kinds.append(str(metric["conflict_kind"]))
+                ratio_evidence.extend(metric.get("evidence_ids") or [])
+                for item in metric.get("missing_inputs") or []:
+                    nested_key = str(item.get("key"))
+                    nested_reason = str(item.get("reason_code") or "unavailable")
+                    collect_blocker(nested_key, metrics.get(nested_key), nested_reason)
+
+            if market_cap_blocked:
+                collect_blocker("market_cap", metrics.get("market_cap"))
+            if base_metric is None:
+                collect_blocker(base_concept, None)
+            elif base_metric.get("status") == "missing":
+                collect_blocker(base_concept, base_metric)
+            if not conflict_kinds and "conflicting" not in reasons:
+                continue
+            reason = min(reasons, key=lambda code: reason_rank.get(code, 9))
+            if conflict_kinds and reason != "conflicting":
+                reason = "conflicting"
+            conflict_kind = (
+                max(conflict_kinds, key=lambda item: conflict_rank.get(item, 0))
+                if conflict_kinds else None
             )
-            propagated_missing.append(ratio_key)
+            metrics[ratio_key] = _typed_missing(
+                ratio_key, ratio_label, reason, blockers,
+                evidence=ratio_evidence,
+                formula=DERIVED_FORMULAS[ratio_key],
+                conflict_kind=conflict_kind,
+            )
+            if ratio_key not in propagated_missing:
+                propagated_missing.append(ratio_key)
 
     # Enterprise value consumes only the typed resolved total debt. Any missing or
     # invalid input produces a typed missing result that preserves the upstream reason.
@@ -1179,10 +1229,6 @@ def issuer_metrics(
     ev_blocker_reasons: list[str] = []
     ev_conflict_kinds: list[str] = []
     ev_reason: str | None = None
-    reason_rank = {
-        "conflicting": 0, "ambiguous": 1, "unit_mismatch": 2,
-        "incomplete": 3, "inapplicable": 4, "unavailable": 5,
-    }
 
     def _note_ev_blocker(name: str, metric: dict[str, Any] | None, *, nested: bool = False) -> None:
         if metric is None:
