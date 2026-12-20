@@ -33,7 +33,7 @@ from atlas.storage.db import Database  # noqa: E402
 
 def build_package(db: Database) -> tuple[dict, bytes]:
     service = EquityResearchService(db)
-    created = service.create_package("AAPL", as_of="2025-06-30")
+    created = service.create_package("AAPL", assumptions={"debt": 0.0}, as_of="2025-06-30")
     payload = created["payload"]
     package = read_package(payload)
     return {
