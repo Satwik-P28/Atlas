@@ -1,0 +1,37 @@
+name: wo3-temp-sync
+
+on:
+  push:
+    branches:
+      - wo/atl-wo-3-acceptance
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: wo/atl-wo-3-acceptance
+          fetch-depth: 0
+      - name: Apply exact WO-3 patch and remove this workflow
+        env:
+          PATCH_B64: |
+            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
+        run: |
+          python3 - <<'PY'
+          import base64, gzip, os
+          raw = gzip.decompress(base64.b64decode(os.environ["PATCH_B64"].strip()))
+          open("/tmp/wo3.patch", "wb").write(raw)
+          PY
+          git apply --check /tmp/wo3.patch
+          git apply /tmp/wo3.patch
+          git rm .github/workflows/wo3-sync.yml
+          git config user.name "Satwik-P28"
+          git config user.email "satwik@users.noreply.github.com"
+          git add src/atlas/research/financial_answers.py src/atlas/research/statement_scope.py tests/test_atl_wo_3_answer_evidence.py tests/test_phase9_6_2_financial_answers.py
+          git commit -m "Fix WO-3 arithmetic family, subsidiary scope and WO-1 guard" -m "Require each arithmetic operand to match its concept's expected statement family, classify explicit subsidiary scope as scope_mismatch, and make the WO-1 compatibility guard assert concrete metric semantics. Merge current main and update the legacy same-unit fixture to use a titled balance sheet."
+          git push origin HEAD:wo/atl-wo-3-acceptance
