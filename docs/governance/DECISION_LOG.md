@@ -26,3 +26,16 @@ This append-only entry adds two controls to the corrective action in ATL-RELEASE
 
 - The independently reviewed P2 follow-up PR requires a separate owner and reviewer.
 - The P2 follow-up PR has no auto merge.
+
+## ATL-RELEASE-002-R1 corrective-action closure (2026-12-20): PR #106 merged
+
+This append-only entry closes the corrective test action from ATL-RELEASE-002-R1. Prior entries are unchanged.
+
+- PR #106 was merged into `main` at 2026-12-20T23:16:52Z as merge commit `9ba249f1c024078db9cd27826ffab723768c9afa`. The previous main was `3d115e44935b0fe3432a3766ca74f0dd24ebed28`. The PR head was `99d7e371d37462853306c5751bcab7dc2a60d36b`.
+- The PR #84 corrective test action is closed.
+- Independent exact-head ACCEPT at `99d7e37` was verified and remained valid through merge.
+- All four corrective requirements were satisfied: clear `_parse_cached` between parses; replace the tautological `width` assertion; assert at least one table and one cell per example; and add raw-cell and malformed-markup checks.
+- Mutation evidence confirmed non-vacuity: the old tests stayed green under empty `parse_tables()` and empty `extract_cells()` output, while the new tests failed under both mutations (3 failed and 2 failed, respectively).
+- Exact-head evidence included 7 property tests passed, full suite 1676 passed/17 skipped, `compileall` and `git diff --check` clean, CI run `50691741806` success, clean merge-tree, and no private content.
+- PR #106 is a P2 test-only correction and changes `tests/test_properties.py` only (+98/-37). It changes no production code and grants no release authorization.
+- The separate requirement to verify restored merge controls before release remains open.
