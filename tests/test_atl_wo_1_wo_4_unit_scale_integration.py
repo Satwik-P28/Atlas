@@ -77,6 +77,7 @@ def _cell(**overrides) -> Cell:
         column_label="2023", period="2023", currency="USD", unit="USD", scale=6,
         sign_convention="plain", raw="100", value="100", statement_family="income",
         entity_scope="consolidated", source_sha256="s",
+        statement_title="CONSOLIDATED STATEMENTS OF INCOME",
     )
     base.update(overrides)
     return Cell(**base)

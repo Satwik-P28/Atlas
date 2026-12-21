@@ -390,21 +390,39 @@ class ConceptResolver:
                               reason="concept_not_registered")
         cells = [cell for cell in self.answers.cells(issuer_id, cutoff)
                  if cell.period == period and cell.status == "verified"]
-        scored: list[tuple[float, Cell, bool]] = []
+        expected = "balance_sheet" if concept.statement == "balance" else concept.statement
+        matching: list[tuple[float, Cell]] = []
         for cell in cells:
             score = max((_label_score(cell.row_label, alias) for alias in concept.aliases),
                         default=0.0)
             if score <= 0:
                 continue
-            if context == "consolidated" and cell.entity_scope in {
-                    "parent", "segment", "subsidiary", "consolidating_member"}:
-                continue
+            matching.append((score, cell))
+        if not matching:
+            return Resolution("not_found", concept_key, period, reason="no_candidate_row")
+        validated: list[tuple[float, Cell]] = []
+        rejected: list[tuple[float, Cell, bool, str | None]] = []
+        for score, cell in matching:
+            ok, non_consolidated, cause = self.answers._cell_evidence(cell, expected)
+            if ok:
+                validated.append((score, cell))
+            else:
+                rejected.append((score, cell, non_consolidated, cause or "invalid_identity"))
+        if not validated:
+            reason = ("scope_mismatch" if any(non_consolidated
+                                              for _, _, non_consolidated, _ in rejected)
+                      else "statement_scope_unresolved")
+            return Resolution(
+                reason, concept_key, period, reason=reason,
+                candidates=[self._rejected_candidate(cell, score, cause, non_consolidated)
+                            for score, cell, non_consolidated, cause in rejected])
+        scored: list[tuple[float, Cell, bool]] = []
+        for score, cell in validated:
             haystack = _normalise(cell.section_path + " " + (cell.table_caption or "")
                                   + " " + cell.column_label)
             if context == "consolidated" and _normalise(cell.row_label).startswith("consolidated"):
                 score += 0.5
             family = cell.statement_family or "unknown"
-            expected = "balance_sheet" if concept.statement == "balance" else concept.statement
             if family == expected:
                 score += 1.0
             elif family != "unknown":
@@ -436,7 +454,7 @@ class ConceptResolver:
         companions = COMPANION_ROWS.get(concept_key)
         if companions and scored:
             labels_by_table: dict[str, set[str]] = {}
-            for cell in cells:
+            for _, cell in validated:
                 labels_by_table.setdefault(cell.table_id, set()).add(_normalise(cell.row_label))
             def complete(cell: Cell) -> bool:
                 labels = labels_by_table.get(cell.table_id, set())
@@ -475,8 +493,9 @@ class ConceptResolver:
         # Definitional ambiguity: when the same statement prints both consolidated net income and
         # income attributable to the parent, "net income" alone names two different numbers. The
         # caller must say which; refusing is the only safe answer.
+        validated_cells = [cell for _, cell in validated]
         if concept_key == "net_income":
-            attributable = [cell for cell in cells
+            attributable = [cell for cell in validated_cells
                             if cell.period == period
                             and any(marker in canonical_label(cell.row_label)
                                     for marker in ATTRIBUTION_MARKERS)
@@ -550,7 +569,7 @@ class ConceptResolver:
         # the original statement. If another available filing reports a different value for the
         # same concept and period, the restatement status is unresolved, so Atlas refuses.
         conflicts = []
-        for cell in cells:
+        for cell in validated_cells:
             if cell.document_id == chosen.document_id or cell.value == chosen.value:
                 continue
             # Only the same statement in another vintage can contradict this fact. A revenue
@@ -591,7 +610,20 @@ class ConceptResolver:
     @staticmethod
     def _candidate(cell: Cell, score: float) -> dict[str, Any]:
         return {"row_label": cell.row_label, "period": cell.period, "value": cell.value,
-                "raw": cell.raw, "document_id": cell.document_id, "score": round(score, 3)}
+                "raw": cell.raw, "document_id": cell.document_id, "score": round(score, 3),
+                "cell_id": cell.cell_id, "table_id": cell.table_id,
+                "statement_title": cell.statement_title,
+                "statement_family": cell.statement_family,
+                "entity_scope": cell.entity_scope,
+                "title_source": cell.title_source}
+
+    @staticmethod
+    def _rejected_candidate(cell: Cell, score: float, cause: str,
+                            non_consolidated: bool) -> dict[str, Any]:
+        payload = ConceptResolver._candidate(cell, score)
+        payload.update({"identity_cause": cause, "non_consolidated": non_consolidated,
+                        "validated": False})
+        return payload
 
 
 __all__ = ["CONCEPTS", "Concept", "ConceptResolver", "Resolution", "RESOLVER_VERSION"]
@@ -632,6 +664,10 @@ class ResolvedFinancialInput:
     footnote_status: str = "none"
     interpretation_supported: bool = True
     interpretation_reason: str | None = None
+    title_source: str | None = None
+    evidence_validated: bool = False
+    evidence_cause: str | None = None
+    evidence_non_consolidated: bool = False
 
 
 def bind(resolution: "Resolution", issuer_id: str, concept: str) -> ResolvedFinancialInput | None:
@@ -661,7 +697,10 @@ def bind(resolution: "Resolution", issuer_id: str, concept: str) -> ResolvedFina
         footnote_missing=tuple(cell.footnote_missing),
         footnote_status=cell.footnote_status,
         interpretation_supported=cell.interpretation_supported,
-        interpretation_reason=cell.interpretation_reason)
+        interpretation_reason=cell.interpretation_reason,
+        title_source=cell.title_source, evidence_validated=cell.evidence_validated,
+        evidence_cause=cell.evidence_cause,
+        evidence_non_consolidated=cell.evidence_non_consolidated)
 
 
 __all__ += ["ResolvedFinancialInput", "bind"]

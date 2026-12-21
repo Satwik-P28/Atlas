@@ -22,7 +22,7 @@ from atlas.research.table_cells import Cell, extract_cells
 from atlas.storage.db import Database
 
 DOC_A = """<html><body><h1>Item 8. Financial Statements</h1>
-<table><caption>Consolidated results (in millions)</caption>
+<table><caption>Consolidated Statements of Operations (in millions)</caption>
 <tr><td></td><td>2020</td><td>2019</td></tr>
 <tr><td>Revenue</td><td>1,234</td><td>1,100</td></tr>
 <tr><td>North America segment revenue</td><td>800</td><td>750</td></tr>
@@ -31,13 +31,13 @@ DOC_A = """<html><body><h1>Item 8. Financial Statements</h1>
 </table></body></html>"""
 
 DOC_B = """<html><body><h1>Item 8. Financial Statements</h1>
-<table><caption>Consolidated results (in millions)</caption>
+<table><caption>Consolidated Statements of Operations (in millions)</caption>
 <tr><td></td><td>2021</td><td>2020</td></tr>
 <tr><td>Revenue</td><td>1,500</td><td>1,300</td></tr>
 </table></body></html>"""
 
 DOC_AMBIGUOUS = """<html><body><h1>Item 8</h1>
-<table><caption>(in millions)</caption>
+<table><caption>CONSOLIDATED STATEMENTS OF INCOME (in millions)</caption>
 <tr><td></td><td>2020</td></tr>
 <tr><td>Revenue</td><td>1,234</td></tr>
 <tr><td>Total revenue</td><td>1,250</td></tr>
