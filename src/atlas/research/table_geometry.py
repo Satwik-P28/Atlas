@@ -28,6 +28,11 @@ from typing import Iterator
 
 # Reuse the single number/unit vocabulary so geometry and the flattened path never disagree
 # about what a unit word or a dash means.
+from ..core.units import (
+    contains_scale_token,
+    parse_canonical_unit,
+    strip_scale_tokens,
+)
 from .statement_scope import (
     classify as classify_statement_context,
     context_is_note,
@@ -39,7 +44,41 @@ from .table_cells import _DASHES, _NUMBER, _norm, detect_scale, parse_number
 CONTRACT_VERSION = "10.0.1"
 MAX_RENDERED_CHARS = 4_000_000
 _PERIOD = re.compile(r"(?:fy\s*)?((?:19|20)\d{2})(?:\s*[A-Za-z]{0,3}\b)?", re.IGNORECASE)
-_UNIT_ROW = re.compile(r"\b(millions?|thousands?|billions?)\b", re.IGNORECASE)
+_UNIT_BANNER_FILLER = re.compile(
+    r"\b(?:all|the|amounts?|figures?|values?|numbers?|are|is|were|was|stated|presented|"
+    r"reported|shown|expressed|in|of|units?|denominated|currency|dollars?|u\.?s\.?|us|"
+    r"euros?|pounds?|sterling|yen|per|share|shares|percentage|percent|as|a|an|table|herein|"
+    r"except|data|number|reflected|which|and|represented|rounded|"
+    r"usd|eur|gbp|jpy|chf|cad|aud)\b",
+    re.IGNORECASE,
+)
+_PAREN_UNIT = re.compile(r"\(([^()]*)\)")
+
+
+def _is_unit_row(text: str) -> bool:
+    """True when a printed cell/line is a unit banner, not ordinary prose.
+
+    Scale tokens come from the shared parser. The remaining words must be unit
+    vocabulary or a parenthetical unit banner; prose that merely mentions a scale
+    word (for example "we serve millions of customers") is not a unit row.
+    """
+    if not text or not contains_scale_token(text):
+        return False
+    stripped = text.strip()
+    if parse_canonical_unit(stripped).valid:
+        return True
+    for match in _PAREN_UNIT.finditer(stripped):
+        inner = match.group(1)
+        if contains_scale_token(inner):
+            residual = strip_scale_tokens(inner)
+            residual = _UNIT_BANNER_FILLER.sub(" ", residual)
+            if not re.search(r"[A-Za-z0-9]", residual):
+                return True
+    residual = strip_scale_tokens(stripped)
+    residual = _UNIT_BANNER_FILLER.sub(" ", residual)
+    return not re.search(r"[A-Za-z0-9]", residual)
+
+
 _SKIP = {"script", "style", "noscript", "head", "title"}
 _BLOCK = {"p", "div", "li", "br", "h1", "h2", "h3", "h4", "h5", "h6", "section", "article"}
 #: Statement identity, including the titles this corpus actually prints. Kept separate from
@@ -370,13 +409,13 @@ def _annotate(table: GeometryTable) -> None:
         for cell in rows[index]:
             if cell is None or not cell.text or cell.text in unit_lines:
                 continue
-            if _UNIT_ROW.search(cell.text) and not cell_is_numeric(cell):
+            if _is_unit_row(cell.text) and not cell_is_numeric(cell):
                 unit_lines.append(cell.text)
     for index in range(table.body_start, min(len(rows), table.body_start + 2)):
         for cell in rows[index]:
             if cell is None or not cell.text or cell.text in unit_lines:
                 continue
-            if _UNIT_ROW.search(cell.text) and not cell_is_numeric(cell):
+            if _is_unit_row(cell.text) and not cell_is_numeric(cell):
                 unit_lines.append(cell.text)
     scale, currency, basis = detect_statement_scale(*unit_lines)
     if basis != "detected" and unit_lines:
@@ -387,7 +426,7 @@ def _annotate(table: GeometryTable) -> None:
         # millions and billions without saying anything about this table's unit.
         lines = [line.strip() for line in table.preceding_text.split("\u2029") if line.strip()][-12:]
         banners = [line for line in lines
-                   if _UNIT_ROW.search(line) and len(line) <= 120 and not cell_is_numeric(RawCell(line))]
+                   if _is_unit_row(line) and len(line) <= 120 and not cell_is_numeric(RawCell(line))]
         if banners:
             scale, currency, basis = detect_statement_scale(*banners[-2:])
     table.scale, table.currency, table.unit_basis = scale, currency, basis
@@ -485,7 +524,7 @@ def _annotate_column_groups(table: GeometryTable) -> None:
             if cell is None or not cell.text:
                 continue
             text = _norm(cell.text)
-            if re.fullmatch(r"(19|20)\d{2}", text) or _UNIT_ROW.search(text):
+            if re.fullmatch(r"(19|20)\d{2}", text) or _is_unit_row(text):
                 continue
             if len(text) > 60:
                 continue
