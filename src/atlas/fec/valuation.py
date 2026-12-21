@@ -362,6 +362,7 @@ def run_dcf(
     as_of: str | None = None,
     mode: str | None = None,
     persist: bool = True,
+    issuer_id: str | None = None,
 ) -> dict[str, Any]:
     issuer = read_models.resolve_company(db, issuer_identifier)
     metrics = get_issuer_metrics(db, issuer["issuer_id"], as_of=as_of, mode=mode)
@@ -392,7 +393,8 @@ def run_dcf(
     )
     model = compile_model(spec)
     engine = ExecutionEngine(db, use_cache=True)
-    result = engine.execute(model, _inputs(normalised, metrics), persist=persist)
+    result = engine.execute(model, _inputs(normalised, metrics), persist=persist,
+                            issuer_id=issuer_id or issuer["issuer_id"])
     result.update({
         "issuer": {"issuer_id": issuer["issuer_id"], "legal_name": issuer["legal_name"]},
         "valuation_schema": VALUATION_SCHEMA,

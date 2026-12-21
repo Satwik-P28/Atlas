@@ -142,6 +142,7 @@ class ExecutionEngine:
         *,
         persist: bool = True,
         run_id: str | None = None,
+        issuer_id: str | None = None,
         cancel: Callable[[], bool] | None = None,
     ) -> dict[str, Any]:
         if len(model.order) > self.max_operations:
@@ -263,6 +264,8 @@ class ExecutionEngine:
         }
         result = {
             "run_id": run_id,
+            "schema": "atlas.fec.model_result.v1",
+            "issuer_id": issuer_id,
             "model": model.name,
             "version": model.version,
             "fingerprint": model.fingerprint,
@@ -275,10 +278,10 @@ class ExecutionEngine:
         if persist and self.db is not None:
             self.db.execute(
                 "INSERT INTO model_run (run_id, model_name, model_version, fingerprint, as_of, mode, "
-                "inputs_json, result_json, trace_json, status, duration_ms, created_at) "
-                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(run_id) DO NOTHING",
+                "inputs_json, result_json, trace_json, status, duration_ms, created_at, issuer_id) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(run_id) DO NOTHING",
                 (run_id, model.name, model.version, model.fingerprint, manifest["as_of"],
                  manifest["mode"], canonical_json(manifest["inputs"]), canonical_json(result),
-                 canonical_json(trace), "succeeded", elapsed, manifest["created_at"]),
+                 canonical_json(trace), "succeeded", elapsed, manifest["created_at"], issuer_id),
             )
         return result
