@@ -84,7 +84,10 @@ def _by_key(claims: list[dict[str, Any]], prefix: str) -> list[dict[str, Any]]:
 
 
 def _outcome(claim: dict[str, Any]) -> str:
-    return str((claim.get("verification") or {}).get("outcome"))
+    outcome = str((claim.get("verification") or {}).get("outcome"))
+    if outcome == "verified" and not claim_contract.verified_state_matches(claim):
+        return "unsupported"
+    return outcome
 
 
 # ------------------------------------------------------------------------- integrity
@@ -276,7 +279,7 @@ class ResearchMemoService:
         workspace = analysis["workspace"]
         company = workspace["company"]
         cutoff = workspace["as_of"]
-        issued = claim_contract.build_claims(analysis, cutoff=cutoff)
+        issued = claim_contract.build_claims(analysis, cutoff=cutoff, db=self.db)
         verified = claim_contract.verify_claims(self.db, issued)
         integrity = integrity_report(analysis, verified)
         sources = (workspace.get("provenance") or {}).get("sources") or []
@@ -937,11 +940,40 @@ def render_html(memo: dict[str, Any]) -> str:
     return "\n".join(parts) + "\n"
 
 
+def _json_render_view(memo: dict[str, Any]) -> dict[str, Any]:
+    """Return a JSON-safe copy whose outcome labels reflect the current claim identity."""
+    view = json.loads(json.dumps(memo))
+    verified_statements: set[tuple[str, str]] = set()
+    for claim in view.get("claims") or []:
+        outcome = _outcome(claim)
+        verification = claim.setdefault("verification", {})
+        if verification.get("outcome") != outcome:
+            verification["outcome"] = outcome
+            verification["requires_review"] = (
+                outcome not in {"verified"} and outcome != claim_contract.NON_FACTUAL_OUTCOME
+            )
+        if claim.get("claim_type") in claim_contract.FACTUAL_TYPES and outcome != "verified":
+            verification["requires_review"] = True
+            claim["requires_review"] = True
+        if outcome == "verified":
+            verified_statements.add(
+                (str(claim.get("statement")), str(claim.get("value")))
+            )
+    for section in view.get("sections") or []:
+        for item in section.get("items") or []:
+            if item.get("outcome") != "verified":
+                continue
+            key = (str(item.get("label")), str(item.get("value")))
+            if key not in verified_statements:
+                item["outcome"] = "unsupported"
+    return view
+
+
 def render_json(memo: dict[str, Any]) -> str:
     return json.dumps(
         {
             "schema": MANIFEST_SCHEMA,
-            "memo": memo,
+            "memo": _json_render_view(memo),
             "note": (
                 "Machine-readable research manifest. Claims, citations and integrity results "
                 "are identical to the Markdown and HTML views."

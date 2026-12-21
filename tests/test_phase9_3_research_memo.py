@@ -170,7 +170,7 @@ def _seed(db) -> None:
 
 def _claims(db, analysis=None) -> list[dict[str, Any]]:
     analysis = analysis or _analysis()
-    built = claim_contract.build_claims(analysis, cutoff=CUTOFF)
+    built = claim_contract.build_claims(analysis, cutoff=CUTOFF, db=db)
     return claim_contract.verify_claims(db, built)
 
 
