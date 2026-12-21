@@ -29,7 +29,7 @@ Rules:
    series are computed in `read_models`/`screener` from point-in-time reads. They are
    never stored as evidence, never mutate the database, and never re-select facts with
    their own as-of logic — they call `EvidenceKernel.as_of`, so the policy id returned to
-   the client (`atlas.select.point_in_time.v2`) is the policy that actually ran.
+   the client (`atlas.select.point_in_time.v3`) is the policy that actually ran.
 2. **Every value carries its evidence.** Statement cells expose `evidence_id`; metrics
    expose `evidence_ids`, `formula`, `inputs` and assumptions. The only derived numbers
    without their own evidence id are explicitly labelled as ratios computed at read time.

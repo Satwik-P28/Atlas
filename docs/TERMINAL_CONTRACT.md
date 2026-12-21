@@ -49,13 +49,17 @@ Contract notes:
 {
   "entity_id": "…", "as_of": "2024-06-01T00:00:00Z",
   "mode": "public_available", "mode_description": "…",
-  "policy": "atlas.select.point_in_time.v2",
+  "policy": "atlas.select.point_in_time.v3",
   "completeness": "complete_for_query",
   "excluded_not_yet_available": 1,
   "excluded_unknown_availability": 0,
   "contradictions": [{"concept": "revenue", "values": ["100", "90"],
-                      "evidence_ids": ["EV-…", "EV-…"], "selected": "EV-…",
+                      "evidence_ids": ["EV-…", "EV-…"], "selected": null,
+                      "reason_code": "conflicting", "conflict_kind": "cross_filing",
+                      "candidates": ["…full candidate records…"],
+                      "accessions": ["…", "…"], "form_types": ["10-K", "10-Q"],
                       "time": "…", "note": "…"}],
+  "supersessions": "applied evidenced revision edges",
   "notes": ["1 record(s) existed but were not available at the requested instant"],
   "truncated": false,
   "facts": [{
@@ -159,7 +163,7 @@ not as errors with a retry.
 | Contract | Current | Change rule |
 |---|---|---|
 | Schema | v2 | append-only migration; never edit a released one |
-| Selection policy | `atlas.select.point_in_time.v2` | new id for any semantic change |
+| Selection policy | `atlas.select.point_in_time.v3` | new id for any semantic change |
 | Derived rules | `atlas.derived.<concept>.v1` | new suffix for a changed formula |
 | Dependency engine | `atlas.dependencies.v1` | bump on schema/API change |
 | JSON shapes above | v1 | additive fields only; removals need a new version |

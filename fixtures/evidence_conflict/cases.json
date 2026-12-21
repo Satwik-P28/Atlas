@@ -1,0 +1,3112 @@
+{
+  "synthetic": true,
+  "description": "Synthetic local fixtures for ATL-WO-2 cross-filing contradiction and supersession semantics. No network or vendor data.",
+  "defaults": {
+    "entity_id": "ISS-TEST",
+    "concept": "revenue",
+    "unit": "USD",
+    "period_start": "2024-01-01",
+    "period_end": "2024-03-31",
+    "fiscal_year": 2024,
+    "fiscal_period": "Q1",
+    "source_id": "sec-edgar",
+    "taxonomy": "us-gaap",
+    "source_concept": "Revenues",
+    "quality": "verified",
+    "verification": "source_primary",
+    "observed_at": "2024-09-01T12:00:00Z",
+    "availability_basis": "test.acceptance"
+  },
+  "cases": {
+    "cross_filing_originals": {
+      "records": [
+        {
+          "key": "A1",
+          "value": "100",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "A2",
+          "value": "90",
+          "accession_number": "A2",
+          "form_type": "10-K",
+          "filed_date": "2024-08-15",
+          "availability_time": "2024-08-15T20:31:44Z",
+          "revision_kind": "original"
+        }
+      ],
+      "expected": {
+        "edges": [],
+        "reason_codes": [
+          "conflicting"
+        ],
+        "conflict_kind": "cross_filing",
+        "selected": null,
+        "values": [
+          "100",
+          "90"
+        ],
+        "candidate_accessions": [
+          "A1",
+          "A2"
+        ],
+        "as_of": "2024-09-01T00:00:00Z",
+        "before_as_of": "2024-06-01T00:00:00Z",
+        "before_value": "100",
+        "before_excluded_not_yet_available": 1,
+        "evidence_ids": {
+          "A1": "EV-abb4b520502a556e93012ce6",
+          "A2": "EV-132fc0a673415017b658d8f8"
+        },
+        "availability_counts": {
+          "records": 2,
+          "facts": 0,
+          "contradictions": 1,
+          "excluded_not_yet_available": 0,
+          "excluded_unknown_availability": 0
+        }
+      }
+    },
+    "same_instant_originals": {
+      "records": [
+        {
+          "key": "A1",
+          "value": "100",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "A2",
+          "value": "90",
+          "accession_number": "A2",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        }
+      ],
+      "expected": {
+        "edges": [],
+        "reason_codes": [
+          "conflicting"
+        ],
+        "conflict_kind": "same_instant",
+        "selected": null,
+        "values": [
+          "100",
+          "90"
+        ],
+        "candidate_accessions": [
+          "A1",
+          "A2"
+        ],
+        "as_of": "2024-06-01T00:00:00Z",
+        "evidence_ids": {
+          "A1": "EV-abb4b520502a556e93012ce6",
+          "A2": "EV-26e7b920dd3956a69271d1b7"
+        },
+        "availability_counts": {
+          "records": 2,
+          "facts": 0,
+          "contradictions": 1,
+          "excluded_not_yet_available": 0,
+          "excluded_unknown_availability": 0
+        }
+      }
+    },
+    "amendment_linked": {
+      "variants": {
+        "filing_only": {
+          "records": [
+            {
+              "key": "A1",
+              "value": "100",
+              "accession_number": "A1",
+              "form_type": "10-Q",
+              "filed_date": "2024-05-01",
+              "availability_time": "2024-05-01T16:05:12Z",
+              "revision_kind": "original"
+            },
+            {
+              "key": "A2",
+              "value": "90",
+              "accession_number": "A2",
+              "form_type": "10-Q/A",
+              "filed_date": "2024-08-15",
+              "availability_time": "2024-08-15T20:31:44Z",
+              "revision_kind": "amendment"
+            }
+          ],
+          "filing_links": {
+            "A2": "A1"
+          },
+          "expected": {
+            "edges": [
+              [
+                "A1",
+                "A2",
+                "amendment_of_A1"
+              ]
+            ],
+            "evidence_kind": "filing.amends_accession",
+            "selected": "90",
+            "before_value": "100",
+            "conflict": null,
+            "evidence_ids": {
+              "A1": "EV-abb4b520502a556e93012ce6",
+              "A2": "EV-779e890745845cc497b61674"
+            },
+            "availability_counts": {
+              "records": 2,
+              "facts": 1,
+              "contradictions": 0,
+              "excluded_not_yet_available": 0,
+              "excluded_unknown_availability": 0
+            }
+          }
+        },
+        "record_only": {
+          "records": [
+            {
+              "key": "A1",
+              "value": "100",
+              "accession_number": "A1",
+              "form_type": "10-Q",
+              "filed_date": "2024-05-01",
+              "availability_time": "2024-05-01T16:05:12Z",
+              "revision_kind": "original"
+            },
+            {
+              "key": "A2",
+              "value": "90",
+              "accession_number": "A2",
+              "form_type": "10-Q/A",
+              "filed_date": "2024-08-15",
+              "availability_time": "2024-08-15T20:31:44Z",
+              "revision_kind": "amendment",
+              "supersedes_key": "A1"
+            }
+          ],
+          "expected": {
+            "edges": [
+              [
+                "A1",
+                "A2",
+                "amendment_of_A1"
+              ]
+            ],
+            "evidence_kind": "record.supersedes",
+            "selected": "90",
+            "before_value": "100",
+            "conflict": null,
+            "evidence_ids": {
+              "A1": "EV-abb4b520502a556e93012ce6",
+              "A2": "EV-779e890745845cc497b61674"
+            },
+            "availability_counts": {
+              "records": 2,
+              "facts": 1,
+              "contradictions": 0,
+              "excluded_not_yet_available": 0,
+              "excluded_unknown_availability": 0
+            }
+          }
+        },
+        "both_agree": {
+          "records": [
+            {
+              "key": "A1",
+              "value": "100",
+              "accession_number": "A1",
+              "form_type": "10-Q",
+              "filed_date": "2024-05-01",
+              "availability_time": "2024-05-01T16:05:12Z",
+              "revision_kind": "original"
+            },
+            {
+              "key": "A2",
+              "value": "90",
+              "accession_number": "A2",
+              "form_type": "10-Q/A",
+              "filed_date": "2024-08-15",
+              "availability_time": "2024-08-15T20:31:44Z",
+              "revision_kind": "amendment",
+              "supersedes_key": "A1"
+            }
+          ],
+          "filing_links": {
+            "A2": "A1"
+          },
+          "expected": {
+            "edges": [
+              [
+                "A1",
+                "A2",
+                "amendment_of_A1"
+              ]
+            ],
+            "evidence_kind": "record.supersedes",
+            "selected": "90",
+            "before_value": "100",
+            "conflict": null,
+            "evidence_ids": {
+              "A1": "EV-abb4b520502a556e93012ce6",
+              "A2": "EV-779e890745845cc497b61674"
+            },
+            "availability_counts": {
+              "records": 2,
+              "facts": 1,
+              "contradictions": 0,
+              "excluded_not_yet_available": 0,
+              "excluded_unknown_availability": 0
+            }
+          }
+        },
+        "both_disagree": {
+          "records": [
+            {
+              "key": "A1",
+              "value": "100",
+              "accession_number": "A1",
+              "form_type": "10-Q",
+              "filed_date": "2024-05-01",
+              "availability_time": "2024-05-01T16:05:12Z",
+              "revision_kind": "original"
+            },
+            {
+              "key": "A1B",
+              "value": "100",
+              "accession_number": "A1B",
+              "form_type": "10-Q",
+              "filed_date": "2024-05-02",
+              "availability_time": "2024-05-02T16:05:12Z",
+              "revision_kind": "original"
+            },
+            {
+              "key": "A2",
+              "value": "90",
+              "accession_number": "A2",
+              "form_type": "10-Q/A",
+              "filed_date": "2024-08-15",
+              "availability_time": "2024-08-15T20:31:44Z",
+              "revision_kind": "amendment",
+              "supersedes_key": "A1"
+            }
+          ],
+          "filing_links": {
+            "A2": "A1B"
+          },
+          "expected": {
+            "edges": [],
+            "issues": [
+              "conflicting_supersession_targets"
+            ],
+            "conflict_kind": "unresolved_revision",
+            "selected": null,
+            "values": [
+              "100",
+              "90"
+            ],
+            "candidate_accessions": [
+              "A1",
+              "A1B",
+              "A2"
+            ],
+            "evidence_ids": {
+              "A1": "EV-abb4b520502a556e93012ce6",
+              "A1B": "EV-029d9e1f6239591fb76c8b4d",
+              "A2": "EV-779e890745845cc497b61674"
+            },
+            "availability_counts": {
+              "records": 3,
+              "facts": 0,
+              "contradictions": 1,
+              "excluded_not_yet_available": 0,
+              "excluded_unknown_availability": 0
+            }
+          }
+        }
+      }
+    },
+    "amendment_no_link": {
+      "records": [
+        {
+          "key": "A1",
+          "value": "100",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "A2",
+          "value": "90",
+          "accession_number": "A2",
+          "form_type": "10-Q/A",
+          "filed_date": "2024-08-15",
+          "availability_time": "2024-08-15T20:31:44Z",
+          "revision_kind": "amendment"
+        }
+      ],
+      "expected": {
+        "edges": [],
+        "reason_codes": [
+          "conflicting"
+        ],
+        "conflict_kind": "unresolved_revision",
+        "selected": null,
+        "values": [
+          "100",
+          "90"
+        ],
+        "candidate_accessions": [
+          "A1",
+          "A2"
+        ],
+        "evidence_ids": {
+          "A1": "EV-abb4b520502a556e93012ce6",
+          "A2": "EV-779e890745845cc497b61674"
+        },
+        "availability_counts": {
+          "records": 2,
+          "facts": 0,
+          "contradictions": 1,
+          "excluded_not_yet_available": 0,
+          "excluded_unknown_availability": 0
+        }
+      }
+    },
+    "amendment_same_value": {
+      "records": [
+        {
+          "key": "A1",
+          "value": "100",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "A2",
+          "value": "100",
+          "accession_number": "A2",
+          "form_type": "10-Q/A",
+          "filed_date": "2024-08-15",
+          "availability_time": "2024-08-15T20:31:44Z",
+          "revision_kind": "amendment"
+        }
+      ],
+      "filing_links": {
+        "A2": "A1"
+      },
+      "expected": {
+        "edges": [],
+        "reason_codes": [],
+        "conflict_kind": null,
+        "selected": "100",
+        "selected_accession": "A1",
+        "evidence_ids": {
+          "A1": "EV-abb4b520502a556e93012ce6",
+          "A2": "EV-3b889d285c445eeb98599482"
+        },
+        "availability_counts": {
+          "records": 2,
+          "facts": 1,
+          "contradictions": 0,
+          "excluded_not_yet_available": 0,
+          "excluded_unknown_availability": 0
+        }
+      }
+    },
+    "restatement_linked": {
+      "records": [
+        {
+          "key": "A1",
+          "value": "100",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "A2",
+          "value": "90",
+          "accession_number": "A2",
+          "form_type": "10-K/A",
+          "filed_date": "2024-08-15",
+          "availability_time": "2024-08-15T20:31:44Z",
+          "revision_kind": "restatement"
+        }
+      ],
+      "filing_links": {
+        "A2": "A1"
+      },
+      "expected": {
+        "edges": [
+          [
+            "A1",
+            "A2",
+            "restatement_of_A1"
+          ]
+        ],
+        "evidence_kind": "filing.amends_accession",
+        "selected": "90",
+        "before_value": "100",
+        "conflict": null,
+        "evidence_ids": {
+          "A1": "EV-abb4b520502a556e93012ce6",
+          "A2": "EV-35726a143edc55aa9376cc8e"
+        },
+        "availability_counts": {
+          "records": 2,
+          "facts": 1,
+          "contradictions": 0,
+          "excluded_not_yet_available": 0,
+          "excluded_unknown_availability": 0
+        }
+      }
+    },
+    "unknown_availability": {
+      "records": [
+        {
+          "key": "A1",
+          "value": "100",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "A2",
+          "value": "90",
+          "accession_number": "A2",
+          "form_type": "10-Q",
+          "filed_date": "2024-08-15",
+          "availability_time": null,
+          "availability_precision": "unknown",
+          "availability_basis": "test.unknown",
+          "revision_kind": "original"
+        }
+      ],
+      "expected": {
+        "edges": [],
+        "default_excluded_unknown": 1,
+        "default_selected": "100",
+        "include_unknown_conflict_kind": "cross_filing",
+        "include_unknown_values": [
+          "100",
+          "90"
+        ],
+        "include_unknown_selected": null,
+        "evidence_ids": {
+          "A1": "EV-abb4b520502a556e93012ce6",
+          "A2": "EV-37215ebf9f3c505f941ab00d"
+        },
+        "availability_counts": {
+          "records": 2,
+          "facts": 1,
+          "contradictions": 0,
+          "excluded_not_yet_available": 0,
+          "excluded_unknown_availability": 1
+        }
+      }
+    },
+    "backfill_ingest_order": {
+      "records": [
+        {
+          "key": "A2",
+          "value": "90",
+          "accession_number": "A2",
+          "form_type": "10-Q",
+          "filed_date": "2024-08-15",
+          "availability_time": "2024-08-15T20:31:44Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "A1",
+          "value": "100",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        }
+      ],
+      "expected": {
+        "edges": [],
+        "reason_codes": [
+          "conflicting"
+        ],
+        "conflict_kind": "cross_filing",
+        "selected": null,
+        "values": [
+          "100",
+          "90"
+        ],
+        "candidate_accessions": [
+          "A1",
+          "A2"
+        ],
+        "evidence_ids": {
+          "A2": "EV-132fc0a673415017b658d8f8",
+          "A1": "EV-abb4b520502a556e93012ce6"
+        },
+        "availability_counts": {
+          "records": 2,
+          "facts": 0,
+          "contradictions": 1,
+          "excluded_not_yet_available": 0,
+          "excluded_unknown_availability": 0
+        }
+      }
+    },
+    "amendment_early_availability": {
+      "records": [
+        {
+          "key": "A1",
+          "value": "100",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "A2",
+          "value": "90",
+          "accession_number": "A2",
+          "form_type": "10-Q/A",
+          "filed_date": "2024-04-01",
+          "availability_time": "2024-04-01T00:00:00Z",
+          "revision_kind": "amendment"
+        }
+      ],
+      "filing_links": {
+        "A2": "A1"
+      },
+      "expected": {
+        "edges": [],
+        "reason_codes": [
+          "conflicting"
+        ],
+        "conflict_kind": "unresolved_revision",
+        "selected": null,
+        "values": [
+          "100",
+          "90"
+        ],
+        "candidate_accessions": [
+          "A1",
+          "A2"
+        ],
+        "evidence_ids": {
+          "A1": "EV-abb4b520502a556e93012ce6",
+          "A2": "EV-cdc6a148812d58bc98f66497"
+        },
+        "availability_counts": {
+          "records": 2,
+          "facts": 0,
+          "contradictions": 1,
+          "excluded_not_yet_available": 0,
+          "excluded_unknown_availability": 0
+        }
+      }
+    },
+    "amendment_chain": {
+      "records": [
+        {
+          "key": "A1",
+          "value": "100",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "A2",
+          "value": "90",
+          "accession_number": "A2",
+          "form_type": "10-Q/A",
+          "filed_date": "2024-08-15",
+          "availability_time": "2024-08-15T20:31:44Z",
+          "revision_kind": "amendment"
+        },
+        {
+          "key": "A3",
+          "value": "80",
+          "accession_number": "A3",
+          "form_type": "10-Q/A",
+          "filed_date": "2024-08-20",
+          "availability_time": "2024-08-20T16:05:12Z",
+          "revision_kind": "amendment"
+        }
+      ],
+      "filing_links": {
+        "A2": "A1",
+        "A3": "A2"
+      },
+      "expected": {
+        "edges": [
+          [
+            "A1",
+            "A2",
+            "amendment_of_A1"
+          ],
+          [
+            "A2",
+            "A3",
+            "amendment_of_A2"
+          ]
+        ],
+        "selected": "80",
+        "superseded_values": [
+          "100",
+          "90"
+        ],
+        "conflict": null,
+        "evidence_ids": {
+          "A1": "EV-abb4b520502a556e93012ce6",
+          "A2": "EV-779e890745845cc497b61674",
+          "A3": "EV-9972df3e3fd955008c19f969"
+        },
+        "availability_counts": {
+          "records": 3,
+          "facts": 1,
+          "contradictions": 0,
+          "excluded_not_yet_available": 0,
+          "excluded_unknown_availability": 0
+        }
+      }
+    },
+    "competing_amendments": {
+      "records": [
+        {
+          "key": "A1",
+          "value": "100",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "A2",
+          "value": "90",
+          "accession_number": "A2",
+          "form_type": "10-Q/A",
+          "filed_date": "2024-08-15",
+          "availability_time": "2024-08-15T20:31:44Z",
+          "revision_kind": "amendment"
+        },
+        {
+          "key": "A3",
+          "value": "80",
+          "accession_number": "A3",
+          "form_type": "10-Q/A",
+          "filed_date": "2024-08-20",
+          "availability_time": "2024-08-20T16:05:12Z",
+          "revision_kind": "amendment"
+        }
+      ],
+      "filing_links": {
+        "A2": "A1",
+        "A3": "A1"
+      },
+      "expected": {
+        "edges": [
+          [
+            "A1",
+            "A2",
+            "amendment_of_A1"
+          ],
+          [
+            "A1",
+            "A3",
+            "amendment_of_A1"
+          ]
+        ],
+        "reason_codes": [
+          "conflicting"
+        ],
+        "conflict_kind": "cross_filing",
+        "selected": null,
+        "values": [
+          "80",
+          "90"
+        ],
+        "candidate_accessions": [
+          "A2",
+          "A3"
+        ],
+        "evidence_ids": {
+          "A1": "EV-abb4b520502a556e93012ce6",
+          "A2": "EV-779e890745845cc497b61674",
+          "A3": "EV-9972df3e3fd955008c19f969"
+        },
+        "availability_counts": {
+          "records": 3,
+          "facts": 0,
+          "contradictions": 1,
+          "excluded_not_yet_available": 0,
+          "excluded_unknown_availability": 0
+        }
+      }
+    },
+    "date_precision_amendment": {
+      "records": [
+        {
+          "key": "A1",
+          "value": "100",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "A2",
+          "value": "90",
+          "accession_number": "A2",
+          "form_type": "10-Q/A",
+          "filed_date": "2024-08-15",
+          "availability_time": null,
+          "availability_date": "2024-08-15",
+          "revision_kind": "amendment"
+        }
+      ],
+      "filing_links": {
+        "A2": "A1"
+      },
+      "expected": {
+        "edges": [
+          [
+            "A1",
+            "A2",
+            "amendment_of_A1"
+          ]
+        ],
+        "selected": "90",
+        "morning": "100",
+        "end_of_day": "90",
+        "conflict": null,
+        "evidence_ids": {
+          "A1": "EV-abb4b520502a556e93012ce6",
+          "A2": "EV-c645d000a8a0561994647f4d"
+        },
+        "availability_counts": {
+          "records": 2,
+          "facts": 1,
+          "contradictions": 0,
+          "excluded_not_yet_available": 0,
+          "excluded_unknown_availability": 0
+        }
+      }
+    },
+    "unchanged_reassertion": {
+      "records": [
+        {
+          "key": "A1",
+          "value": "100",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "A2",
+          "value": "100",
+          "accession_number": "A2",
+          "form_type": "10-K",
+          "filed_date": "2024-08-15",
+          "availability_time": "2024-08-15T20:31:44Z",
+          "revision_kind": "original"
+        }
+      ],
+      "expected": {
+        "edges": [],
+        "reason_codes": [],
+        "conflict_kind": null,
+        "selected": "100",
+        "selected_accession": "A1",
+        "revision_count": 2,
+        "evidence_ids": {
+          "A1": "EV-abb4b520502a556e93012ce6",
+          "A2": "EV-6fe1a4a5a9085f8383a840d5"
+        },
+        "availability_counts": {
+          "records": 2,
+          "facts": 1,
+          "contradictions": 0,
+          "excluded_not_yet_available": 0,
+          "excluded_unknown_availability": 0
+        }
+      }
+    },
+    "production_conflict": {
+      "period_start": "2023-09-29",
+      "period_end": "2024-09-28",
+      "fiscal_year": 2024,
+      "fiscal_period": "FY",
+      "records": [
+        {
+          "key": "R1",
+          "concept": "revenue",
+          "value": "100",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "R2",
+          "concept": "revenue",
+          "value": "90",
+          "accession_number": "A2",
+          "form_type": "10-K",
+          "filed_date": "2024-08-15",
+          "availability_time": "2024-08-15T20:31:44Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "GP",
+          "concept": "gross_profit",
+          "value": "40",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "source_concept": "GrossProfit"
+        },
+        {
+          "key": "OI",
+          "concept": "operating_income",
+          "value": "20",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "source_concept": "OperatingIncomeLoss"
+        },
+        {
+          "key": "NI",
+          "concept": "net_income",
+          "value": "10",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "source_concept": "NetIncomeLoss"
+        },
+        {
+          "key": "OCF",
+          "concept": "operating_cash_flow",
+          "value": "15",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "source_concept": "NetCashProvidedByUsedInOperatingActivities"
+        },
+        {
+          "key": "CAPEX",
+          "concept": "capex",
+          "value": "5",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "source_concept": "PaymentsToAcquirePropertyPlantAndEquipment"
+        },
+        {
+          "key": "ASSETS",
+          "concept": "assets",
+          "value": "500",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_type": "instant",
+          "fiscal_period": "FY",
+          "source_concept": "Assets"
+        },
+        {
+          "key": "LIAB",
+          "concept": "liabilities",
+          "value": "200",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_type": "instant",
+          "fiscal_period": "FY",
+          "source_concept": "Liabilities"
+        },
+        {
+          "key": "EQUITY",
+          "concept": "equity",
+          "value": "300",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_type": "instant",
+          "fiscal_period": "FY",
+          "source_concept": "StockholdersEquity"
+        },
+        {
+          "key": "SHARES",
+          "concept": "shares_outstanding",
+          "value": "10",
+          "unit": "shares",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_type": "instant",
+          "fiscal_period": "FY",
+          "source_concept": "CommonStockSharesOutstanding"
+        }
+      ],
+      "expected": {
+        "edges": [],
+        "conflict_concept": "revenue",
+        "reason_codes": [
+          "conflicting"
+        ],
+        "conflict_kind": "cross_filing",
+        "selected": null,
+        "values": [
+          "100",
+          "90"
+        ],
+        "candidate_accessions": [
+          "A1",
+          "A2"
+        ],
+        "missing_keys": [
+          "revenue",
+          "gross_margin",
+          "operating_margin",
+          "net_margin",
+          "ev_revenue",
+          "revenue_growth"
+        ],
+        "unrelated_valid": {
+          "assets": 500.0
+        },
+        "evidence_ids": {
+          "R1": "EV-4963a5023db1574c84ecc5ed",
+          "R2": "EV-4aeb384b38a0579f807c9d1b",
+          "GP": "EV-700fbdc94d3e572c89ab33e8",
+          "OI": "EV-b745dfc121ad5345b568e94a",
+          "NI": "EV-2439e046e9ef52f19993a648",
+          "OCF": "EV-db5e5e2ae3645ae49b362c45",
+          "CAPEX": "EV-a8ff07e6f4c8531ca5016d6e",
+          "ASSETS": "EV-771e5435e15450ba82617fad",
+          "LIAB": "EV-28e6423bdc955af19e7c8f15",
+          "EQUITY": "EV-9d6f745935fa562cb23ac62a",
+          "SHARES": "EV-606d03c2d50d522dab5b2474"
+        },
+        "availability_counts": {
+          "records": 11,
+          "facts": 9,
+          "contradictions": 1,
+          "excluded_not_yet_available": 0,
+          "excluded_unknown_availability": 0
+        }
+      }
+    },
+    "cash_conflict": {
+      "period_start": "2023-09-29",
+      "period_end": "2024-09-28",
+      "fiscal_year": 2024,
+      "fiscal_period": "FY",
+      "market": {
+        "ticker": "SYN",
+        "price": "10",
+        "session_date": "2024-08-30"
+      },
+      "debt_support": [
+        {
+          "taxonomy": "us-gaap",
+          "element": "DebtLongtermAndShorttermCombinedAmount",
+          "accession": "A1",
+          "period_end": "2024-09-28",
+          "decision": "reported_total",
+          "components": [],
+          "accounting_support": "Synthetic fixture declares the reported total.",
+          "fixture_document": "fixtures/evidence_conflict/cases.json"
+        }
+      ],
+      "records": [
+        {
+          "key": "REV",
+          "concept": "revenue",
+          "value": "100",
+          "source_concept": "Revenues",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "GP",
+          "concept": "gross_profit",
+          "value": "40",
+          "source_concept": "GrossProfit",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "OI",
+          "concept": "operating_income",
+          "value": "20",
+          "source_concept": "OperatingIncomeLoss",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "NI",
+          "concept": "net_income",
+          "value": "10",
+          "source_concept": "NetIncomeLoss",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "OCF",
+          "concept": "operating_cash_flow",
+          "value": "15",
+          "source_concept": "NetCashProvidedByUsedInOperatingActivities",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "CAPEX",
+          "concept": "capex",
+          "value": "5",
+          "source_concept": "PaymentsToAcquirePropertyPlantAndEquipment",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "ASSETS",
+          "concept": "assets",
+          "value": "500",
+          "source_concept": "Assets",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "LIAB",
+          "concept": "liabilities",
+          "value": "200",
+          "source_concept": "Liabilities",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "EQUITY",
+          "concept": "equity",
+          "value": "300",
+          "source_concept": "StockholdersEquity",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "DEBT",
+          "concept": "reported_total_debt",
+          "value": "100",
+          "source_concept": "DebtLongtermAndShorttermCombinedAmount",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "SHARES",
+          "concept": "shares_outstanding",
+          "value": "10",
+          "unit": "shares",
+          "source_concept": "CommonStockSharesOutstanding",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "CASH1",
+          "concept": "cash_and_equivalents",
+          "value": "50",
+          "source_concept": "CashAndCashEquivalentsAtCarryingValue",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "CASH2",
+          "concept": "cash_and_equivalents",
+          "value": "40",
+          "source_concept": "CashAndCashEquivalentsAtCarryingValue",
+          "accession_number": "A2",
+          "form_type": "10-K",
+          "filed_date": "2024-08-15",
+          "availability_time": "2024-08-15T20:31:44Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        }
+      ],
+      "expected": {
+        "edges": [],
+        "conflict_concept": "cash_and_equivalents",
+        "reason_codes": [
+          "conflicting"
+        ],
+        "conflict_kind": "cross_filing",
+        "selected": null,
+        "values": [
+          "40",
+          "50"
+        ],
+        "candidate_accessions": [
+          "A1",
+          "A2"
+        ],
+        "missing_keys": [
+          "cash_and_equivalents",
+          "ev",
+          "ev_revenue"
+        ],
+        "unrelated_valid": {
+          "assets": 500.0,
+          "market_cap": 100.0,
+          "total_debt": 100.0
+        },
+        "evidence_ids": {
+          "REV": "EV-4963a5023db1574c84ecc5ed",
+          "GP": "EV-700fbdc94d3e572c89ab33e8",
+          "OI": "EV-b745dfc121ad5345b568e94a",
+          "NI": "EV-2439e046e9ef52f19993a648",
+          "OCF": "EV-db5e5e2ae3645ae49b362c45",
+          "CAPEX": "EV-a8ff07e6f4c8531ca5016d6e",
+          "ASSETS": "EV-771e5435e15450ba82617fad",
+          "LIAB": "EV-28e6423bdc955af19e7c8f15",
+          "EQUITY": "EV-9d6f745935fa562cb23ac62a",
+          "DEBT": "EV-968cbdbd5e455125903d558a",
+          "SHARES": "EV-606d03c2d50d522dab5b2474",
+          "CASH1": "EV-4bbdd664429d5feb9a663898",
+          "CASH2": "EV-30195de0626a5303842c7d2c"
+        },
+        "availability_counts": {
+          "records": 13,
+          "facts": 11,
+          "contradictions": 1,
+          "excluded_not_yet_available": 0,
+          "excluded_unknown_availability": 0
+        }
+      }
+    },
+    "shares_conflict": {
+      "period_start": "2023-09-29",
+      "period_end": "2024-09-28",
+      "fiscal_year": 2024,
+      "fiscal_period": "FY",
+      "market": {
+        "ticker": "SYN",
+        "price": "10",
+        "session_date": "2024-08-30"
+      },
+      "debt_support": [
+        {
+          "taxonomy": "us-gaap",
+          "element": "DebtLongtermAndShorttermCombinedAmount",
+          "accession": "A1",
+          "period_end": "2024-09-28",
+          "decision": "reported_total",
+          "components": [],
+          "accounting_support": "Synthetic fixture declares the reported total.",
+          "fixture_document": "fixtures/evidence_conflict/cases.json"
+        }
+      ],
+      "records": [
+        {
+          "key": "REV",
+          "concept": "revenue",
+          "value": "100",
+          "source_concept": "Revenues",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "GP",
+          "concept": "gross_profit",
+          "value": "40",
+          "source_concept": "GrossProfit",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "OI",
+          "concept": "operating_income",
+          "value": "20",
+          "source_concept": "OperatingIncomeLoss",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "NI",
+          "concept": "net_income",
+          "value": "10",
+          "source_concept": "NetIncomeLoss",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "OCF",
+          "concept": "operating_cash_flow",
+          "value": "15",
+          "source_concept": "NetCashProvidedByUsedInOperatingActivities",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "CAPEX",
+          "concept": "capex",
+          "value": "5",
+          "source_concept": "PaymentsToAcquirePropertyPlantAndEquipment",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "ASSETS",
+          "concept": "assets",
+          "value": "500",
+          "source_concept": "Assets",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "LIAB",
+          "concept": "liabilities",
+          "value": "200",
+          "source_concept": "Liabilities",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "EQUITY",
+          "concept": "equity",
+          "value": "300",
+          "source_concept": "StockholdersEquity",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "DEBT",
+          "concept": "reported_total_debt",
+          "value": "100",
+          "source_concept": "DebtLongtermAndShorttermCombinedAmount",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "CASH",
+          "concept": "cash_and_equivalents",
+          "value": "50",
+          "source_concept": "CashAndCashEquivalentsAtCarryingValue",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "SH1",
+          "concept": "shares_outstanding",
+          "value": "10",
+          "unit": "shares",
+          "source_concept": "CommonStockSharesOutstanding",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "SH2",
+          "concept": "shares_outstanding",
+          "value": "12",
+          "unit": "shares",
+          "source_concept": "CommonStockSharesOutstanding",
+          "accession_number": "A2",
+          "form_type": "10-K",
+          "filed_date": "2024-08-15",
+          "availability_time": "2024-08-15T20:31:44Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        }
+      ],
+      "expected": {
+        "edges": [],
+        "conflict_concept": "shares_outstanding",
+        "reason_codes": [
+          "conflicting"
+        ],
+        "conflict_kind": "cross_filing",
+        "selected": null,
+        "values": [
+          "10",
+          "12"
+        ],
+        "candidate_accessions": [
+          "A1",
+          "A2"
+        ],
+        "missing_keys": [
+          "shares_outstanding",
+          "market_cap",
+          "pe",
+          "ps",
+          "earnings_yield",
+          "fcf_yield",
+          "book_to_market",
+          "ev",
+          "ev_revenue"
+        ],
+        "unrelated_valid": {
+          "assets": 500.0,
+          "cash_and_equivalents": 50.0,
+          "total_debt": 100.0
+        },
+        "evidence_ids": {
+          "REV": "EV-4963a5023db1574c84ecc5ed",
+          "GP": "EV-700fbdc94d3e572c89ab33e8",
+          "OI": "EV-b745dfc121ad5345b568e94a",
+          "NI": "EV-2439e046e9ef52f19993a648",
+          "OCF": "EV-db5e5e2ae3645ae49b362c45",
+          "CAPEX": "EV-a8ff07e6f4c8531ca5016d6e",
+          "ASSETS": "EV-771e5435e15450ba82617fad",
+          "LIAB": "EV-28e6423bdc955af19e7c8f15",
+          "EQUITY": "EV-9d6f745935fa562cb23ac62a",
+          "DEBT": "EV-968cbdbd5e455125903d558a",
+          "CASH": "EV-4bbdd664429d5feb9a663898",
+          "SH1": "EV-606d03c2d50d522dab5b2474",
+          "SH2": "EV-78f77f1db6dd5cb1b7af7eb8"
+        },
+        "availability_counts": {
+          "records": 13,
+          "facts": 11,
+          "contradictions": 1,
+          "excluded_not_yet_available": 0,
+          "excluded_unknown_availability": 0
+        }
+      }
+    },
+    "revenue_conflict_market": {
+      "period_start": "2023-09-29",
+      "period_end": "2024-09-28",
+      "fiscal_year": 2024,
+      "fiscal_period": "FY",
+      "market": {
+        "ticker": "SYN",
+        "price": "10",
+        "session_date": "2024-08-30"
+      },
+      "debt_support": [
+        {
+          "taxonomy": "us-gaap",
+          "element": "DebtLongtermAndShorttermCombinedAmount",
+          "accession": "A1",
+          "period_end": "2024-09-28",
+          "decision": "reported_total",
+          "components": [],
+          "accounting_support": "Synthetic fixture declares the reported total.",
+          "fixture_document": "fixtures/evidence_conflict/cases.json"
+        }
+      ],
+      "records": [
+        {
+          "key": "REV",
+          "concept": "revenue",
+          "value": "100",
+          "source_concept": "Revenues",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "GP",
+          "concept": "gross_profit",
+          "value": "40",
+          "source_concept": "GrossProfit",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "OI",
+          "concept": "operating_income",
+          "value": "20",
+          "source_concept": "OperatingIncomeLoss",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "NI",
+          "concept": "net_income",
+          "value": "10",
+          "source_concept": "NetIncomeLoss",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "OCF",
+          "concept": "operating_cash_flow",
+          "value": "15",
+          "source_concept": "NetCashProvidedByUsedInOperatingActivities",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "CAPEX",
+          "concept": "capex",
+          "value": "5",
+          "source_concept": "PaymentsToAcquirePropertyPlantAndEquipment",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "ASSETS",
+          "concept": "assets",
+          "value": "500",
+          "source_concept": "Assets",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "LIAB",
+          "concept": "liabilities",
+          "value": "200",
+          "source_concept": "Liabilities",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "EQUITY",
+          "concept": "equity",
+          "value": "300",
+          "source_concept": "StockholdersEquity",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "DEBT",
+          "concept": "reported_total_debt",
+          "value": "100",
+          "source_concept": "DebtLongtermAndShorttermCombinedAmount",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "CASH",
+          "concept": "cash_and_equivalents",
+          "value": "50",
+          "source_concept": "CashAndCashEquivalentsAtCarryingValue",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "SHARES",
+          "concept": "shares_outstanding",
+          "value": "10",
+          "unit": "shares",
+          "source_concept": "CommonStockSharesOutstanding",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "REV2",
+          "concept": "revenue",
+          "value": "90",
+          "source_concept": "Revenues",
+          "accession_number": "A2",
+          "form_type": "10-K",
+          "filed_date": "2024-08-15",
+          "availability_time": "2024-08-15T20:31:44Z",
+          "revision_kind": "original"
+        }
+      ],
+      "expected": {
+        "evidence_ids": {
+          "REV": "EV-4963a5023db1574c84ecc5ed",
+          "GP": "EV-700fbdc94d3e572c89ab33e8",
+          "OI": "EV-b745dfc121ad5345b568e94a",
+          "NI": "EV-2439e046e9ef52f19993a648",
+          "OCF": "EV-db5e5e2ae3645ae49b362c45",
+          "CAPEX": "EV-a8ff07e6f4c8531ca5016d6e",
+          "ASSETS": "EV-771e5435e15450ba82617fad",
+          "LIAB": "EV-28e6423bdc955af19e7c8f15",
+          "EQUITY": "EV-9d6f745935fa562cb23ac62a",
+          "DEBT": "EV-968cbdbd5e455125903d558a",
+          "CASH": "EV-4bbdd664429d5feb9a663898",
+          "SHARES": "EV-606d03c2d50d522dab5b2474",
+          "REV2": "EV-4aeb384b38a0579f807c9d1b"
+        },
+        "availability_counts": {
+          "records": 13,
+          "facts": 11,
+          "contradictions": 1,
+          "excluded_not_yet_available": 0,
+          "excluded_unknown_availability": 0
+        },
+        "edges": [],
+        "conflict_concept": "revenue",
+        "reason_codes": [
+          "conflicting"
+        ],
+        "conflict_kind": "cross_filing",
+        "selected": null,
+        "values": [
+          "100",
+          "90"
+        ],
+        "candidate_accessions": [
+          "A1",
+          "A2"
+        ],
+        "missing_keys": [
+          "revenue",
+          "gross_margin",
+          "operating_margin",
+          "net_margin",
+          "revenue_growth",
+          "ps",
+          "ev_revenue"
+        ]
+      }
+    },
+    "net_income_conflict_market": {
+      "period_start": "2023-09-29",
+      "period_end": "2024-09-28",
+      "fiscal_year": 2024,
+      "fiscal_period": "FY",
+      "market": {
+        "ticker": "SYN",
+        "price": "10",
+        "session_date": "2024-08-30"
+      },
+      "debt_support": [
+        {
+          "taxonomy": "us-gaap",
+          "element": "DebtLongtermAndShorttermCombinedAmount",
+          "accession": "A1",
+          "period_end": "2024-09-28",
+          "decision": "reported_total",
+          "components": [],
+          "accounting_support": "Synthetic fixture declares the reported total.",
+          "fixture_document": "fixtures/evidence_conflict/cases.json"
+        }
+      ],
+      "records": [
+        {
+          "key": "REV",
+          "concept": "revenue",
+          "value": "100",
+          "source_concept": "Revenues",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "GP",
+          "concept": "gross_profit",
+          "value": "40",
+          "source_concept": "GrossProfit",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "OI",
+          "concept": "operating_income",
+          "value": "20",
+          "source_concept": "OperatingIncomeLoss",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "NI",
+          "concept": "net_income",
+          "value": "10",
+          "source_concept": "NetIncomeLoss",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "OCF",
+          "concept": "operating_cash_flow",
+          "value": "15",
+          "source_concept": "NetCashProvidedByUsedInOperatingActivities",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "CAPEX",
+          "concept": "capex",
+          "value": "5",
+          "source_concept": "PaymentsToAcquirePropertyPlantAndEquipment",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "ASSETS",
+          "concept": "assets",
+          "value": "500",
+          "source_concept": "Assets",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "LIAB",
+          "concept": "liabilities",
+          "value": "200",
+          "source_concept": "Liabilities",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "EQUITY",
+          "concept": "equity",
+          "value": "300",
+          "source_concept": "StockholdersEquity",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "DEBT",
+          "concept": "reported_total_debt",
+          "value": "100",
+          "source_concept": "DebtLongtermAndShorttermCombinedAmount",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "CASH",
+          "concept": "cash_and_equivalents",
+          "value": "50",
+          "source_concept": "CashAndCashEquivalentsAtCarryingValue",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "SHARES",
+          "concept": "shares_outstanding",
+          "value": "10",
+          "unit": "shares",
+          "source_concept": "CommonStockSharesOutstanding",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "NI2",
+          "concept": "net_income",
+          "value": "12",
+          "source_concept": "NetIncomeLoss",
+          "accession_number": "A2",
+          "form_type": "10-K",
+          "filed_date": "2024-08-15",
+          "availability_time": "2024-08-15T20:31:44Z",
+          "revision_kind": "original"
+        }
+      ],
+      "expected": {
+        "evidence_ids": {
+          "REV": "EV-4963a5023db1574c84ecc5ed",
+          "GP": "EV-700fbdc94d3e572c89ab33e8",
+          "OI": "EV-b745dfc121ad5345b568e94a",
+          "NI": "EV-2439e046e9ef52f19993a648",
+          "OCF": "EV-db5e5e2ae3645ae49b362c45",
+          "CAPEX": "EV-a8ff07e6f4c8531ca5016d6e",
+          "ASSETS": "EV-771e5435e15450ba82617fad",
+          "LIAB": "EV-28e6423bdc955af19e7c8f15",
+          "EQUITY": "EV-9d6f745935fa562cb23ac62a",
+          "DEBT": "EV-968cbdbd5e455125903d558a",
+          "CASH": "EV-4bbdd664429d5feb9a663898",
+          "SHARES": "EV-606d03c2d50d522dab5b2474",
+          "NI2": "EV-0bb1ef911dcc5bfbb5d1595e"
+        },
+        "availability_counts": {
+          "records": 13,
+          "facts": 11,
+          "contradictions": 1,
+          "excluded_not_yet_available": 0,
+          "excluded_unknown_availability": 0
+        },
+        "edges": [],
+        "conflict_concept": "net_income",
+        "reason_codes": [
+          "conflicting"
+        ],
+        "conflict_kind": "cross_filing",
+        "selected": null,
+        "values": [
+          "10",
+          "12"
+        ],
+        "candidate_accessions": [
+          "A1",
+          "A2"
+        ],
+        "missing_keys": [
+          "net_income",
+          "net_margin",
+          "roe",
+          "pe",
+          "earnings_yield"
+        ]
+      }
+    },
+    "equity_conflict_market": {
+      "period_start": "2023-09-29",
+      "period_end": "2024-09-28",
+      "fiscal_year": 2024,
+      "fiscal_period": "FY",
+      "market": {
+        "ticker": "SYN",
+        "price": "10",
+        "session_date": "2024-08-30"
+      },
+      "debt_support": [
+        {
+          "taxonomy": "us-gaap",
+          "element": "DebtLongtermAndShorttermCombinedAmount",
+          "accession": "A1",
+          "period_end": "2024-09-28",
+          "decision": "reported_total",
+          "components": [],
+          "accounting_support": "Synthetic fixture declares the reported total.",
+          "fixture_document": "fixtures/evidence_conflict/cases.json"
+        }
+      ],
+      "records": [
+        {
+          "key": "REV",
+          "concept": "revenue",
+          "value": "100",
+          "source_concept": "Revenues",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "GP",
+          "concept": "gross_profit",
+          "value": "40",
+          "source_concept": "GrossProfit",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "OI",
+          "concept": "operating_income",
+          "value": "20",
+          "source_concept": "OperatingIncomeLoss",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "NI",
+          "concept": "net_income",
+          "value": "10",
+          "source_concept": "NetIncomeLoss",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "OCF",
+          "concept": "operating_cash_flow",
+          "value": "15",
+          "source_concept": "NetCashProvidedByUsedInOperatingActivities",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "CAPEX",
+          "concept": "capex",
+          "value": "5",
+          "source_concept": "PaymentsToAcquirePropertyPlantAndEquipment",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "ASSETS",
+          "concept": "assets",
+          "value": "500",
+          "source_concept": "Assets",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "LIAB",
+          "concept": "liabilities",
+          "value": "200",
+          "source_concept": "Liabilities",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "EQUITY",
+          "concept": "equity",
+          "value": "300",
+          "source_concept": "StockholdersEquity",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "DEBT",
+          "concept": "reported_total_debt",
+          "value": "100",
+          "source_concept": "DebtLongtermAndShorttermCombinedAmount",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "CASH",
+          "concept": "cash_and_equivalents",
+          "value": "50",
+          "source_concept": "CashAndCashEquivalentsAtCarryingValue",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "SHARES",
+          "concept": "shares_outstanding",
+          "value": "10",
+          "unit": "shares",
+          "source_concept": "CommonStockSharesOutstanding",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "EQ2",
+          "concept": "equity",
+          "value": "320",
+          "source_concept": "StockholdersEquity",
+          "accession_number": "A2",
+          "form_type": "10-K",
+          "filed_date": "2024-08-15",
+          "availability_time": "2024-08-15T20:31:44Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        }
+      ],
+      "expected": {
+        "evidence_ids": {
+          "REV": "EV-4963a5023db1574c84ecc5ed",
+          "GP": "EV-700fbdc94d3e572c89ab33e8",
+          "OI": "EV-b745dfc121ad5345b568e94a",
+          "NI": "EV-2439e046e9ef52f19993a648",
+          "OCF": "EV-db5e5e2ae3645ae49b362c45",
+          "CAPEX": "EV-a8ff07e6f4c8531ca5016d6e",
+          "ASSETS": "EV-771e5435e15450ba82617fad",
+          "LIAB": "EV-28e6423bdc955af19e7c8f15",
+          "EQUITY": "EV-9d6f745935fa562cb23ac62a",
+          "DEBT": "EV-968cbdbd5e455125903d558a",
+          "CASH": "EV-4bbdd664429d5feb9a663898",
+          "SHARES": "EV-606d03c2d50d522dab5b2474",
+          "EQ2": "EV-70ea8f89cc1851c293ecd514"
+        },
+        "availability_counts": {
+          "records": 13,
+          "facts": 11,
+          "contradictions": 1,
+          "excluded_not_yet_available": 0,
+          "excluded_unknown_availability": 0
+        },
+        "edges": [],
+        "conflict_concept": "equity",
+        "reason_codes": [
+          "conflicting"
+        ],
+        "conflict_kind": "cross_filing",
+        "selected": null,
+        "values": [
+          "300",
+          "320"
+        ],
+        "candidate_accessions": [
+          "A1",
+          "A2"
+        ],
+        "missing_keys": [
+          "equity",
+          "roe",
+          "book_to_market"
+        ]
+      }
+    },
+    "ocf_conflict_market": {
+      "period_start": "2023-09-29",
+      "period_end": "2024-09-28",
+      "fiscal_year": 2024,
+      "fiscal_period": "FY",
+      "market": {
+        "ticker": "SYN",
+        "price": "10",
+        "session_date": "2024-08-30"
+      },
+      "debt_support": [
+        {
+          "taxonomy": "us-gaap",
+          "element": "DebtLongtermAndShorttermCombinedAmount",
+          "accession": "A1",
+          "period_end": "2024-09-28",
+          "decision": "reported_total",
+          "components": [],
+          "accounting_support": "Synthetic fixture declares the reported total.",
+          "fixture_document": "fixtures/evidence_conflict/cases.json"
+        }
+      ],
+      "records": [
+        {
+          "key": "REV",
+          "concept": "revenue",
+          "value": "100",
+          "source_concept": "Revenues",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "GP",
+          "concept": "gross_profit",
+          "value": "40",
+          "source_concept": "GrossProfit",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "OI",
+          "concept": "operating_income",
+          "value": "20",
+          "source_concept": "OperatingIncomeLoss",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "NI",
+          "concept": "net_income",
+          "value": "10",
+          "source_concept": "NetIncomeLoss",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "OCF",
+          "concept": "operating_cash_flow",
+          "value": "15",
+          "source_concept": "NetCashProvidedByUsedInOperatingActivities",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "CAPEX",
+          "concept": "capex",
+          "value": "5",
+          "source_concept": "PaymentsToAcquirePropertyPlantAndEquipment",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "ASSETS",
+          "concept": "assets",
+          "value": "500",
+          "source_concept": "Assets",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "LIAB",
+          "concept": "liabilities",
+          "value": "200",
+          "source_concept": "Liabilities",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "EQUITY",
+          "concept": "equity",
+          "value": "300",
+          "source_concept": "StockholdersEquity",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "DEBT",
+          "concept": "reported_total_debt",
+          "value": "100",
+          "source_concept": "DebtLongtermAndShorttermCombinedAmount",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "CASH",
+          "concept": "cash_and_equivalents",
+          "value": "50",
+          "source_concept": "CashAndCashEquivalentsAtCarryingValue",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "SHARES",
+          "concept": "shares_outstanding",
+          "value": "10",
+          "unit": "shares",
+          "source_concept": "CommonStockSharesOutstanding",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "OCF2",
+          "concept": "operating_cash_flow",
+          "value": "14",
+          "source_concept": "NetCashProvidedByUsedInOperatingActivities",
+          "accession_number": "A2",
+          "form_type": "10-K",
+          "filed_date": "2024-08-15",
+          "availability_time": "2024-08-15T20:31:44Z",
+          "revision_kind": "original"
+        }
+      ],
+      "expected": {
+        "evidence_ids": {
+          "REV": "EV-4963a5023db1574c84ecc5ed",
+          "GP": "EV-700fbdc94d3e572c89ab33e8",
+          "OI": "EV-b745dfc121ad5345b568e94a",
+          "NI": "EV-2439e046e9ef52f19993a648",
+          "OCF": "EV-db5e5e2ae3645ae49b362c45",
+          "CAPEX": "EV-a8ff07e6f4c8531ca5016d6e",
+          "ASSETS": "EV-771e5435e15450ba82617fad",
+          "LIAB": "EV-28e6423bdc955af19e7c8f15",
+          "EQUITY": "EV-9d6f745935fa562cb23ac62a",
+          "DEBT": "EV-968cbdbd5e455125903d558a",
+          "CASH": "EV-4bbdd664429d5feb9a663898",
+          "SHARES": "EV-606d03c2d50d522dab5b2474",
+          "OCF2": "EV-fb2f869befd453adbf5cc9e7"
+        },
+        "availability_counts": {
+          "records": 13,
+          "facts": 11,
+          "contradictions": 1,
+          "excluded_not_yet_available": 0,
+          "excluded_unknown_availability": 0
+        },
+        "edges": [],
+        "conflict_concept": "operating_cash_flow",
+        "reason_codes": [
+          "conflicting"
+        ],
+        "conflict_kind": "cross_filing",
+        "selected": null,
+        "values": [
+          "14",
+          "15"
+        ],
+        "candidate_accessions": [
+          "A1",
+          "A2"
+        ],
+        "missing_keys": [
+          "free_cash_flow",
+          "fcf_yield",
+          "operating_cash_flow"
+        ]
+      }
+    },
+    "capex_conflict_market": {
+      "period_start": "2023-09-29",
+      "period_end": "2024-09-28",
+      "fiscal_year": 2024,
+      "fiscal_period": "FY",
+      "market": {
+        "ticker": "SYN",
+        "price": "10",
+        "session_date": "2024-08-30"
+      },
+      "debt_support": [
+        {
+          "taxonomy": "us-gaap",
+          "element": "DebtLongtermAndShorttermCombinedAmount",
+          "accession": "A1",
+          "period_end": "2024-09-28",
+          "decision": "reported_total",
+          "components": [],
+          "accounting_support": "Synthetic fixture declares the reported total.",
+          "fixture_document": "fixtures/evidence_conflict/cases.json"
+        }
+      ],
+      "records": [
+        {
+          "key": "REV",
+          "concept": "revenue",
+          "value": "100",
+          "source_concept": "Revenues",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "GP",
+          "concept": "gross_profit",
+          "value": "40",
+          "source_concept": "GrossProfit",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "OI",
+          "concept": "operating_income",
+          "value": "20",
+          "source_concept": "OperatingIncomeLoss",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "NI",
+          "concept": "net_income",
+          "value": "10",
+          "source_concept": "NetIncomeLoss",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "OCF",
+          "concept": "operating_cash_flow",
+          "value": "15",
+          "source_concept": "NetCashProvidedByUsedInOperatingActivities",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "CAPEX",
+          "concept": "capex",
+          "value": "5",
+          "source_concept": "PaymentsToAcquirePropertyPlantAndEquipment",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "ASSETS",
+          "concept": "assets",
+          "value": "500",
+          "source_concept": "Assets",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "LIAB",
+          "concept": "liabilities",
+          "value": "200",
+          "source_concept": "Liabilities",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "EQUITY",
+          "concept": "equity",
+          "value": "300",
+          "source_concept": "StockholdersEquity",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "DEBT",
+          "concept": "reported_total_debt",
+          "value": "100",
+          "source_concept": "DebtLongtermAndShorttermCombinedAmount",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "CASH",
+          "concept": "cash_and_equivalents",
+          "value": "50",
+          "source_concept": "CashAndCashEquivalentsAtCarryingValue",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "SHARES",
+          "concept": "shares_outstanding",
+          "value": "10",
+          "unit": "shares",
+          "source_concept": "CommonStockSharesOutstanding",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "CAPEX2",
+          "concept": "capex",
+          "value": "6",
+          "source_concept": "PaymentsToAcquirePropertyPlantAndEquipment",
+          "accession_number": "A2",
+          "form_type": "10-K",
+          "filed_date": "2024-08-15",
+          "availability_time": "2024-08-15T20:31:44Z",
+          "revision_kind": "original"
+        }
+      ],
+      "expected": {
+        "evidence_ids": {
+          "REV": "EV-4963a5023db1574c84ecc5ed",
+          "GP": "EV-700fbdc94d3e572c89ab33e8",
+          "OI": "EV-b745dfc121ad5345b568e94a",
+          "NI": "EV-2439e046e9ef52f19993a648",
+          "OCF": "EV-db5e5e2ae3645ae49b362c45",
+          "CAPEX": "EV-a8ff07e6f4c8531ca5016d6e",
+          "ASSETS": "EV-771e5435e15450ba82617fad",
+          "LIAB": "EV-28e6423bdc955af19e7c8f15",
+          "EQUITY": "EV-9d6f745935fa562cb23ac62a",
+          "DEBT": "EV-968cbdbd5e455125903d558a",
+          "CASH": "EV-4bbdd664429d5feb9a663898",
+          "SHARES": "EV-606d03c2d50d522dab5b2474",
+          "CAPEX2": "EV-c154f72ae96c52f4b93f232b"
+        },
+        "availability_counts": {
+          "records": 13,
+          "facts": 11,
+          "contradictions": 1,
+          "excluded_not_yet_available": 0,
+          "excluded_unknown_availability": 0
+        },
+        "edges": [],
+        "conflict_concept": "capex",
+        "reason_codes": [
+          "conflicting"
+        ],
+        "conflict_kind": "cross_filing",
+        "selected": null,
+        "values": [
+          "5",
+          "6"
+        ],
+        "candidate_accessions": [
+          "A1",
+          "A2"
+        ],
+        "missing_keys": [
+          "free_cash_flow",
+          "fcf_yield",
+          "capex"
+        ]
+      }
+    },
+    "multi_conflict_precedence": {
+      "period_start": "2023-09-29",
+      "period_end": "2024-09-28",
+      "fiscal_year": 2024,
+      "fiscal_period": "FY",
+      "market": {
+        "ticker": "SYN",
+        "price": "10",
+        "session_date": "2024-08-30"
+      },
+      "debt_support": [
+        {
+          "taxonomy": "us-gaap",
+          "element": "DebtLongtermAndShorttermCombinedAmount",
+          "accession": "A1",
+          "period_end": "2024-09-28",
+          "decision": "reported_total",
+          "components": [],
+          "accounting_support": "Synthetic fixture declares the reported total.",
+          "fixture_document": "fixtures/evidence_conflict/cases.json"
+        }
+      ],
+      "records": [
+        {
+          "key": "REV",
+          "concept": "revenue",
+          "value": "100",
+          "source_concept": "Revenues",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "GP",
+          "concept": "gross_profit",
+          "value": "40",
+          "source_concept": "GrossProfit",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "OI",
+          "concept": "operating_income",
+          "value": "20",
+          "source_concept": "OperatingIncomeLoss",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "NI",
+          "concept": "net_income",
+          "value": "10",
+          "source_concept": "NetIncomeLoss",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "OCF",
+          "concept": "operating_cash_flow",
+          "value": "15",
+          "source_concept": "NetCashProvidedByUsedInOperatingActivities",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "CAPEX",
+          "concept": "capex",
+          "value": "5",
+          "source_concept": "PaymentsToAcquirePropertyPlantAndEquipment",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original"
+        },
+        {
+          "key": "ASSETS",
+          "concept": "assets",
+          "value": "500",
+          "source_concept": "Assets",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "LIAB",
+          "concept": "liabilities",
+          "value": "200",
+          "source_concept": "Liabilities",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "EQUITY",
+          "concept": "equity",
+          "value": "300",
+          "source_concept": "StockholdersEquity",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "DEBT",
+          "concept": "reported_total_debt",
+          "value": "100",
+          "source_concept": "DebtLongtermAndShorttermCombinedAmount",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "CASH",
+          "concept": "cash_and_equivalents",
+          "value": "50",
+          "source_concept": "CashAndCashEquivalentsAtCarryingValue",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "SHARES",
+          "concept": "shares_outstanding",
+          "value": "10",
+          "unit": "shares",
+          "source_concept": "CommonStockSharesOutstanding",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "SH2",
+          "concept": "shares_outstanding",
+          "value": "12",
+          "source_concept": "CommonStockSharesOutstanding",
+          "accession_number": "A2",
+          "form_type": "10-K",
+          "filed_date": "2024-08-15",
+          "availability_time": "2024-08-15T20:31:44Z",
+          "revision_kind": "original",
+          "unit": "shares",
+          "period_start": null,
+          "period_end": "2024-09-28",
+          "fiscal_year": 2024,
+          "fiscal_period": "FY",
+          "period_type": "instant"
+        },
+        {
+          "key": "NI2",
+          "concept": "net_income",
+          "value": "12",
+          "source_concept": "NetIncomeLoss",
+          "accession_number": "A3",
+          "form_type": "10-Q/A",
+          "filed_date": "2024-08-15",
+          "availability_time": "2024-08-15T20:31:44Z",
+          "revision_kind": "amendment"
+        }
+      ],
+      "expected": {
+        "evidence_ids": {
+          "REV": "EV-4963a5023db1574c84ecc5ed",
+          "GP": "EV-700fbdc94d3e572c89ab33e8",
+          "OI": "EV-b745dfc121ad5345b568e94a",
+          "NI": "EV-2439e046e9ef52f19993a648",
+          "OCF": "EV-db5e5e2ae3645ae49b362c45",
+          "CAPEX": "EV-a8ff07e6f4c8531ca5016d6e",
+          "ASSETS": "EV-771e5435e15450ba82617fad",
+          "LIAB": "EV-28e6423bdc955af19e7c8f15",
+          "EQUITY": "EV-9d6f745935fa562cb23ac62a",
+          "DEBT": "EV-968cbdbd5e455125903d558a",
+          "CASH": "EV-4bbdd664429d5feb9a663898",
+          "SHARES": "EV-606d03c2d50d522dab5b2474",
+          "SH2": "EV-78f77f1db6dd5cb1b7af7eb8",
+          "NI2": "EV-0a66d6b98a295aca8c53c73a"
+        },
+        "availability_counts": {
+          "records": 14,
+          "facts": 10,
+          "contradictions": 2,
+          "excluded_not_yet_available": 0,
+          "excluded_unknown_availability": 0
+        },
+        "edges": [],
+        "reason_codes": [
+          "conflicting"
+        ],
+        "conflict_kind": "unresolved_revision",
+        "conflict_kinds": {
+          "net_income": "unresolved_revision",
+          "shares_outstanding": "cross_filing"
+        },
+        "selected": null,
+        "values": [
+          "10",
+          "12"
+        ],
+        "candidate_accessions": [
+          "A1",
+          "A2",
+          "A3"
+        ],
+        "missing_keys": [
+          "net_income",
+          "net_margin",
+          "roe",
+          "market_cap",
+          "pe",
+          "ps",
+          "earnings_yield",
+          "fcf_yield",
+          "book_to_market",
+          "ev",
+          "ev_revenue",
+          "shares_outstanding"
+        ]
+      }
+    },
+    "same_filing_conflict": {
+      "records": [
+        {
+          "key": "A1",
+          "value": "100",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "quality": "suspect"
+        },
+        {
+          "key": "A2",
+          "value": "90",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "quality": "suspect"
+        }
+      ],
+      "expected": {
+        "edges": [],
+        "reason_codes": [
+          "conflicting"
+        ],
+        "conflict_kind": "same_filing",
+        "selected": null,
+        "values": [
+          "100",
+          "90"
+        ],
+        "candidate_accessions": [
+          "A1",
+          "A1"
+        ],
+        "as_of": "2024-06-01T00:00:00Z",
+        "evidence_ids": {
+          "A1": "EV-abb4b520502a556e93012ce6",
+          "A2": "EV-6eedc3d101d15db2856bb8ec"
+        },
+        "availability_counts": {
+          "records": 2,
+          "facts": 0,
+          "contradictions": 1,
+          "excluded_not_yet_available": 0,
+          "excluded_unknown_availability": 0
+        }
+      }
+    }
+  }
+}

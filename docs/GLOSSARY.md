@@ -172,30 +172,38 @@ The manifest pins `scale = 6` and the raw text `34,229`; the verifier recomputes
 
 ## Restatement
 
-**Definition.** A restatement is a later filing reporting a different value for the same
-concept and period as an earlier filing. Atlas does **not** overwrite the original: it
-keeps both records, marks the later one with `revision_kind = restatement` (or
-`amendment`) and increments `revision_count`, and records which fact it superseded.
+**Definition.** An evidenced restatement or amendment is a later filing that reports a
+different value for the same concept and period as an earlier filing **and** carries an
+explicit revision relation and target link to that earlier assertion (`record.supersedes`
+or `filing.amends_accession`). Atlas does **not** overwrite the original: it keeps both
+records and retains the predecessor in `superseded_assertions`/`supersessions`. A later
+filing with a different value but no evidenced target link is a **conflict**, not a
+restatement: both values remain candidates, `selected` is null, and form `/A` alone is
+filing-level evidence only.
 
 **Why it matters.** A citation made in June must still resolve in September. By keeping
 both records addressable, Atlas can answer "as originally reported" (query the earlier
-instant) or "as restated" (query the later instant) without knowing the accession
-number in advance.
+instant) or show the evidenced revision and its predecessor (after the later instant)
+without knowing the accession number in advance; an unlinked disagreement is refused
+instead of silently choosing one value.
 
-**Synthetic example.** From `docs/examples/POINT_IN_TIME.md`:
+**Synthetic example.** From `docs/examples/POINT_IN_TIME.md`, where the later record
+explicitly targets the original (`supersedes` / `amends_accession`):
 
 ```mermaid
 flowchart LR
   O["Original 10-Q\n100,000,000 USD\naccession 0009999901-24-000004\navailable 2024-05-01T16:05:12Z\nrevision_kind = original"]
-  A["Amendment 10-Q/A\n92,000,000 USD\naccession 0009999901-24-000031\navailable 2024-08-14T16:02:00Z\nrevision_kind = restatement, count = 2"]
-  O -->|supersedes| A
+  A["Amendment 10-Q/A\n92,000,000 USD\naccession 0009999901-24-000031\navailable 2024-08-14T16:02:00Z\nrevision_kind = restatement, explicit target link, count = 2"]
+  O -->|explicit target link| A
   Q1["Query as of 2024-06-03"] --> O
   Q2["Query as of 2024-09-03"] --> A
 ```
 
 Both rows describe `2024-01-01..2024-03-31`. The first query returns
 `excluded_not_yet_available = 1` to signal that a record existed but was not yet
-knowable. The later row carries a `multiple_versions` quality flag.
+knowable. Without the explicit target link the same `/A` form would create no edge: the
+later query would report a `conflicting`/`unresolved_revision` conflict with both
+candidates and no selected value.
 
 **See also:** accession number, availability, `docs/USER_GUIDE.md`.
 

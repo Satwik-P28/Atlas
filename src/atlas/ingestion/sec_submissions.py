@@ -36,6 +36,7 @@ class FilingInfo:
     period_of_report: str | None = None
     primary_document: str | None = None
     is_amendment: bool = False
+    amends_accession: str | None = None
     is_xbrl: bool = False
     is_inline_xbrl: bool = False
 
@@ -49,6 +50,7 @@ class FilingInfo:
             "period_of_report": self.period_of_report,
             "primary_document": self.primary_document,
             "is_amendment": self.is_amendment,
+            "amends_accession": self.amends_accession,
             "is_xbrl": self.is_xbrl,
             "is_inline_xbrl": self.is_inline_xbrl,
         }
@@ -94,6 +96,8 @@ def filing_from_record(
                 )
     form = str(record.get("form") or "")
     report_date = record.get("reportDate") or record.get("report_date")
+    amends_raw = record.get("amendsAccession") or record.get("amends_accession")
+    amends_accession = str(amends_raw).strip() if amends_raw else None
     return FilingInfo(
         accession_number=str(accession),
         cik=cik,
@@ -103,6 +107,7 @@ def filing_from_record(
         period_of_report=iso_date(report_date) if report_date else None,
         primary_document=(record.get("primaryDocument") or record.get("primary_document")),
         is_amendment=form.strip().upper().endswith("/A"),
+        amends_accession=amends_accession,
         is_xbrl=bool(record.get("isXBRL")) if record.get("isXBRL") is not None else False,
         is_inline_xbrl=bool(record.get("isInlineXBRL")) if record.get("isInlineXBRL") is not None else False,
     )
@@ -223,7 +228,9 @@ class FilingRepository:
                 "ON CONFLICT(accession_number) DO UPDATE SET form_type=excluded.form_type, "
                 "filed_date=excluded.filed_date, acceptance_datetime=excluded.acceptance_datetime, "
                 "period_of_report=excluded.period_of_report, primary_document=excluded.primary_document, "
-                "is_amendment=excluded.is_amendment, issuer_id=COALESCE(excluded.issuer_id, filing.issuer_id), "
+                "is_amendment=excluded.is_amendment, "
+                "amends_accession=COALESCE(excluded.amends_accession, filing.amends_accession), "
+                "issuer_id=COALESCE(excluded.issuer_id, filing.issuer_id), "
                 "doc_id=COALESCE(excluded.doc_id, filing.doc_id)",
                 (
                     identifier,
@@ -236,7 +243,7 @@ class FilingRepository:
                     filing.period_of_report,
                     filing.primary_document,
                     int(filing.is_amendment),
-                    None,
+                    filing.amends_accession,
                     int(filing.is_xbrl),
                     int(filing.is_inline_xbrl),
                     doc_id,
@@ -271,7 +278,7 @@ class FilingRepository:
         """
         rows = self.db.query(
             "SELECT accession_number, cik, form_type, filed_date, acceptance_datetime, period_of_report, "
-            "primary_document, is_amendment, is_xbrl, is_inline_xbrl FROM filing WHERE cik = ?",
+            "primary_document, is_amendment, amends_accession, is_xbrl, is_inline_xbrl FROM filing WHERE cik = ?",
             (normalize_cik(cik),),
         )
         return {
@@ -284,6 +291,7 @@ class FilingRepository:
                 period_of_report=row["period_of_report"],
                 primary_document=row["primary_document"],
                 is_amendment=bool(row["is_amendment"]),
+                amends_accession=row["amends_accession"],
                 is_xbrl=bool(row["is_xbrl"]),
                 is_inline_xbrl=bool(row["is_inline_xbrl"]),
             )

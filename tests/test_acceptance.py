@@ -86,16 +86,25 @@ def test_acceptance_b_historical_reconstruction(db):
     before = kernel.as_of(issuer, "2024-06-01T00:00:00Z", concepts=["revenue"])
     after = kernel.as_of(issuer, "2024-09-01T00:00:00Z", concepts=["revenue"])
     before_usd = next(fact for fact in before.facts if fact.unit == "USD")
-    after_usd = next(fact for fact in after.facts if fact.unit == "USD")
     assert before_usd.value == "100000000"
     assert before_usd.accession_number == "0001999999-24-000004"
-    assert after_usd.value == "90000000"
-    assert after_usd.accession_number == "0001999999-24-000009"
+    # The /A fixture has no explicit supersession target link, so after its filing the
+    # two values are a conflict and no value is selected.
+    assert all(fact.unit != "USD" for fact in after.facts)
+    conflict = next(item for item in after.contradictions if item["unit"] == "USD")
+    assert conflict["reason_code"] == "conflicting"
+    assert conflict["conflict_kind"] == "unresolved_revision"
+    assert conflict["selected"] is None
+    assert set(conflict["values"]) == {"100000000", "90000000"}
+    assert {candidate["accession_number"] for candidate in conflict["candidates"]} == {
+        "0001999999-24-000004", "0001999999-24-000009"
+    }
     # No leakage: the amendment is not in the earlier result at all.
     assert all(fact.accession_number != "0001999999-24-000009" for fact in before.facts)
     assert before.excluded_not_yet_available >= 1
-    # Nothing was overwritten.
+    # Nothing was overwritten; both sides stay addressable.
     assert len(kernel.history(issuer, "revenue")) >= 2
+    assert after.supersessions == []
 
 
 # --------------------------------------------------------------------------- #

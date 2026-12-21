@@ -33,11 +33,11 @@ result = kernel.as_of(
 | Field | Meaning |
 |---|---|
 | `facts[]` | selected versions with value, unit, period, `evidence_id`, source element, accession, availability, derivation kind/rule |
-| `mode`, `policy` | time semantics and selection policy id (`atlas.select.point_in_time.v2`) |
+| `mode`, `policy` | time semantics and selection policy id (`atlas.select.point_in_time.v3`) |
 | `completeness` | `complete_for_query` / `partial: …` / `incomplete: …` |
 | `excluded_not_yet_available` | candidates that existed but were not available at `as_of` |
 | `excluded_unknown_availability` | candidates with unevidenced timing (excluded) |
-| `contradictions[]` | same instant, different values, with evidence ids |
+| `contradictions[]` | conflicting current tips, `selected=null`, with both candidates and provenance |
 | `truncated` | pagination signal |
 
 `result.to_dict()` is the stable JSON form (used by `atlas --json facts`).
@@ -197,7 +197,7 @@ Required properties for any such builder (enforced by the kernel, not by the bui
 | Contract | Value | Change policy |
 |---|---|---|
 | Schema version | `1` (`schema_migration` table) | append-only migrations; never edit a released migration |
-| Selection policy | `atlas.select.point_in_time.v2` | new id for any semantic change; old results remain interpretable |
+| Selection policy | `atlas.select.point_in_time.v3` | new id for any semantic change; old results remain interpretable |
 | Derivation rules | `atlas.derived.<concept>.v1` | new suffix for a changed formula |
 | Normalisation rules | `atlas.normalize.magnitude_outflow.v1` | id change required |
 | Internal ids | prefixed, deterministic | uuid5 namespace is part of the on-disk contract |

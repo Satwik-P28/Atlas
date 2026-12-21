@@ -198,6 +198,7 @@ class EvidenceRecord:
     accession_number: str | None = None
     form_type: str | None = None
     supersedes: str | None = None
+    amends_accession: str | None = None
     derivation_rule: str | None = None
     transformation_lineage: str | None = None
     limitations: str | None = None
@@ -280,6 +281,8 @@ class EvidenceRecord:
         source_concept: str | None = None,
         accession_number: str | None = None,
         form_type: str | None = None,
+        supersedes: str | None = None,
+        amends_accession: str | None = None,
         accepted_at: Any | None = None,
         filed_date: Any | None = None,
         raw_doc_id: str | None = None,
@@ -419,6 +422,8 @@ class EvidenceRecord:
             raw_doc_id=raw_doc_id,
             accession_number=accession_number,
             form_type=form_type,
+            supersedes=supersedes,
+            amends_accession=amends_accession,
             revision_kind=revision_kind_value,
             derivation_kind=derivation_kind_value,
             derivation_rule=derivation_rule,

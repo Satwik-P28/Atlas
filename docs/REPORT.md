@@ -131,10 +131,14 @@ Measured effect on Apple: filings 1,001 → **2,272**; facts with exact availabi
    excluded) and reported them as a coverage gap although it had selected them. Under
    ingestion-time semantics the observation time is the evidenced instant, so they are now
    knowable and counted once.
-2. Contradictions at identical availability were adjudicated by quality alone, which could
-   discard a correction that arrived with the same acceptance timestamp as the original.
-   Adjudication now prefers the revision-chain tip, then quality, then ingestion order, and
-   names the selected record in the contradiction report.
+2. (Historical note, superseded by ATL-WO-2.) Contradictions at identical availability
+   were adjudicated by quality alone, which could discard a correction that arrived with
+   the same acceptance timestamp as the original. The Phase 1.1 fix preferred the
+   revision-chain tip, then quality, then ingestion order, and named the selected record.
+   Under the current `atlas.select.point_in_time.v3` policy, chronology, quality and
+   ingestion order never create a supersession edge: a later or same-instant filing needs
+   a supported revision kind and an explicit evidenced target link. Disagreeing tips are
+   reported as a contradiction with no selected value.
 3. Selection ranking was implicit. Policy v2 states and tests it, and two independent
    implementations exist.
 
@@ -308,7 +312,7 @@ All eight ran successfully against the committed code and fixtures. Evidence is 
 | Synthetic market fixture closed above its high | Would have silently entered test data | Validator flagged it; fixture corrected | `test_invalid_ohlc_is_flagged` |
 | History archives parsed with the `recent` layout | Real archives yield zero filings while reporting success | Dedicated layout detection (`parallel_arrays` / `object_list`) and tests against four real issuers | `test_parse_real_archive_uses_top_level_parallel_arrays` |
 | `atlas_ingested` counted unknown-availability records twice | Duplicate facts and a false coverage gap | Treat ingestion time as the evidenced instant for unknown-availability records | `test_atlas_ingested_mode_includes_unknown_availability_exactly_once` |
-| Contradiction adjudication ignored the revision chain | A correction with the same acceptance timestamp could be discarded for an older value | Adjudicate by chain tip, then quality, then ingestion order; report the selection | `test_simultaneous_corrections_are_adjudicated_and_reported` |
+| Contradiction adjudication ignored the revision chain | A correction with the same acceptance timestamp could be discarded for an older value | Historical Phase 1.1 fix: adjudicate by chain tip, then quality, then ingestion order. Superseded by ATL-WO-2 policy v3: only explicit evidenced revision links supersede; otherwise report a conflict and select no value | `test_simultaneous_corrections_are_adjudicated_and_reported` |
 | Adjusted-only CSV raised "missing columns" | The real reason (refusing a derived price series) was hidden | Specific `NotSupportedError` before the generic column check | `test_adjusted_only_file_is_refused` |
 
 ---
