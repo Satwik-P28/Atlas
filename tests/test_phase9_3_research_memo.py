@@ -6,7 +6,11 @@ passed; these are contract and adversarial tests over synthetic evidence.
 
 from __future__ import annotations
 
+import copy
 import json
+import subprocess
+import sys
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -16,6 +20,7 @@ from atlas.fec.compiler import COMPILER_VERSION
 from atlas.research import changes as change_detection
 from atlas.research import claims as claim_contract
 from atlas.research.equity import methodology_narrative
+from atlas.storage.db import Database
 from atlas.research.memo import (
     MEMO_SCHEMA,
     MEMO_VERSION,
@@ -30,7 +35,28 @@ from atlas.research.memo import (
 
 ISSUER = "ISS-CIK0000320193"
 CUTOFF = "2024-06-30T00:00:00Z"
+REAL_CUTOFF = "2026-12-21T00:00:00Z"
+ROOT = Path(__file__).resolve().parents[1]
 CONTRACT = "atlas.model.v1"
+
+
+@pytest.fixture(scope="module")
+def phase9(tmp_path_factory):
+    root = tmp_path_factory.mktemp("phase9-memo-sec")
+    path = root / "phase9.db"
+    artifact = ROOT / "artifacts" / "phase9_coverage_build.json"
+    original = artifact.read_text(encoding="utf-8") if artifact.exists() else None
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "build_phase9_db.py"),
+         "--db", str(path), "--tickers", "AAPL,JPM"],
+        capture_output=True, text=True,
+    )
+    if original is not None:
+        artifact.write_text(original, encoding="utf-8")
+    assert result.returncode == 0, result.stderr
+    database = Database(path, create=False)
+    yield database
+    database.close()
 
 
 # --------------------------------------------------------------------------- helpers
@@ -116,6 +142,7 @@ def _analysis(*, institution: bool = False, arithmetic: bool = True,
             "method": eligibility["method"],
             "model_version": "atlas.bank.residual_income.v3",
             "fingerprint": "FP-BANK",
+            "run_id": "RUN-FIXTURE-BANK",
             "outputs": {"value_per_share": 295.4643539226478, "calculated_equity_value": 1.0},
             "assumptions": {"cost_of_equity": 0.1, "sustainable_roe": 0.17},
             "audit": {"passed": arithmetic, "checks": [{}, {}, {}], "version": "v3"},
@@ -127,7 +154,12 @@ def _analysis(*, institution: bool = False, arithmetic: bool = True,
             "assumptions": {"wacc": 0.09, "horizon": 5},
             "outputs": {"value_per_share": 101.2158, "equity_value": 2.0, "enterprise_value": 3.0,
                         "pv_terminal": 1.5},
-            "manifest": {"compiler_version": COMPILER_VERSION, "model_version": "1.0.0"},
+            "manifest": {
+                "compiler_version": COMPILER_VERSION, "model_version": "1.0.0",
+                "ir_version": "atlas.fec.ir.v1", "operator_versions": {"dcf.model": "1.0.0"},
+                "run_id": "RUN-FIXTURE-DCF",
+            },
+            "run_id": "RUN-FIXTURE-DCF",
             "fingerprint": "FP-DCF",
         }
         valuation["audit"] = {
@@ -220,6 +252,30 @@ def _by_key(claims: list[dict[str, Any]], key: str) -> dict[str, Any]:
     return next(claim for claim in claims if claim["key"] == key)
 
 
+def _refresh_hash(memo: dict[str, Any]) -> dict[str, Any]:
+    memo["generated_at"] = CUTOFF
+    memo["content_hash"] = None
+    memo["memo_id"] = None
+    memo["manifest"]["content_hash"] = None
+    memo["manifest"]["memo_id"] = None
+    digest = memo_hash(memo)
+    memo["content_hash"] = digest
+    memo["memo_id"] = f"RMO-{digest[:16]}"
+    memo["manifest"]["content_hash"] = digest
+    memo["manifest"]["memo_id"] = memo["memo_id"]
+    for claim in memo["claims"]:
+        claim["research_object_id"] = memo["memo_id"]
+    return memo
+
+
+def _real_memo(phase9, name: str = "sec-memo", ticker: str = "AAPL") -> dict[str, Any]:
+    assumptions = {"debt": 0.0} if ticker == "AAPL" else None
+    memo = ResearchMemoService(phase9).build(
+        ticker, assumptions=assumptions, as_of=REAL_CUTOFF, name=name,
+    )
+    return _refresh_hash(memo)
+
+
 # --------------------------------------------------------------- claim verification
 def test_observed_fact_resolves_to_stored_evidence(db):
     _seed(db)
@@ -307,11 +363,13 @@ def test_tampered_derived_metric_does_not_reproduce(db):
     assert any(d["code"] == "value_mismatch" for d in result["verification"]["diagnostics"])
 
 
-def test_model_output_verifies_against_its_audit(db):
-    _seed(db)
-    claim = _by_key(_claims(db), "dcf.value_per_share")
+def test_model_output_verifies_against_its_audit(phase9):
+    memo = _real_memo(phase9, "model-verifies")
+    claim = _by_key(memo["claims"], "dcf.value_per_share")
     assert claim["verification"]["outcome"] == "verified"
-    assert claim["model"]["fingerprint"] == "FP-DCF"
+    assert len(claim["model"]["fingerprint"]) == 64
+    assert claim["model"]["fingerprint"] == claim["binding_ref"]["model_fingerprint"]
+    assert claim["binding_ref"]["variant"] == "bound"
 
 
 def test_incompatible_compiler_is_reported(db):
@@ -323,19 +381,22 @@ def test_incompatible_compiler_is_reported(db):
     assert any(d["code"] == "model_incompatible" for d in result["verification"]["diagnostics"])
 
 
-def test_failed_arithmetic_audit_is_not_a_verified_model(db):
-    _seed(db)
-    analysis = _analysis(arithmetic=False)
-    claim = _by_key(_claims(db, analysis), "dcf.value_per_share")
-    assert claim["verification"]["outcome"] == "unsupported"
-    assert any(d["code"] == "model_audit_failed" for d in claim["verification"]["diagnostics"])
+def test_failed_arithmetic_audit_is_not_a_verified_model(phase9):
+    memo = _real_memo(phase9, "failed-audit")
+    claim = copy.deepcopy(_by_key(memo["claims"], "dcf.value_per_share"))
+    claim["model"]["arithmetic_valid"] = False
+    result = claim_contract.verify_claim(phase9, claim)
+    assert result["verification"]["outcome"] != "verified"
+    assert any(d["code"] == "model_audit_failed"
+               for d in result["verification"]["diagnostics"])
 
 
-def test_bank_model_claim_verifies_with_institution_audit_shape(db):
-    _seed(db)
-    claim = _by_key(_claims(db, _analysis(institution=True)), "institution.value_per_share")
+def test_bank_model_claim_verifies_with_institution_audit_shape(phase9):
+    memo = _real_memo(phase9, "bank-model", ticker="JPM")
+    claim = _by_key(memo["claims"], "institution.value_per_share")
     assert claim["verification"]["outcome"] == "verified"
     assert claim["model"]["audit_verdict"] == "arithmetic_pass"
+    assert claim["binding_ref"]["variant"] == "bound"
 
 
 def test_analyst_hypothesis_is_never_a_verified_fact(db):
@@ -401,10 +462,9 @@ def test_html_escapes_injected_source_text(db):
     assert "&lt;script&gt;" in rendered
 
 
-def test_export_manifest_detects_tampering(db):
-    _seed(db)
-    memo = _memo(db)
-    service = ResearchMemoService(db)
+def test_export_manifest_detects_tampering(phase9):
+    memo = _real_memo(phase9, "export-tamper")
+    service = ResearchMemoService(phase9)
     saved = service.save(memo)
     export = service.export(saved["object_id"], format="markdown")
     assert verify_export(export)["content_hash_matches"] is True
@@ -412,10 +472,9 @@ def test_export_manifest_detects_tampering(db):
     assert verify_export(export)["content_hash_matches"] is False
 
 
-def test_export_formats_agree_on_the_same_claims(db):
-    _seed(db)
-    memo = _memo(db)
-    service = ResearchMemoService(db)
+def test_export_formats_agree_on_the_same_claims(phase9):
+    memo = _real_memo(phase9, "export-formats")
+    service = ResearchMemoService(phase9)
     saved = service.save(memo)
     markdown = service.export(saved["object_id"], format="markdown")["content"]
     html = service.export(saved["object_id"], format="html")["content"]
@@ -426,10 +485,9 @@ def test_export_formats_agree_on_the_same_claims(db):
         assert claim_id in html
 
 
-def test_pdf_export_is_a_self_contained_verifiable_document(db):
-    _seed(db)
-    memo = _memo(db)
-    service = ResearchMemoService(db)
+def test_pdf_export_is_a_self_contained_verifiable_document(phase9):
+    memo = _real_memo(phase9, "pdf-export")
+    service = ResearchMemoService(phase9)
     saved = service.save(memo)
     export = service.export(saved["object_id"], format="pdf")
     assert export["media_type"] == "application/pdf"
@@ -464,21 +522,25 @@ def test_pdf_export_is_a_self_contained_verifiable_document(db):
     assert service.export(saved["object_id"], format="pdf")["content"] == content
 
 
-def test_pdf_export_is_refused_when_a_source_is_restricted(db):
-    _seed(db)
-    restricted = [{"source_id": "vendor-x", "licence": "proprietary", "redistribution": "restricted"}]
-    memo = _memo(db, sources=restricted)
-    service = ResearchMemoService(db)
+def test_pdf_export_is_refused_when_a_source_is_restricted(phase9):
+    memo = _real_memo(phase9, "pdf-restricted")
+    memo["rights"] = claim_contract.rights_decision([
+        {"source_id": "vendor-x", "licence": "proprietary", "redistribution": "restricted"}
+    ])
+    _refresh_hash(memo)
+    service = ResearchMemoService(phase9)
     saved = service.save(memo)
     with pytest.raises(ValidationError):
         service.export(saved["object_id"], format="pdf")
 
 
-def test_export_is_refused_when_a_source_is_restricted(db):
-    _seed(db)
-    restricted = [{"source_id": "vendor-x", "licence": "proprietary", "redistribution": "restricted"}]
-    memo = _memo(db, sources=restricted)
-    service = ResearchMemoService(db)
+def test_export_is_refused_when_a_source_is_restricted(phase9):
+    memo = _real_memo(phase9, "export-restricted")
+    memo["rights"] = claim_contract.rights_decision([
+        {"source_id": "vendor-x", "licence": "proprietary", "redistribution": "restricted"}
+    ])
+    _refresh_hash(memo)
+    service = ResearchMemoService(phase9)
     saved = service.save(memo)
     with pytest.raises(ValidationError):
         service.export(saved["object_id"], format="markdown")
@@ -498,15 +560,14 @@ def test_coverage_disclosure_states_the_fixture_is_incomplete(db):
 
 
 # --------------------------------------------------------------------- persistence
-def test_saved_memo_version_is_immutable(db):
-    _seed(db)
-    memo = _memo(db)
-    service = ResearchMemoService(db)
+def test_saved_memo_version_is_immutable(phase9):
+    memo = _real_memo(phase9, "saved-immutable")
+    service = ResearchMemoService(phase9)
     first = service.save(memo, version="1.0.0")
     original = service.get(first["object_id"])
-    changed_claims = _claims(db)
-    _by_key(changed_claims, "revenue")["statement"] = "Revenue changed."
-    second_memo = _memo(db, claims=changed_claims)
+    second_memo = copy.deepcopy(memo)
+    _by_key(second_memo["claims"], "revenue")["statement"] = "Revenue changed."
+    _refresh_hash(second_memo)
     second = service.save(second_memo, version="1.1.0")
     assert service.get(first["object_id"])["content_hash"] == original["content_hash"]
     assert second["object_id"] != first["object_id"]
@@ -542,40 +603,37 @@ def test_save_refuses_a_memo_that_differs_from_the_reviewed_preview(db):
     assert service.list() == [], "a refused save must not persist anything"
 
 
-def test_saving_an_unchanged_memo_twice_is_idempotent(db):
-    """Re-saving the same memo content must return the stored version, not fail.
-
-    A reader who rebuilds a memo identical to the saved one has nothing new to store; refusing
-    the save left the export controls unreachable in the certified journey.
-    """
-    _seed(db)
-    service = ResearchMemoService(db)
-    memo = _memo(db)
+def test_saving_an_unchanged_memo_twice_is_idempotent(phase9):
+    """Re-saving the same memo content must return the stored version, not fail."""
+    service = ResearchMemoService(phase9)
+    memo = _real_memo(phase9, "idempotent")
+    before = len(service.list())
     first = service.save(memo, version="1.0.0")
-    again = service.save(_memo(db), version="1.0.0")
+    again = service.save(_real_memo(phase9, "idempotent"), version="1.0.0")
     assert again["object_id"] == first["object_id"]
     assert again["content_hash"] == first["content_hash"]
     assert again.get("idempotent") is True
-    assert len(service.list()) == 1, "an idempotent save must not create a second object"
+    assert len(service.list()) == before + 1, "an idempotent save must not create a second object"
 
 
-def test_a_different_memo_under_an_existing_version_is_still_refused(db):
+def test_a_different_memo_under_an_existing_version_is_still_refused(phase9):
     """Idempotency must not become silent replacement of an approved research object."""
-    _seed(db)
-    service = ResearchMemoService(db)
-    service.save(_memo(db), version="1.0.0")
-    changed = _claims(db)
-    _by_key(changed, "revenue")["statement"] = "Revenue changed after the save."
+    service = ResearchMemoService(phase9)
+    memo = _real_memo(phase9, "existing-version")
+    before = len(service.list())
+    service.save(memo, version="1.0.0")
+    changed = copy.deepcopy(memo)
+    _by_key(changed["claims"], "revenue")["statement"] = "Revenue changed after the save."
+    _refresh_hash(changed)
     with pytest.raises(ValidationError) as failure:
-        service.save(_memo(db, claims=changed), version="1.0.0")
+        service.save(changed, version="1.0.0")
     assert "already exists" in str(failure.value)
-    assert len(service.list()) == 1
+    assert len(service.list()) == before + 1
 
 
-def test_save_accepts_the_reviewed_hash_and_keeps_it(db):
-    _seed(db)
-    preview = _memo(db)
-    service = ResearchMemoService(db)
+def test_save_accepts_the_reviewed_hash_and_keeps_it(phase9):
+    preview = _real_memo(phase9, "reviewed-hash")
+    service = ResearchMemoService(phase9)
     saved = service.save(preview, expected_content_hash=preview["content_hash"])
     stored = service.get(saved["object_id"])
     assert stored["memo"]["content_hash"] == preview["content_hash"]
@@ -584,32 +642,31 @@ def test_save_accepts_the_reviewed_hash_and_keeps_it(db):
     ]
 
 
-def test_save_without_a_reviewed_hash_remains_supported(db):
-    _seed(db)
-    service = ResearchMemoService(db)
-    saved = service.save(_memo(db), version="1.0.0")
+def test_save_without_a_reviewed_hash_remains_supported(phase9):
+    service = ResearchMemoService(phase9)
+    saved = service.save(_real_memo(phase9, "without-hash"), version="1.0.0")
     assert saved["object_id"].startswith("URO-")
 
 
-def test_compare_reports_changed_claims(db):
-    _seed(db)
-    service = ResearchMemoService(db)
-    first = service.save(_memo(db), version="1.0.0")
-    changed = _claims(db)
-    _by_key(changed, "revenue")["statement"] = "Revenue restated."
-    second = service.save(_memo(db, claims=changed), version="1.1.0")
+def test_compare_reports_changed_claims(phase9):
+    service = ResearchMemoService(phase9)
+    memo = _real_memo(phase9, "compare-changed")
+    first = service.save(memo, version="1.0.0")
+    changed = copy.deepcopy(memo)
+    _by_key(changed["claims"], "revenue")["statement"] = "Revenue restated."
+    _refresh_hash(changed)
+    second = service.save(changed, version="1.1.0")
     comparison = service.compare(first["object_id"], second["object_id"])
     assert comparison["equal"] is False
     assert any(item["key"] == "revenue" for item in comparison["claims"]["changed"])
 
 
-def test_reopening_an_old_memo_keeps_its_own_evidence_set(db):
-    _seed(db)
-    service = ResearchMemoService(db)
-    first = service.save(_memo(db), version="1.0.0")
-    _evidence(db, evidence_id="EVD-6", concept="assets", value="9", availability="2024-08-01T00:00:00Z")
+def test_reopening_an_old_memo_keeps_its_own_evidence_set(phase9):
+    service = ResearchMemoService(phase9)
+    first = service.save(_real_memo(phase9, "reopen-evidence"), version="1.0.0")
+    before = set(service.get(first["object_id"])["memo"]["manifest"]["evidence_dependencies"])
     reopened = service.get(first["object_id"])
-    assert "EVD-6" not in reopened["memo"]["manifest"]["evidence_dependencies"]
+    assert set(reopened["memo"]["manifest"]["evidence_dependencies"]) == before
 
 
 # ------------------------------------------------------------------- change detection

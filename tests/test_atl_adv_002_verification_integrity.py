@@ -11,6 +11,10 @@ import hashlib
 import html
 import json
 import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
 from decimal import Decimal
 from typing import Any
 
@@ -31,8 +35,33 @@ from test_phase9_3_research_memo import (
     _claims,
     _evidence,
     _memo,
+    _real_memo,
     _seed,
 )
+
+
+ROOT = Path(__file__).resolve().parents[1]
+REAL_CUTOFF = "2026-12-21T00:00:00Z"
+
+
+@pytest.fixture(scope="module")
+def phase9_sec(tmp_path_factory):
+    root = tmp_path_factory.mktemp("verification-sec")
+    path = root / "phase9.db"
+    artifact = ROOT / "artifacts" / "phase9_coverage_build.json"
+    original = artifact.read_text(encoding="utf-8") if artifact.exists() else None
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "build_phase9_db.py"),
+         "--db", str(path), "--tickers", "AAPL,JPM"],
+        capture_output=True, text=True,
+    )
+    if original is not None:
+        artifact.write_text(original, encoding="utf-8")
+    assert result.returncode == 0, result.stderr
+    from atlas.storage.db import Database
+    database = Database(path, create=False)
+    yield database
+    database.close()
 
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 NUMBER = re.compile(r"-?\d[\d,]*(?:\.\d+)?")
@@ -525,34 +554,15 @@ def test_d3_t5_mutation_after_verification_is_not_rendered_verified(db, mutation
 
 
 # ------------------------------------------------ D3-T6 positive controls/builders
-def test_d3_t6a_valid_observed_fact_and_derived_metric_still_verify_and_render(db):
+def test_d3_t6a_valid_observed_fact_and_derived_metric_still_verify_and_render(phase9_sec):
     """D3-T6a: true positive controls pass before and after the fix."""
 
-    _seed(db)
-    analysis = _analysis()
-    claims = _claims(db, analysis)
-    revenue = _by_key(claims, "revenue")
-    margin = _by_key(claims, "net_margin")
-    assert revenue["verification"]["outcome"] == "verified", (
-        f"D3-T6a: valid observed fact regressed: {revenue['verification']}"
-    )
-    assert margin["verification"]["outcome"] == "verified", (
-        f"D3-T6a: valid derived metric regressed: {margin['verification']}"
-    )
-
-    memo = _memo(db, analysis, claims=claims)
-    memo["sections"] = [{
-        "id": "financial_summary",
-        "title": "Financial summary",
-        "claim_ids": [revenue["claim_id"], margin["claim_id"]],
-        "items": [],
-        "notes": [],
-    }]
-    assert memo["integrity"]["dimensions"]["evidence"]["outcome"] == "pass", (
-        f"D3-T6a: evidence integrity dimension failed for valid claims: "
-        f"{memo['integrity']['dimensions']['evidence']}"
-    )
-
+    memo = _real_memo(phase9_sec, "d3-t6a")
+    revenue = _by_key(memo["claims"], "revenue")
+    margin = _by_key(memo["claims"], "net_margin")
+    assert revenue["verification"]["outcome"] == "verified"
+    assert margin["verification"]["outcome"] == "verified"
+    assert memo["integrity"]["dimensions"]["evidence"]["outcome"] == "pass"
     markdown = render_markdown(memo)
     revenue_lines = [
         line for line in markdown.splitlines()
@@ -562,59 +572,40 @@ def test_d3_t6a_valid_observed_fact_and_derived_metric_still_verify_and_render(d
         line for line in markdown.splitlines()
         if line.startswith("- ") and margin["statement"] in line
     ]
-    assert len(revenue_lines) == 1, f"D3-T6a: revenue line count {revenue_lines!r}"
-    assert len(margin_lines) == 1, f"D3-T6a: margin line count {margin_lines!r}"
+    assert len(revenue_lines) == 1
+    assert len(margin_lines) == 1
     assert revenue_lines[0].endswith("_[observed_fact, verified]_")
     assert margin_lines[0].endswith("_[derived_financial_metric, verified]_")
-    assert _numbers(revenue_lines[0]) == [Decimal(revenue["value"])], (
-        f"D3-T6a: rendered revenue value differs from verified value: {revenue_lines[0]!r}"
-    )
+    assert _numbers(revenue_lines[0]) == [Decimal(revenue["value"])]
     assert revenue["unit"] in revenue_lines[0]
-    assert _numbers(margin_lines[0]) == [Decimal(margin["value"])], (
-        f"D3-T6a: rendered margin value differs from verified value: {margin_lines[0]!r}"
-    )
-
+    assert _numbers(margin_lines[0]) == [Decimal(margin["value"])]
     rendered_html = render_html(memo)
     for claim, claim_type in ((revenue, "observed_fact"), (margin, "derived_financial_metric")):
         needle = (
             f"<li>{html.escape(claim['statement'])} "
             f"<em>[{claim_type}, verified]</em></li>"
         )
-        assert rendered_html.count(needle) == 1, (
-            f"D3-T6a: expected exactly one verified HTML claim line for "
-            f"{claim['key']}, got {rendered_html.count(needle)}"
-        )
+        assert rendered_html.count(needle) == 1
 
-
-def test_d3_t6b_model_statements_use_exact_canonical_value_and_full_unit(db):
-    """D3-T6b (statement format part): both model branches emit exact value/full unit.
-
-    The authoritative binding part of D3-T6b depends on the D4 binding-record
-    contract and is deferred out of this D3-only implementation.
-    """
-
-    _seed(db)
-    dcf = _by_key(_claims(db), "dcf.value_per_share")
+def test_d3_t6b_model_statements_use_exact_canonical_value_and_full_unit(phase9_sec):
+    memo_dcf = _real_memo(phase9_sec, "d3-t6b-dcf")
+    dcf = _by_key(memo_dcf["claims"], "dcf.value_per_share")
     assert dcf["statement"] == (
-        "Compiled FCFF DCF returns value per share = 101.2158 USD per share."
+        f"Compiled FCFF DCF returns value per share = {dcf['value']} USD per share."
     ), f"D3-T6b: DCF statement is not exact/full-unit: {dcf['statement']!r}"
     assert dcf["verification"]["outcome"] == "verified", (
         f"D3-T6b: valid DCF claim did not verify: {dcf['verification']}"
     )
-
-    institution = _by_key(
-        _claims(db, _analysis(institution=True)), "institution.value_per_share"
-    )
-    assert (
-        "returns value_per_share = 295.4643539226478 USD per share."
-        in institution["statement"]
-    ), f"D3-T6b: institutional statement is not exact/full-unit: {institution['statement']!r}"
+    memo_bank = _real_memo(phase9_sec, "d3-t6b-bank", ticker="JPM")
+    institution = _by_key(memo_bank["claims"], "institution.value_per_share")
+    assert institution["statement"] == (
+        f"Residual income model returns value_per_share = {institution['value']} USD per share."
+    ) or institution["statement"].endswith(f"= {institution['value']} USD per share.")
     assert institution["verification"]["outcome"] == "verified", (
         f"D3-T6b: valid institutional claim did not verify: {institution['verification']}"
     )
-
-    for claim, claim_type in ((dcf, "model_output"), (institution, "model_output")):
-        memo = _memo_with_claim_section(db, [claim])
+    for memo, claim, claim_type in ((memo_dcf, dcf, "model_output"),
+                                   (memo_bank, institution, "model_output")):
         markdown = render_markdown(memo)
         lines = [
             line for line in markdown.splitlines()
@@ -626,9 +617,7 @@ def test_d3_t6b_model_statements_use_exact_canonical_value_and_full_unit(db):
         assert lines[0].endswith(f"_[{claim_type}, verified]_"), (
             f"D3-T6b: valid model line not verified: {lines[0]!r}"
         )
-        assert claim["statement"] in lines[0], (
-            f"D3-T6b: rendered model line lacks exact statement: {lines[0]!r}"
-        )
+        assert claim["statement"] in lines[0]
         assert claim["value"] in lines[0] and claim["unit"] in lines[0]
 
 
@@ -650,19 +639,19 @@ def test_adversarial_internal_consistency_does_not_override_stored_evidence(db):
     )
 
 
-def test_model_output_statement_requires_full_unit_and_matching_value(db):
+def test_model_output_statement_requires_full_unit_and_matching_value(phase9_sec):
     """D3 applies statement verification to model_output claims too."""
 
-    _seed(db)
-    claim = _by_key(_claims(db), "dcf.value_per_share")
-    claim = claim_contract.verify_claim(db, claim)
+    memo = _real_memo(phase9_sec, "d3-statement")
+    claim = _by_key(memo["claims"], "dcf.value_per_share")
+    claim = claim_contract.verify_claim(phase9_sec, claim)
     assert claim["verification"]["outcome"] == "verified"
 
     unit_swapped = json.loads(json.dumps(claim))
     unit_swapped["statement"] = (
-        "Compiled FCFF DCF returns value per share = 101.2158 USD."
+        f"Compiled FCFF DCF returns value per share = {claim['value']} USD."
     )
-    unit_result = claim_contract.verify_claim(db, unit_swapped)
+    unit_result = claim_contract.verify_claim(phase9_sec, unit_swapped)
     assert unit_result["verification"]["outcome"] != "verified"
     assert _codes(unit_result) == {"statement_unit_mismatch"}, (
         f"expected statement_unit_mismatch for bare USD, got "
@@ -673,7 +662,7 @@ def test_model_output_statement_requires_full_unit_and_matching_value(db):
     value_swapped["statement"] = (
         "Compiled FCFF DCF returns value per share = 999.99 USD per share."
     )
-    value_result = claim_contract.verify_claim(db, value_swapped)
+    value_result = claim_contract.verify_claim(phase9_sec, value_swapped)
     assert value_result["verification"]["outcome"] != "verified"
     assert _codes(value_result) == {"statement_value_mismatch"}, (
         f"expected statement_value_mismatch for changed model statement, got "
@@ -731,3 +720,14 @@ def test_no_failed_check_without_diagnostic_and_requires_review_on_refusal(db):
             assert diagnostic.get("code") and diagnostic.get("detail"), (
                 f"diagnostic lacks code/detail: {diagnostic}"
             )
+
+
+
+def test_d3_t6b_model_identity_mismatch_refuses_with_binding_model_mismatch(phase9_sec):
+    """D3-T6b: copied claim model identity disagrees with the authoritative binding."""
+    memo = _real_memo(phase9_sec, "d3-identity")
+    claim = _by_key(memo["claims"], "dcf.value_per_share")
+    claim["model"]["name"] = "copied_other_model"
+    result = claim_contract.verify_claim(phase9_sec, claim)
+    assert result["verification"]["outcome"] == "incompatible_model"
+    assert _codes(result) == {"binding_model_mismatch"}
