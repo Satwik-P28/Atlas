@@ -157,9 +157,12 @@ unit guard on `total_debt`/`ev`) is computed only from compatible inputs:
   suffix never changes a value. `USD` and `USD thousands` are different declared units.
 * **Scale comparison rule.** Normalize by trimming, collapsing whitespace, stripping one
   leading `$`, and lowercasing. Split at the first space into a 3-letter currency token
-  and an optional suffix (`thousand(s)`, `million(s)`, `billion(s)`, `trillion(s)`).
-  Equal currency and scale are required; any other suffix is an unknown unit. Canonical
-  output is `USD` or `USD millions`; source facts keep their reported text.
+  and an optional suffix from the canonical table: `thousand`, `thousands`, `000` (10^3);
+  `million`, `millions`, `mm` (10^6); `billion`, `billions`, `bn` (10^9); `trillion`,
+  `trillions` (10^12). Equal currency and scale are required; any other suffix is an
+  unknown unit (`000s` is accepted only at a footnote-text boundary, not in general
+  unit parsing). Canonical output is singular: `USD`, `USD thousand`, `USD million`,
+  `USD billion`, or `USD trillion`; source facts keep their reported text.
 * **Typed missing results.** Each derived entry has `status` (`derived` or `missing`),
   `value` (`null` when missing), `unit` (`null` when missing), `reason_code`,
   `mismatch_kind` (only for `unit_mismatch`), `missing_inputs`, `mismatch_inputs`,
