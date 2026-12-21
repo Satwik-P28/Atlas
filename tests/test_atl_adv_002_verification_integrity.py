@@ -326,11 +326,19 @@ def test_d3_t4_derived_input_mismatched_filing_binding_is_refused(db):
 
     _seed(db)
     margin = _by_key(_claims(db), "net_margin")
-    binding = dict(margin["computation"]["inputs"][0]["filing_binding"])
+    raw_binding = margin["computation"]["inputs"][0].get("filing_binding")
+    assert isinstance(raw_binding, dict), (
+        "D3-T4b derived: derived input must carry a filing_binding before mutation"
+    )
+    binding = dict(raw_binding)
     binding["accession_number"] = "0000000000-00-000000"
     margin["computation"]["inputs"][0]["filing_binding"] = binding
     result = claim_contract.verify_claim(db, margin)
-    assert result["verification"]["outcome"] != "verified"
+    outcome = result["verification"]["outcome"]
+    assert outcome != "verified", (
+        f"D3-T4b derived: mismatched input filing binding was accepted: outcome "
+        f"{outcome!r}, diagnostics {result['verification']['diagnostics']}"
+    )
     assert _codes(result) == {"filing_identity_mismatch"}, (
         f"D3-T4b derived: expected exactly filing_identity_mismatch, got "
         f"{result['verification']['diagnostics']}"
@@ -388,6 +396,51 @@ def test_d3_t4_mutated_filing_binding_does_not_render_verified(db):
     )
     assert rendered_claim["verification"]["outcome"] != "verified", (
         "D3-T4: mutated filing binding kept a verified outcome in JSON"
+    )
+    assert rendered_claim["verification"]["requires_review"] is True, (
+        "D3-T4: mutated filing binding did not require review in JSON verification"
+    )
+    assert rendered_claim["requires_review"] is True, (
+        "D3-T4: mutated filing binding kept top-level requires_review false in JSON"
+    )
+
+
+def test_d3_t4_missing_filing_digest_fails_closed_after_binding_mutation(db):
+    """D3 3.2.5: absent filing_identity_sha256 must fail closed, not skip the check."""
+
+    _seed(db)
+    claim = _by_key(_claims(db), "revenue")
+    claim = claim_contract.verify_claim(db, claim)
+    assert claim["verification"]["outcome"] == "verified"
+    assert claim["verification"].get("filing_identity_sha256"), (
+        "D3-T4: verified observed fact must record filing_identity_sha256"
+    )
+    claim["verification"].pop("filing_identity_sha256")
+    claim["filing_binding"] = dict(claim["filing_binding"])
+    claim["filing_binding"]["accession_number"] = "0000000000-00-000000"
+    assert claim_contract.verified_state_matches(claim) is False, (
+        "D3-T4: verified claim without filing_identity_sha256 skipped the filing check"
+    )
+    memo = _memo_with_claim_section(db, [claim])
+    rendered = render_markdown(memo)
+    claim_lines = [
+        line for line in rendered.splitlines()
+        if line.startswith("- ") and "Revenue was" in line
+    ]
+    assert len(claim_lines) == 1
+    assert not claim_lines[0].endswith(", verified]_"), (
+        f"D3-T4: missing filing digest still rendered verified: {claim_lines[0]!r}"
+    )
+    payload = json.loads(render_json(memo))
+    rendered_claim = next(
+        item for item in payload["memo"]["claims"]
+        if item["claim_id"] == claim["claim_id"]
+    )
+    assert rendered_claim["verification"]["outcome"] != "verified", (
+        "D3-T4: missing filing digest kept a verified outcome in JSON"
+    )
+    assert rendered_claim["requires_review"] is True, (
+        "D3-T4: missing filing digest kept top-level requires_review false in JSON"
     )
 
 
@@ -459,6 +512,9 @@ def test_d3_t5_mutation_after_verification_is_not_rendered_verified(db, mutation
     )
     assert rendered_claim["verification"]["outcome"] != "verified", (
         f"D3-T5: changed {mutation} kept a verified outcome in JSON"
+    )
+    assert rendered_claim["requires_review"] is True, (
+        f"D3-T5: changed {mutation} kept top-level requires_review false in JSON"
     )
     for section in payload["memo"]["sections"]:
         for item in section.get("items") or []:

@@ -325,10 +325,16 @@ def verified_state_matches(claim: dict[str, Any]) -> bool:
         return False
     if verification.get("verified_unit") != claim.get("unit"):
         return False
+    claim_type = claim.get("claim_type")
     filing_hash = verification.get("filing_identity_sha256")
+    expected = verification.get("filing_identity")
+    if claim_type in {"observed_fact", "derived_financial_metric"}:
+        # Absence of the filing digest or identity fails closed; it never skips the check.
+        if not isinstance(filing_hash, str) or not filing_hash:
+            return False
+        if expected is None:
+            return False
     if filing_hash is not None:
-        expected = verification.get("filing_identity")
-        claim_type = claim.get("claim_type")
         if claim_type == "observed_fact":
             binding = claim.get("filing_binding")
             if not isinstance(binding, dict) or not isinstance(expected, dict):

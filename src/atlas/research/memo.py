@@ -952,6 +952,9 @@ def _json_render_view(memo: dict[str, Any]) -> dict[str, Any]:
             verification["requires_review"] = (
                 outcome not in {"verified"} and outcome != claim_contract.NON_FACTUAL_OUTCOME
             )
+        if claim.get("claim_type") in claim_contract.FACTUAL_TYPES and outcome != "verified":
+            verification["requires_review"] = True
+            claim["requires_review"] = True
         if outcome == "verified":
             verified_statements.add(
                 (str(claim.get("statement")), str(claim.get("value")))
