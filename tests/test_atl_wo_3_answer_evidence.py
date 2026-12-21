@@ -357,6 +357,28 @@ def test_arithmetic_wrong_family_refuses(tmp_path, method):
     assert "inputs" not in packet and "value" not in packet
     assert packet["context"].get("rejected") or packet["context"].get("candidates")
 
+def test_wrong_family_table_evidence_refuses_with_cause(tmp_path):
+    """WO-3 regression: wrong-family table evidence is refused with cause wrong_family."""
+    database = _database(tmp_path / "wrong-family-cause.db")
+    _issuer(database)
+    _ingest_html(database, """<html><body>
+<p>CONSOLIDATED STATEMENTS OF INCOME</p><p>($ in millions)</p>
+<table><tr><td></td><td>2020</td></tr>
+<tr><td>Total assets</td><td>2,932</td></tr>
+<tr><td>Total liabilities</td><td>500</td></tr>
+<tr><td>Total equity</td><td>2,432</td></tr>
+</table></body></html>""")
+    packet = FinancialAnswerEngine(KnowledgeEngine(database)).lookup(
+        ISSUER, CUTOFF, metric="total assets", period="2020")
+    assert packet["outcome"] == "abstained"
+    assert packet["reason"] == "statement_scope_unresolved"
+    assert packet["context"]["cause"] == "wrong_family"
+    assert "value" not in packet and "inputs" not in packet
+    rejected = packet["context"]["rejected"] or packet["context"]["candidates"]
+    assert rejected and rejected[0]["identity_cause"] == "wrong_family"
+    assert rejected[0]["validated"] is False
+
+
 def test_mixed_note_plus_statement_operand_and_direct_require_cases():
     engine = FinancialAnswerEngine.__new__(FinancialAnswerEngine)
     valid = _synthetic_cell()
