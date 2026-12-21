@@ -21,7 +21,6 @@ from ..core.errors import ValidationError
 from ..fec.compiler import COMPILER_VERSION
 from ..storage.db import Database
 from . import output_binding
-from . import output_binding_verify
 
 CLAIM_SCHEMA = "atlas.research_claim.v2"
 CLAIM_VERSION = "2.0.0"
@@ -1254,7 +1253,7 @@ def verify_claim(db: Database, claim: dict[str, Any]) -> dict[str, Any]:
             matched_filing_sha = _sha256_identity(input_identities)
 
     elif claim_type == "model_output":
-        resolved = output_binding_verify.verify_model_binding(db, claim)
+        resolved = output_binding.verify_model_binding(db, claim)
         checks.extend(resolved["checks"])
         diagnostics.extend(resolved["diagnostics"])
         binding_evidence = resolved.get("evidence") or {}

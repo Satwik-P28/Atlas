@@ -34,16 +34,25 @@ from . import institutions, output_binding, prices, regulatory
 
 def _bind_if_missing(db, *, issuer_id: str, claim_key: str, run_id: str,
                      audit_id: str) -> None:
-    existing = db.query_one(
-        "SELECT binding_id FROM model_output_binding WHERE issuer_id = ? AND claim_key = ? "
-        "AND claim_type = 'model_output' AND run_id = ? AND audit_id = ? ORDER BY created_at "
-        "ASC, binding_id ASC",
-        (issuer_id, claim_key, run_id, audit_id),
+    latest = db.query_one(
+        "SELECT b.binding_id, b.run_id, b.audit_id FROM model_output_binding b "
+        "WHERE b.issuer_id = ? AND b.claim_key = ? AND b.claim_type = 'model_output' "
+        "AND NOT EXISTS (SELECT 1 FROM model_output_binding s "
+        "WHERE s.supersedes_binding_id = b.binding_id) "
+        "ORDER BY b.created_at DESC, b.binding_id DESC LIMIT 1",
+        (issuer_id, claim_key),
     )
-    if existing is not None:
+    if latest is not None and latest["run_id"] == run_id and latest["audit_id"] == audit_id:
+        return
+    if latest is None:
+        output_binding.create_model_output_binding(
+            db, issuer_id=issuer_id, claim_key=claim_key, run_id=run_id, audit_id=audit_id,
+        )
         return
     output_binding.create_model_output_binding(
         db, issuer_id=issuer_id, claim_key=claim_key, run_id=run_id, audit_id=audit_id,
+        supersedes_binding_id=latest["binding_id"],
+        supersession_reason="authoritative execution changed",
     )
 
 
@@ -1059,7 +1068,7 @@ class EquityResearchService:
             value_per_share = (model.get("outputs") or {}).get("value_per_share")
             if model.get("executes"):
                 execution = output_binding.persist_institution_execution(
-                    self.db, issuer_id=issuer["issuer_id"], model=model, inputs=metrics,
+                    self.db, issuer_id=issuer["issuer_id"], model=model,
                     as_of=model_as_of, mode=mode,
                 )
                 model["fingerprint"] = execution["fingerprint"]
@@ -1071,16 +1080,15 @@ class EquityResearchService:
                     for item in (metrics.get("metrics") or {}).values():
                         if isinstance(item, dict):
                             evidence_ids.extend(item.get("evidence_ids") or [])
-                try:
-                    audit_record = output_binding.persist_model_audit(
-                        self.db, run_id=execution["run_id"], issuer_id=issuer["issuer_id"],
-                        source_kind="institution",
+                audit_record = output_binding.persist_model_audit(
+                    self.db, run_id=execution["run_id"], issuer_id=issuer["issuer_id"],
+                    source_kind="institution",
                     source_schema="atlas.institution_valuation.audit.v1",
-                    model_name=str(model.get("method")),
-                    model_version=str(model.get("model_version")),
-                    compiler_version=COMPILER_VERSION,
-                    ir_version="atlas.institution.ir.v1",
-                    operator_versions={"institution.model": str(model.get("model_version"))},
+                    model_name=execution["model_name"],
+                    model_version=execution["model_version"],
+                    compiler_version=execution["compiler_version"],
+                    ir_version=execution["ir_version"],
+                    operator_versions=execution["operator_versions"],
                     fingerprint=execution["fingerprint"], verdict=verdict, passed=passing,
                     checks=list(audit_block.get("checks") or []),
                     audit_outputs={
@@ -1095,23 +1103,21 @@ class EquityResearchService:
                         "period": _period_dict(metrics), "cutoff": model_as_of,
                         "issuer_id": issuer["issuer_id"],
                     },
-                        audited_at=model_as_of,
-                    )
-                    if passing:
-                        for claim_key in (
-                            "institution.value_per_share", "institution.equity_value",
-                            "institution.residual_income_value",
-                        ):
-                            output_name = output_binding.CATALOG[claim_key][1]
-                            raw = (model.get("outputs") or {}).get(output_name)
-                            if not isinstance(raw, (int, float)) or isinstance(raw, bool):
-                                continue
-                            _bind_if_missing(
-                                self.db, issuer_id=issuer["issuer_id"], claim_key=claim_key,
-                                run_id=execution["run_id"], audit_id=audit_record["audit_id"],
-                            )
-                except output_binding.BindingSchemaError:
-                    pass
+                    audited_at=model_as_of,
+                )
+                if passing:
+                    for claim_key in (
+                        "institution.value_per_share", "institution.equity_value",
+                        "institution.residual_income_value",
+                    ):
+                        output_name = output_binding.CATALOG[claim_key][1]
+                        raw = (model.get("outputs") or {}).get(output_name)
+                        if not isinstance(raw, (int, float)) or isinstance(raw, bool):
+                            continue
+                        _bind_if_missing(
+                            self.db, issuer_id=issuer["issuer_id"], claim_key=claim_key,
+                            run_id=execution["run_id"], audit_id=audit_record["audit_id"],
+                        )
             return {
                 **base,
                 "status": model["status"],
@@ -1162,10 +1168,9 @@ class EquityResearchService:
         verdict = audit.get("verdict")
         if verdict not in output_binding.VERDICTS:
             verdict = "arithmetic_pass" if passing else "arithmetic_failure"
-        try:
-            audit_record = output_binding.persist_model_audit(
-                self.db, run_id=dcf["run_id"], issuer_id=issuer["issuer_id"],
-                source_kind="dcf", source_schema="atlas.equity_research.dcf_audit.v1",
+        audit_record = output_binding.persist_model_audit(
+            self.db, run_id=dcf["run_id"], issuer_id=issuer["issuer_id"],
+            source_kind="dcf", source_schema="atlas.equity_research.dcf_audit.v1",
             model_name="unlevered_fcff_dcf",
             model_version=str(dcf.get("version") or "1.0.0"),
             compiler_version=dcf_manifest.get("compiler_version") or COMPILER_VERSION,
@@ -1189,20 +1194,18 @@ class EquityResearchService:
                 "period": _period_dict(metrics), "cutoff": model_as_of,
                 "issuer_id": issuer["issuer_id"],
             },
-                audited_at=model_as_of,
-            )
-            if passing:
-                for claim_key in ("dcf.value_per_share", "dcf.equity_value",
-                                  "dcf.enterprise_value", "dcf.pv_terminal"):
-                    output_name = output_binding.CATALOG[claim_key][1]
-                    if (dcf.get("outputs") or {}).get(output_name) is None:
-                        continue
-                    _bind_if_missing(
-                        self.db, issuer_id=issuer["issuer_id"], claim_key=claim_key,
-                        run_id=dcf["run_id"], audit_id=audit_record["audit_id"],
-                    )
-        except output_binding.BindingSchemaError:
-            pass
+            audited_at=model_as_of,
+        )
+        if passing:
+            for claim_key in ("dcf.value_per_share", "dcf.equity_value",
+                              "dcf.enterprise_value", "dcf.pv_terminal"):
+                output_name = output_binding.CATALOG[claim_key][1]
+                if (dcf.get("outputs") or {}).get(output_name) is None:
+                    continue
+                _bind_if_missing(
+                    self.db, issuer_id=issuer["issuer_id"], claim_key=claim_key,
+                    run_id=dcf["run_id"], audit_id=audit_record["audit_id"],
+                )
         contract = build_contract(
             issuer=issuer,
             metrics=metrics,
