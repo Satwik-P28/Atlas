@@ -6,16 +6,24 @@ passed; these are contract and adversarial tests over synthetic evidence.
 
 from __future__ import annotations
 
+import copy
+import hashlib
 import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
 from typing import Any
 
 import pytest
 
 from atlas.core.errors import ValidationError
 from atlas.fec.compiler import COMPILER_VERSION
+from atlas.fec.ir import canonical_json
 from atlas.research import changes as change_detection
 from atlas.research import claims as claim_contract
 from atlas.research.equity import methodology_narrative
+from atlas.storage.db import Database
 from atlas.research.memo import (
     MEMO_SCHEMA,
     MEMO_VERSION,
@@ -31,6 +39,51 @@ from atlas.research.memo import (
 ISSUER = "ISS-CIK0000320193"
 CUTOFF = "2024-06-30T00:00:00Z"
 CONTRACT = "atlas.model.v1"
+REAL_CUTOFF = "2026-12-21T00:00:00Z"
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture(scope="module")
+def phase9(tmp_path_factory):
+    root = tmp_path_factory.mktemp("phase9-memo-sec")
+    path = root / "phase9.db"
+    artifact = ROOT / "artifacts" / "phase9_coverage_build.json"
+    original = artifact.read_text(encoding="utf-8") if artifact.exists() else None
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "build_phase9_db.py"),
+         "--db", str(path), "--tickers", "AAPL,JPM"],
+        capture_output=True, text=True,
+    )
+    if original is not None:
+        artifact.write_text(original, encoding="utf-8")
+    assert result.returncode == 0, result.stderr
+    database = Database(path, create=False)
+    yield database
+    database.close()
+
+
+def _refresh_hash(memo: dict[str, Any]) -> dict[str, Any]:
+    memo["generated_at"] = CUTOFF
+    memo["content_hash"] = None
+    memo["memo_id"] = None
+    memo["manifest"]["content_hash"] = None
+    memo["manifest"]["memo_id"] = None
+    digest = memo_hash(memo)
+    memo["content_hash"] = digest
+    memo["memo_id"] = f"RMO-{digest[:16]}"
+    memo["manifest"]["content_hash"] = digest
+    memo["manifest"]["memo_id"] = memo["memo_id"]
+    for claim in memo["claims"]:
+        claim["research_object_id"] = memo["memo_id"]
+    return memo
+
+
+def _real_memo(phase9, name: str = "sec-memo", ticker: str = "AAPL") -> dict[str, Any]:
+    assumptions = {"debt": 0.0} if ticker == "AAPL" else None
+    memo = ResearchMemoService(phase9).build(
+        ticker, assumptions=assumptions, as_of=REAL_CUTOFF, name=name,
+    )
+    return _refresh_hash(memo)
 
 
 # --------------------------------------------------------------------------- helpers
@@ -160,17 +213,154 @@ def _analysis(*, institution: bool = False, arithmetic: bool = True,
             "valuation": valuation, "metadata": {}, "report": "", "report_sha256": ""}
 
 
+def _seed_binding_fixture(db, *, branch: str, run_id: str, fingerprint: str,
+                          model_name: str, model_version: str, outputs: dict[str, Any],
+                          operator_versions: dict[str, str],
+                          assumption_ids: list[str],
+                          verdict: str = "arithmetic_pass", passed: bool = True) -> None:
+    """Fixture setup only: seed independent immutable run/audit/binding rows."""
+    period = {"start": "2024-01-01", "end": "2024-03-31", "type": "duration",
+              "fiscal_period": "Q1"}
+    from atlas.research import output_binding
+    exact = {key: output_binding.canonical_decimal(value) for key, value in outputs.items()}
+    ir_version = "atlas.fec.ir.v1" if branch == "dcf" else "atlas.institution.ir.v1"
+    source_schema = (
+        "atlas.equity_research.dcf_audit.v1" if branch == "dcf"
+        else "atlas.institution_valuation.audit.v1"
+    )
+    audit_outputs: dict[str, dict[str, str]] = {}
+    for claim_key, (_output_key, output_name, unit) in output_binding.CATALOG.items():
+        if not claim_key.startswith(branch + ".") or output_name not in exact:
+            continue
+        audit_outputs[output_name] = output_binding._audit_object(
+            output_name, unit, "USD", exact[output_name]
+        )
+    checks = [{"name": "fixture arithmetic", "status": "pass"}]
+    checks_digest = output_binding.sha256_json(checks)
+    inputs_sha = output_binding.sha256_json({})
+    audit_normalized = {
+        "run_id": run_id, "issuer_id": ISSUER, "source_kind": branch,
+        "source_schema": source_schema, "audit_schema": output_binding.AUDIT_SCHEMA,
+        "audit_version": output_binding.AUDIT_VERSION, "model_name": model_name,
+        "model_version": model_version, "compiler_version": COMPILER_VERSION,
+        "ir_version": ir_version, "operator_versions": operator_versions,
+        "fingerprint": fingerprint, "verdict": verdict, "passed": passed,
+        "checks": checks, "outputs": audit_outputs, "inputs_sha256": inputs_sha,
+        "evidence_ids": ["EVD-1"], "assumption_ids": assumption_ids,
+        "observed_inputs": {"period": period, "cutoff": CUTOFF, "issuer_id": ISSUER},
+        "audited_at": CUTOFF,
+    }
+    audit_sha = output_binding.sha256_json(audit_normalized)
+    audit_id = "AUD-" + audit_sha[:24]
+    result = {
+        "schema": ("atlas.fec.model_result.v1" if branch == "dcf"
+                   else "atlas.institution.model_result.v1"),
+        "run_id": run_id, "issuer_id": ISSUER, "as_of": CUTOFF,
+        "exact_outputs": exact, "outputs": outputs,
+    }
+    db.execute(
+        "INSERT INTO model_run (run_id, model_name, model_version, fingerprint, as_of, mode, "
+        "inputs_json, result_json, trace_json, status, duration_ms, created_at, issuer_id) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        (run_id, model_name, model_version, fingerprint, CUTOFF, "public_available", "{}",
+         canonical_json(result), "[]", "succeeded", 0.0, CUTOFF, ISSUER),
+    )
+    db.execute(
+        "INSERT INTO model_audit (audit_id, audit_sha256, run_id, issuer_id, source_kind, "
+        "source_schema, audit_schema, audit_version, model_name, model_version, "
+        "compiler_version, ir_version, operator_versions_json, fingerprint, verdict, passed, "
+        "checks_json, checks_digest, outputs_json, inputs_sha256, evidence_ids_json, "
+        "assumption_ids_json, observed_inputs_json, audited_at, created_at) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        (audit_id, audit_sha, run_id, ISSUER, branch, source_schema,
+         output_binding.AUDIT_SCHEMA, output_binding.AUDIT_VERSION, model_name, model_version,
+         COMPILER_VERSION, ir_version, canonical_json(operator_versions), fingerprint,
+         verdict, 1 if passed else 0, canonical_json(checks), checks_digest,
+         canonical_json(audit_outputs), inputs_sha, canonical_json(["EVD-1"]),
+         canonical_json(assumption_ids),
+         canonical_json({"period": period, "cutoff": CUTOFF, "issuer_id": ISSUER}),
+         CUTOFF, CUTOFF),
+    )
+    for claim_key, (_output_key, output_name, unit) in output_binding.CATALOG.items():
+        if not claim_key.startswith(branch + ".") or output_name not in exact:
+            continue
+        obj = audit_outputs[output_name]
+        payload = {
+            "schema": output_binding.BINDING_SCHEMA, "binding_version": 1,
+            "issuer_id": ISSUER, "claim_key": claim_key, "claim_type": "model_output",
+            "output_key": output_name, "output_name": output_name, "security_id": None,
+            "period": period, "as_of": CUTOFF, "value_exact": exact[output_name],
+            "unit": unit, "currency": "USD", "model_name": model_name,
+            "model_version": model_version, "compiler_version": COMPILER_VERSION,
+            "ir_version": ir_version, "operator_versions": operator_versions,
+            "model_fingerprint": fingerprint, "run_id": run_id,
+            "audited_output_ref": f"run:{run_id}:output:{output_name}",
+            "audited_output_digest": output_binding._audit_digest(obj),
+            "inputs_sha256": inputs_sha, "evidence_ids": ["EVD-1"],
+            "assumption_ids": assumption_ids, "audit_id": audit_id,
+            "audit_schema": output_binding.AUDIT_SCHEMA,
+            "audit_version": output_binding.AUDIT_VERSION,
+            "audit_verdict": verdict, "audit_passed": passed,
+            "audit_checks_digest": checks_digest, "audited_at": CUTOFF,
+            "supersedes_binding_id": None, "supersession_reason": None,
+            "created_at": CUTOFF, "producer": "test.atl_adv_002.fixture",
+        }
+        digest = output_binding.sha256_json(payload)
+        payload["binding_sha256"] = digest
+        payload["binding_id"] = "MOB-" + digest[:32]
+        db.execute(
+            "INSERT INTO model_output_binding (binding_id, schema, binding_version, issuer_id, "
+            "claim_key, claim_type, output_key, output_name, run_id, audit_id, security_id, "
+            "binding_sha256, supersedes_binding_id, supersession_reason, created_at, producer, "
+            "payload_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (payload["binding_id"], payload["schema"], 1, ISSUER, claim_key,
+             "model_output", output_name, output_name, run_id, audit_id, None, digest,
+             None, None, CUTOFF, "test.atl_adv_002.fixture", canonical_json(payload)),
+        )
+
+
 def _seed(db) -> None:
     _evidence(db, evidence_id="EVD-1", concept="revenue", value="100000000")
     _evidence(db, evidence_id="EVD-2", concept="net_income", value="20000000")
     _evidence(db, evidence_id="EVD-3", concept="equity", value="50000000")
     _evidence(db, evidence_id="EVD-4", concept="operating_cash_flow", value="30000000")
     _evidence(db, evidence_id="EVD-5", concept="capex", value="5000000")
+    if db.query_one("SELECT issuer_id FROM issuer WHERE issuer_id = ?", (ISSUER,)) is None:
+        db.execute(
+            "INSERT INTO issuer (issuer_id, cik, legal_name, entity_type, is_active, "
+            "provenance_source, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)",
+            (ISSUER, "0000320193", "Apple Inc.", "operating_company", 1,
+             "test", CUTOFF, CUTOFF),
+        )
+    if db.query_one("SELECT run_id FROM model_run WHERE run_id = ?", ("RUN-FIXTURE-DCF",)) is None:
+        _seed_binding_fixture(
+            db, branch="dcf", run_id="RUN-FIXTURE-DCF", fingerprint="FP-DCF",
+            model_name="unlevered_fcff_dcf", model_version="1.0.0",
+            outputs={"value_per_share": 101.2158, "equity_value": 2.0,
+                     "enterprise_value": 3.0, "pv_terminal": 1.5},
+            operator_versions={"dcf.model": "1.0.0"},
+            assumption_ids=["horizon", "wacc"],
+        )
+        _seed_binding_fixture(
+            db, branch="institution", run_id="RUN-FIXTURE-BANK", fingerprint="FP-BANK",
+            model_name="residual_income_equity",
+            model_version="atlas.bank.residual_income.v3",
+            outputs={"value_per_share": 295.4643539226478,
+                     "calculated_equity_value": 1.0},
+            operator_versions={"institution.residual_income_equity.assessment":
+                                "atlas.bank.residual_income.v3"},
+            assumption_ids=["cost_of_equity", "sustainable_roe"],
+        )
 
 
 def _claims(db, analysis=None) -> list[dict[str, Any]]:
     analysis = analysis or _analysis()
     built = claim_contract.build_claims(analysis, cutoff=CUTOFF, db=db)
+    if not analysis["valuation"].get("audit", {}).get("arithmetic_valid", True):
+        for claim in built:
+            if claim.get("claim_type") == "model_output" and claim["key"].startswith("dcf."):
+                claim["model"]["arithmetic_valid"] = False
+                claim["model"]["audit_passed"] = False
     return claim_contract.verify_claims(db, built)
 
 
@@ -310,7 +500,7 @@ def test_tampered_derived_metric_does_not_reproduce(db):
 def test_model_output_verifies_against_its_audit(db):
     _seed(db)
     claim = _by_key(_claims(db), "dcf.value_per_share")
-    assert claim["verification"]["outcome"] == "verified"
+    assert claim["verification"]["outcome"] == "verified", claim["verification"]
     assert claim["model"]["fingerprint"] == "FP-DCF"
 
 

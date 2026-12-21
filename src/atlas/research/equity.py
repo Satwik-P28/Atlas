@@ -29,7 +29,38 @@ from ..entities.master import SecurityMaster
 from ..fec import valuation as fec_valuation
 from ..fec.compiler import COMPILER_VERSION
 from ..market import evidence as market_evidence
-from . import institutions, prices, regulatory
+from . import institutions, output_binding, prices, regulatory
+
+
+def _bind_if_missing(db, *, issuer_id: str, claim_key: str, run_id: str,
+                     audit_id: str) -> None:
+    latest = db.query_one(
+        "SELECT b.binding_id, b.run_id, b.audit_id FROM model_output_binding b "
+        "WHERE b.issuer_id = ? AND b.claim_key = ? AND b.claim_type = 'model_output' "
+        "AND NOT EXISTS (SELECT 1 FROM model_output_binding s "
+        "WHERE s.supersedes_binding_id = b.binding_id) "
+        "ORDER BY b.created_at DESC, b.binding_id DESC LIMIT 1",
+        (issuer_id, claim_key),
+    )
+    if latest is not None and latest["run_id"] == run_id and latest["audit_id"] == audit_id:
+        return
+    if latest is None:
+        output_binding.create_model_output_binding(
+            db, issuer_id=issuer_id, claim_key=claim_key, run_id=run_id, audit_id=audit_id,
+        )
+        return
+    output_binding.create_model_output_binding(
+        db, issuer_id=issuer_id, claim_key=claim_key, run_id=run_id, audit_id=audit_id,
+        supersedes_binding_id=latest["binding_id"],
+        supersession_reason="authoritative execution changed",
+    )
+
+
+def _period_dict(metrics: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "start": metrics.get("period_start"), "end": metrics.get("period_end"),
+        "type": metrics.get("period_type"), "fiscal_period": metrics.get("fiscal_period"),
+    }
 from .eligibility import (
     DCF,
     JUSTIFIED_EARNINGS,
@@ -976,7 +1007,8 @@ class EquityResearchService:
             regulatory.regulatory_evidence(self.db, cik=issuer.get("cik"))
             if issuer.get("cik") else None
         )
-        cutoff_day = str(as_of or iso(utcnow()))[:10]
+        model_as_of = as_of or iso(utcnow())
+        cutoff_day = str(model_as_of)[:10]
         selected_price = self._comparison_price(
             issuer["issuer_id"], cutoff_day, market_source_id=market_source_id,
             observation_pin=observation_pin,
@@ -1034,6 +1066,58 @@ class EquityResearchService:
                 )
             contract = model.get("contract") or {}
             value_per_share = (model.get("outputs") or {}).get("value_per_share")
+            if model.get("executes"):
+                execution = output_binding.persist_institution_execution(
+                    self.db, issuer_id=issuer["issuer_id"], model=model,
+                    as_of=model_as_of, mode=mode,
+                )
+                model["fingerprint"] = execution["fingerprint"]
+                audit_block = model.get("audit") or {}
+                passing = bool(audit_block.get("passed"))
+                verdict = "arithmetic_pass" if passing else "arithmetic_failure"
+                evidence_ids = execution["evidence_ids"]
+                if not evidence_ids:
+                    for item in (metrics.get("metrics") or {}).values():
+                        if isinstance(item, dict):
+                            evidence_ids.extend(item.get("evidence_ids") or [])
+                audit_record = output_binding.persist_model_audit(
+                    self.db, run_id=execution["run_id"], issuer_id=issuer["issuer_id"],
+                    source_kind="institution",
+                    source_schema="atlas.institution_valuation.audit.v1",
+                    model_name=execution["model_name"],
+                    model_version=execution["model_version"],
+                    compiler_version=execution["compiler_version"],
+                    ir_version=execution["ir_version"],
+                    operator_versions=execution["operator_versions"],
+                    fingerprint=execution["fingerprint"], verdict=verdict, passed=passing,
+                    checks=list(audit_block.get("checks") or []),
+                    audit_outputs={
+                        key: value for key, value in (model.get("outputs") or {}).items()
+                        if key in {"value_per_share", "calculated_equity_value",
+                                   "residual_income_value"}
+                        and isinstance(value, (int, float)) and not isinstance(value, bool)
+                    },
+                    evidence_ids=sorted(set(evidence_ids)),
+                    assumption_ids=sorted((model.get("assumptions") or {}).keys()),
+                    observed_inputs={
+                        "period": _period_dict(metrics), "cutoff": model_as_of,
+                        "issuer_id": issuer["issuer_id"],
+                    },
+                    audited_at=model_as_of,
+                )
+                if passing:
+                    for claim_key in (
+                        "institution.value_per_share", "institution.equity_value",
+                        "institution.residual_income_value",
+                    ):
+                        output_name = output_binding.CATALOG[claim_key][1]
+                        raw = (model.get("outputs") or {}).get(output_name)
+                        if not isinstance(raw, (int, float)) or isinstance(raw, bool):
+                            continue
+                        _bind_if_missing(
+                            self.db, issuer_id=issuer["issuer_id"], claim_key=claim_key,
+                            run_id=execution["run_id"], audit_id=audit_record["audit_id"],
+                        )
             return {
                 **base,
                 "status": model["status"],
@@ -1066,7 +1150,8 @@ class EquityResearchService:
             merged = dict(defaults)
             merged.update(assumptions or {})
             dcf = fec_valuation.run_dcf(
-                self.db, issuer["issuer_id"], merged, as_of=as_of, mode=mode, persist=False
+                self.db, issuer["issuer_id"], merged, as_of=model_as_of, mode=mode,
+                persist=True, issuer_id=issuer["issuer_id"],
             )
         except (MissingDataError, ValidationError) as exc:
             return {
@@ -1076,6 +1161,51 @@ class EquityResearchService:
                 "context": getattr(exc, "context", {}),
             }
         audit = self._dcf_audit(dcf, metrics, eligibility)
+        dcf_manifest = dcf.get("manifest") or {}
+        passing = bool(audit.get("arithmetic_valid")) and audit.get("verdict") in {
+            "supported", "supported_with_findings", "arithmetic_pass"
+        }
+        verdict = audit.get("verdict")
+        if verdict not in output_binding.VERDICTS:
+            verdict = "arithmetic_pass" if passing else "arithmetic_failure"
+        audit_record = output_binding.persist_model_audit(
+            self.db, run_id=dcf["run_id"], issuer_id=issuer["issuer_id"],
+            source_kind="dcf", source_schema="atlas.equity_research.dcf_audit.v1",
+            model_name="unlevered_fcff_dcf",
+            model_version=str(dcf.get("version") or "1.0.0"),
+            compiler_version=dcf_manifest.get("compiler_version") or COMPILER_VERSION,
+            ir_version=dcf_manifest.get("ir_version") or "atlas.fec.ir.v1",
+            operator_versions=dcf_manifest.get("operator_versions") or {"dcf.model": "1.0.0"},
+            fingerprint=dcf["fingerprint"], verdict=verdict, passed=passing,
+            checks=list(audit.get("checks") or []),
+            audit_outputs={
+                key: (
+                    (exact.get("value") if isinstance(exact, dict) else exact)
+                    if (exact := (dcf.get("exact_outputs") or {}).get(key)) is not None
+                    else value
+                )
+                for key, value in (dcf.get("outputs") or {}).items()
+                if key in {"value_per_share", "equity_value", "enterprise_value", "pv_terminal"}
+                and isinstance(value, (int, float)) and not isinstance(value, bool)
+            },
+            evidence_ids=sorted(set(audit.get("evidence_ids") or [])),
+            assumption_ids=sorted((dcf.get("assumptions") or {}).keys()),
+            observed_inputs={
+                "period": _period_dict(metrics), "cutoff": model_as_of,
+                "issuer_id": issuer["issuer_id"],
+            },
+            audited_at=model_as_of,
+        )
+        if passing:
+            for claim_key in ("dcf.value_per_share", "dcf.equity_value",
+                              "dcf.enterprise_value", "dcf.pv_terminal"):
+                output_name = output_binding.CATALOG[claim_key][1]
+                if (dcf.get("outputs") or {}).get(output_name) is None:
+                    continue
+                _bind_if_missing(
+                    self.db, issuer_id=issuer["issuer_id"], claim_key=claim_key,
+                    run_id=dcf["run_id"], audit_id=audit_record["audit_id"],
+                )
         contract = build_contract(
             issuer=issuer,
             metrics=metrics,
@@ -1312,10 +1442,18 @@ class EquityResearchService:
             verdict = "supported_with_findings"
         else:
             verdict = "supported"
+        audit_evidence = sorted({
+            evidence_id
+            for item in (metrics.get("metrics") or {}).values()
+            if isinstance(item, dict)
+            for evidence_id in (item.get("evidence_ids") or [])
+            if isinstance(evidence_id, str) and evidence_id
+        })
         return {
             "schema": "atlas.equity_research.dcf_audit.v1",
             "method": VALUATION_METHOD,
             "eligibility": eligibility,
+            "evidence_ids": audit_evidence,
             "checks": checks,
             "arithmetic_valid": arithmetic_valid,
             "component_count": len(checks),
