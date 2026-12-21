@@ -20,9 +20,19 @@ from decimal import Decimal
 from fractions import Fraction
 from typing import Any, Iterable
 
+from atlas.core.units import (
+    UnitKind,
+    apply_scale_exponent,
+    apply_unit_scale,
+    canonical_unit_from_parts,
+    contains_scale_token,
+    is_canonical_scale_exponent,
+    parse_canonical_unit,
+)
 from atlas.fec import ExecutionEngine, compile_model
 from atlas.fec.compiler import COMPILER_VERSION
 from atlas.fec.operators import operator_versions
+from atlas.finance.derived_units import classify_operation
 
 from .financial_verification import (
     VerificationError,
@@ -104,6 +114,50 @@ def _decimal(text: Any) -> Any:
         return Decimal(str(text))
     except Exception:  # noqa: BLE001
         return None
+
+
+def _cell_parts_unit(cell: Cell):
+    """Canonical parsed unit reconstructed from a cell's currency and scale parts."""
+    if cell.currency is None or cell.scale is None:
+        return None
+    unit_text = canonical_unit_from_parts(cell.currency, cell.scale)
+    if unit_text is None:
+        return None
+    parsed = parse_canonical_unit(unit_text)
+    return parsed if parsed.valid else None
+
+
+def _unit_mismatch_kind(cells: Iterable[Cell]) -> str | None:
+    """Return the shared mismatch kind for cells, preserving scalar compatibility."""
+    items = list(cells)
+    for cell in items:
+        if cell.scale is None or not is_canonical_scale_exponent(cell.scale):
+            return "unknown_unit"
+    parsed_pairs = []
+    for cell in items:
+        if cell.currency:
+            parsed = _cell_parts_unit(cell)
+            if parsed is None:
+                return "unknown_unit"
+            parsed_pairs.append((cell.row_label or "cell", parsed))
+    if len(parsed_pairs) == len(items):
+        return classify_operation(parsed_pairs, UnitKind.MONETARY)
+    # Legacy currency-less scalar cells: both scales are validated above.
+    if len({cell.scale for cell in items}) > 1:
+        return "scale"
+    if len({cell.currency for cell in items}) > 1:
+        return "currency"
+    return None
+
+
+def _answer_unit_kind(cell: Cell):
+    """Canonical currency kind for a monetary cell; preserve legacy unknown units."""
+    if cell.currency:
+        parsed = _cell_parts_unit(cell)
+        if parsed is not None and parsed.currency:
+            return parsed.currency
+        return str(cell.currency).strip().upper() or cell.unit
+    return cell.unit
 
 
 def _fec_type(cell: Cell) -> str:
@@ -730,9 +784,10 @@ class FinancialAnswerEngine:
         a, b = left_valid[0], right_valid[0]
         if not allow_same_period and a.period == b.period:
             return self._refuse("period_mismatch", detail="both inputs report the same period"), None, None
-        if (a.scale, a.currency) != (b.scale, b.currency):
+        mismatch_kind = _unit_mismatch_kind([a, b])
+        if mismatch_kind is not None:
             return self._refuse("unit_mismatch", left=[a.scale, a.currency],
-                                right=[b.scale, b.currency]), None, None
+                                right=[b.scale, b.currency], mismatch_kind=mismatch_kind), None, None
         # A ratio across two filings combines amounts that may never have been printed together:
         # an amended or later filing can restate one side. Refuse unless the definitions match.
         if a.accession != b.accession:
@@ -796,10 +851,13 @@ class FinancialAnswerEngine:
         scales = {cell.scale for cell in cells}
         currencies = {cell.currency for cell in cells}
         if None in scales:
-            return self._refuse("unit_mismatch", detail="one or more inputs have unknown scale")
-        if len(scales) > 1 or len(currencies) > 1:
+            return self._refuse("unit_mismatch", detail="one or more inputs have unknown scale",
+                                mismatch_kind="unknown_unit")
+        mismatch_kind = _unit_mismatch_kind(cells)
+        if mismatch_kind is not None or len(scales) > 1 or len(currencies) > 1:
             return self._refuse("unit_mismatch", scales=sorted(scales, key=lambda s: s or -1),
-                                currencies=sorted(str(c) for c in currencies))
+                                currencies=sorted(str(c) for c in currencies),
+                                mismatch_kind=mismatch_kind or "unknown_unit")
         try:
             fec = _compile_and_run(name, inputs, nodes, output, values)
         except Exception as exc:  # noqa: BLE001 - a compiler refusal is a refusal, not a crash
@@ -818,13 +876,20 @@ class FinancialAnswerEngine:
                 displayed_fec=str(fec_displayed), displayed_independent=str(displayed))
         unit = ({"kind": "percent", "scale": 0} if "percent" in answer_type
                 else {"kind": "ratio", "scale": 0} if answer_type == "ratio"
-                else {"kind": cells[0].unit, "scale": cells[0].scale})
+                else {"kind": _answer_unit_kind(cells[0]), "scale": cells[0].scale})
         economic = None
         if answer_type in {"reported_value", "sum"} and cells[0].scale is not None:
             # ``verified`` is a Fraction. Stringifying a non-integral Fraction yields "n/d",
             # which Decimal cannot parse: a printed value like "2,368.4" crashed the answer
-            # path instead of producing 2,368,400,000.
-            scaled = verified * (10 ** cells[0].scale)
+            # path instead of producing 2,368,400,000. The scale comes from the shared parser.
+            if cells[0].currency:
+                unit_text = canonical_unit_from_parts(cells[0].currency, cells[0].scale)
+                if unit_text is None:
+                    return self._refuse("unit_mismatch", detail="unknown canonical unit",
+                                        mismatch_kind="unknown_unit")
+                scaled = apply_unit_scale(verified, unit_text)
+            else:
+                scaled = apply_scale_exponent(verified, cells[0].scale)
             economic = (str(scaled.numerator) if scaled.denominator == 1
                         else str(Decimal(scaled.numerator) / Decimal(scaled.denominator)))
         # The full evidence contract: what was asked, what was resolved, what was printed, where
@@ -972,10 +1037,14 @@ class FinancialAnswerEngine:
             })
         return payload
 
-    def _refuse(self, reason: str, **context: Any) -> dict[str, Any]:
+    def _refuse(self, reason: str, *, mismatch_kind: str | None = None,
+                **context: Any) -> dict[str, Any]:
         assert reason in ABSTENTION_REASONS, reason
+        if reason != "unit_mismatch":
+            mismatch_kind = None
         return {
-            "outcome": "abstained", "reason": reason, "context": context,
+            "outcome": "abstained", "reason": reason, "mismatch_kind": mismatch_kind,
+            "context": context,
             "engine_version": ENGINE_VERSION, "operator_version": OPERATOR_VERSION,
             "limitations": ["Atlas does not guess missing, ambiguous or unit-incompatible inputs."],
         }
@@ -1019,7 +1088,9 @@ def _statement_context(units: dict[str, dict], table: dict) -> dict[str, Any]:
         "(millions,", "(thousands,", "(billions,",
         "millions,", "thousands,", "billions,",
         # Bare unit words: 3M prints "(Millions, except per share amounts)" in-table.
-        "millions", "thousands", "billions",
+        "millions", "thousands", "billions", "trillions",
+        "in trillions", "trillions of dollars", "dollars in trillions",
+        "(trillions)", "(trillions,", "trillions,",
         "$ in millions", "$ in thousands", "usd in millions",
     )
     if not table.get("units"):
@@ -1033,7 +1104,8 @@ def _statement_context(units: dict[str, dict], table: dict) -> dict[str, Any]:
             # section title ("Item 8") while the scale lives in a neighbouring body line.
             for candidate in (body, heading, f"{heading}\n{body}"):
                 lowered = candidate.lower()
-                if any(pattern in lowered for pattern in scale_patterns):
+                if (any(pattern in lowered for pattern in scale_patterns)
+                        or contains_scale_token(candidate)):
                     scale_hint = candidate[:200]
                     break
             if scale_hint:
@@ -1044,10 +1116,11 @@ def _statement_context(units: dict[str, dict], table: dict) -> dict[str, Any]:
                     if not re.match(r"^\s*(?:note\s+\w+|\([a-z]{1,2}\)|\(\d{1,2}\)|"
                                     r"[*\u2020\u2021]+)\s*(?:\||$)", line, re.IGNORECASE)]
             candidate = "\n".join(kept)
-            if any(pattern in candidate.lower() for pattern in scale_patterns):
+            if (any(pattern in candidate.lower() for pattern in scale_patterns)
+                    or contains_scale_token(candidate)):
                 scale_hint = candidate[:200]
     caption = str(table.get("caption") or "").lower()
-    caption_has_scale = any(word in caption for word in ("million", "thousand", "billion"))
+    caption_has_scale = contains_scale_token(caption)
     units_value = table.get("units") or (None if caption_has_scale else scale_hint)
     return {
         "statement_title": identity.title,

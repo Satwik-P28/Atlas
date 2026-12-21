@@ -26,7 +26,9 @@ from ..core.temporal import AsOfMode, iso, iso_date, utcnow
 from ..storage.db import Database
 from . import read_models
 
-MODEL_VERSION = "atlas.materialized_metrics.v3"
+MODEL_VERSION = "atlas.materialized_metrics.v4"
+#: Independent revision of unit/scale semantics stored in snapshot identity and payload.
+UNIT_SCALE_SEMANTICS_REVISION = "atlas.unit_scale_semantics.v1"
 
 
 def normalize_as_of(as_of: str | None) -> str:
@@ -51,7 +53,10 @@ def generation(db: Database, issuer_id: str) -> str:
         (issuer_id,),
         0,
     )
-    return f"{row['seq'] if row else 0}|{row['n'] if row else 0}|{filings}|{bars}|{MODEL_VERSION}"
+    return (
+        f"{row['seq'] if row else 0}|{row['n'] if row else 0}|{filings}|{bars}|"
+        f"{MODEL_VERSION}|{UNIT_SCALE_SEMANTICS_REVISION}"
+    )
 
 
 def get_issuer_metrics(
@@ -77,7 +82,9 @@ def get_issuer_metrics(
         (issuer_id, instant, resolved_mode, MODEL_VERSION, token),
     )
     if existing is not None and not force:
-        return json.loads(existing["payload_json"])
+        cached = json.loads(existing["payload_json"])
+        if cached.get("unit_scale_semantics_revision") == UNIT_SCALE_SEMANTICS_REVISION:
+            return cached
 
     payload = read_models.issuer_metrics(
         db,
@@ -88,6 +95,7 @@ def get_issuer_metrics(
         # when the caller supplied no as-of date.
         market_basis=None if as_of else "current",
     )
+    payload["unit_scale_semantics_revision"] = UNIT_SCALE_SEMANTICS_REVISION
     evidence_ids = sorted(
         {
             evidence_id
