@@ -35,8 +35,6 @@ DOC = """<html><body>
 <table>
 <tr><td></td><td>2020</td><td>2019</td></tr>
 <tr><td>Total assets</td><td>2,500</td><td>2,000</td></tr>
-<tr><td>Total liabilities</td><td>1,000</td><td>800</td></tr>
-<tr><td>Total equity</td><td>1,500</td><td>1,200</td></tr>
 </table>
 </body></html>"""
 
