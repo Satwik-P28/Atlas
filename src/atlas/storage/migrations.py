@@ -1433,7 +1433,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(version=16, name="open_data_supersession_indexes", sql=_MIGRATION_016),
     Migration(version=17, name="open_data_integration_progress", sql=_MIGRATION_017),
     Migration(version=18, name="debt_support_semantics", sql=_MIGRATION_018),
-    Migration(version=19, name="atl_adv_002_model_output_bindings", sql=_MIGRATION_019),
+    Migration(version=19, name="atl_adv_002_model_output_binding", sql=_MIGRATION_019),
 )
 
 LATEST_VERSION = max(m.version for m in MIGRATIONS)
