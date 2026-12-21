@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from decimal import Decimal, InvalidOperation
 from typing import Any, Iterable
 
@@ -21,8 +22,52 @@ from ..fec.compiler import COMPILER_VERSION
 from ..storage.db import Database
 
 CLAIM_SCHEMA = "atlas.research_claim.v1"
-CLAIM_VERSION = "1.0.0"
+CLAIM_VERSION = "1.1.0"
 ARITHMETIC_VERSION = "atlas.claim.arithmetic.v1"
+
+FILING_IDENTITY_FIELDS = (
+    "issuer_id",
+    "evidence_id",
+    "accession_number",
+    "form_type",
+    "filed_date",
+    "period_start",
+    "period_end",
+    "concept",
+    "unit",
+    "currency",
+    "content_hash",
+    "availability_time",
+)
+
+_ISO_DATE_RE = re.compile(r"(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)")
+_FIN_NUMBER_RE = re.compile(
+    r"(?<![A-Za-z0-9_.])[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?"
+    r"(?![A-Za-z0-9_]|-[A-Za-z])"
+)
+_CURRENCY_CODES = frozenset({
+    "USD", "EUR", "GBP", "JPY", "CNY", "CAD", "AUD", "CHF", "HKD", "INR",
+    "BRL", "MXN", "KRW", "SEK", "NOK", "DKK", "NZD", "SGD", "ZAR", "RUB",
+    "PLN", "TRY", "TWD", "THB", "IDR", "MYR", "PHP", "VND", "SAR", "AED",
+    "ILS", "CLP", "COP", "PEN", "ARS",
+})
+_UNIT_WORDS = (
+    "per share", "basis points", "shares", "share", "ratio", "percent",
+    "percentage", "fraction", "bps", "units", "unit", "thousand", "million",
+    "billion", "trillion",
+)
+_COMPATIBILITY_CODES = frozenset({
+    "model_incompatible",
+    "binding_schema_unsupported",
+    "binding_model_mismatch",
+    "binding_fingerprint_mismatch",
+})
+_MISSING_CODES = frozenset({
+    "evidence_missing",
+    "filing_identity_missing",
+    "binding_missing",
+    "binding_output_missing",
+})
 
 CLAIM_TYPES = (
     "observed_fact",
@@ -107,6 +152,211 @@ def _money(value: Decimal | None) -> str:
     return "—" if value is None else f"{value:,.2f}"
 
 
+def _finite_dec(value: Any) -> Decimal | None:
+    parsed = _dec(value)
+    if parsed is None or not parsed.is_finite():
+        return None
+    return parsed
+
+
+def _canonical_decimal(value: Any) -> str | None:
+    parsed = _finite_dec(value)
+    if parsed is None:
+        return None
+    return format(parsed, "f")
+
+
+def _sha256_text(value: str) -> str:
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def _canonical_identity(value: Any) -> str:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def _sha256_identity(value: Any) -> str:
+    return _sha256_text(_canonical_identity(value))
+
+
+def _filing_identity_from_row(row: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "issuer_id": row.get("entity_id"),
+        "evidence_id": row.get("evidence_id"),
+        "accession_number": row.get("accession_number"),
+        "form_type": row.get("form_type"),
+        "filed_date": row.get("filed_date"),
+        "period_start": row.get("period_start"),
+        "period_end": row.get("period_end"),
+        "concept": row.get("concept"),
+        "unit": row.get("unit"),
+        "currency": row.get("currency"),
+        "content_hash": row.get("content_hash"),
+        "availability_time": row.get("availability_time"),
+    }
+
+
+def _phrase_present(text: str, phrase: str) -> bool:
+    if not phrase:
+        return False
+    return re.search(
+        r"(?<![A-Za-z0-9_])" + re.escape(phrase) + r"(?![A-Za-z0-9_])",
+        text,
+    ) is not None
+
+
+def _statement_unit_mismatch(statement: str, unit: Any, claim_type: str) -> bool:
+    unit_text = unit.strip() if isinstance(unit, str) else ""
+    unit_present = bool(unit_text) and _phrase_present(statement, unit_text)
+    if claim_type in {"observed_fact", "model_output"} and not unit_present:
+        return True
+    scan = statement
+    if unit_present:
+        scan = re.sub(re.escape(unit_text), " ", scan)
+    unit_lower = unit_text.lower()
+    for code in re.findall(r"(?<![A-Za-z])[A-Za-z]{3}(?![A-Za-z])", scan):
+        if code.upper() in _CURRENCY_CODES and code.upper() not in unit_text.upper():
+            return True
+    for token in _UNIT_WORDS:
+        if token in unit_lower:
+            continue
+        if _phrase_present(scan, token):
+            return True
+    return False
+
+
+def _statement_diagnostics(claim: dict[str, Any], claim_type: str) -> list[dict[str, Any]]:
+    statement = claim.get("statement")
+    if not isinstance(statement, str) or not statement.strip():
+        return [{
+            "code": "statement_missing",
+            "detail": "factual claim statement is absent, empty, or not a string",
+            "field": "statement",
+        }]
+    diagnostics: list[dict[str, Any]] = []
+    dates = _ISO_DATE_RE.findall(statement)
+    period_end = (claim.get("period") or {}).get("end")
+    if period_end:
+        conflicting = [value for value in dates if value != str(period_end)]
+        if conflicting:
+            diagnostics.append({
+                "code": "statement_period_mismatch",
+                "detail": f"statement date {conflicting[0]} differs from bound period end "
+                          f"{period_end}",
+                "field": "statement",
+            })
+    tokens = _FIN_NUMBER_RE.findall(_ISO_DATE_RE.sub(" ", statement))
+    parsed: list[Decimal] = []
+    unparseable = False
+    for token in tokens:
+        try:
+            value = Decimal(token.replace(",", ""))
+        except (InvalidOperation, ValueError):
+            unparseable = True
+            break
+        if not value.is_finite():
+            unparseable = True
+            break
+        parsed.append(value)
+    claim_value = _finite_dec(claim.get("value"))
+    if unparseable or not parsed:
+        diagnostics.append({
+            "code": "statement_unparseable",
+            "detail": "statement does not contain a parseable required financial number",
+            "field": "statement",
+        })
+    else:
+        distinct = set(parsed)
+        if len(distinct) > 1:
+            diagnostics.append({
+                "code": "statement_multiple_values",
+                "detail": f"statement contains {len(distinct)} distinct financial numbers",
+                "field": "statement",
+            })
+        elif claim_value is None:
+            diagnostics.append({
+                "code": "statement_unparseable",
+                "detail": f"claim value {claim.get('value')!r} is not a parseable decimal",
+                "field": "value",
+            })
+        else:
+            only = next(iter(distinct))
+            if only != claim_value:
+                diagnostics.append({
+                    "code": "statement_value_mismatch",
+                    "detail": f"statement value {only} differs from claim value {claim_value}",
+                    "field": "statement",
+                })
+    if _statement_unit_mismatch(statement, claim.get("unit"), claim_type):
+        diagnostics.append({
+            "code": "statement_unit_mismatch",
+            "detail": f"statement unit does not match the claim value unit "
+                      f"{claim.get('unit')!r}",
+            "field": "unit",
+        })
+    return diagnostics
+
+
+def _select_outcome(diagnostics: list[dict[str, Any]], checks: list[dict[str, Any]]) -> str:
+    codes = {item.get("code") for item in diagnostics}
+    if codes & _COMPATIBILITY_CODES:
+        return "incompatible_model"
+    if codes & _MISSING_CODES:
+        return "missing_evidence"
+    if diagnostics:
+        return "unsupported"
+    if not all(check.get("passed") for check in checks):
+        return "unsupported"
+    return "verified"
+
+
+def verified_state_matches(claim: dict[str, Any]) -> bool:
+    """Return True only when a claim's current identity matches its verified block."""
+    verification = claim.get("verification") or {}
+    if verification.get("outcome") != "verified":
+        return False
+    statement = claim.get("statement")
+    if not isinstance(statement, str):
+        return False
+    if verification.get("statement_sha256") != _sha256_text(statement):
+        return False
+    value = _finite_dec(claim.get("value"))
+    verified_value = _finite_dec(verification.get("verified_value"))
+    if value is None or verified_value is None or value != verified_value:
+        return False
+    if verification.get("verified_unit") != claim.get("unit"):
+        return False
+    claim_type = claim.get("claim_type")
+    filing_hash = verification.get("filing_identity_sha256")
+    expected = verification.get("filing_identity")
+    if claim_type in {"observed_fact", "derived_financial_metric"}:
+        # Absence of the filing digest or identity fails closed; it never skips the check.
+        if not isinstance(filing_hash, str) or not filing_hash:
+            return False
+        if expected is None:
+            return False
+    if filing_hash is not None:
+        if claim_type == "observed_fact":
+            binding = claim.get("filing_binding")
+            if not isinstance(binding, dict) or not isinstance(expected, dict):
+                return False
+            if _canonical_identity(binding) != _canonical_identity(expected):
+                return False
+        elif claim_type == "derived_financial_metric":
+            if not isinstance(expected, list):
+                return False
+            current: list[dict[str, Any]] = []
+            for entry in (claim.get("computation") or {}).get("inputs") or []:
+                binding = entry.get("filing_binding")
+                if not isinstance(binding, dict):
+                    return False
+                current.append({"input_key": entry.get("key"), **binding})
+            if _canonical_identity(current) != _canonical_identity(expected):
+                return False
+        if filing_hash != _sha256_identity(expected):
+            return False
+    return True
+
+
 def claim_id(issuer_id: str, claim_type: str, key: str) -> str:
     digest = hashlib.sha256(f"{issuer_id}|{claim_type}|{key}".encode("utf-8")).hexdigest()
     return f"CLM-{digest[:16]}"
@@ -132,6 +382,7 @@ def _claim(
     limitations: Iterable[str] = (),
     concept: str | None = None,
     requires_review: bool = False,
+    filing_binding: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     if claim_type not in CLAIM_TYPES:
         raise ValidationError("unknown claim type", claim_type=claim_type)
@@ -156,6 +407,7 @@ def _claim(
         "assumption_ids": sorted(set(assumptions)),
         "transformation": transformation,
         "computation": computation,
+        "filing_binding": filing_binding,
         "verification": {
             "outcome": NON_FACTUAL_OUTCOME
             if claim_type not in FACTUAL_TYPES
@@ -178,7 +430,18 @@ def _period(metrics: dict[str, Any]) -> dict[str, Any]:
 
 
 # --------------------------------------------------------------------------- builders
-def _fact_claims(analysis: dict[str, Any], *, cutoff: str) -> list[dict[str, Any]]:
+def _fact_filing_binding(
+    db: Database | None, evidence_ids: list[str],
+) -> dict[str, Any] | None:
+    if db is None or len(evidence_ids) != 1:
+        return None
+    row = _evidence_rows(db, evidence_ids).get(evidence_ids[0])
+    return None if row is None else _filing_identity_from_row(row)
+
+
+def _fact_claims(
+    analysis: dict[str, Any], *, cutoff: str, db: Database | None = None,
+) -> list[dict[str, Any]]:
     workspace = analysis["workspace"]
     metrics = workspace["metrics"]
     issuer_id = workspace["company"]["issuer_id"]
@@ -188,22 +451,25 @@ def _fact_claims(analysis: dict[str, Any], *, cutoff: str) -> list[dict[str, Any
         item = (metrics.get("metrics") or {}).get(key)
         if not isinstance(item, dict) or item.get("value") is None:
             continue
-        value = _dec(item["value"])
+        unit = item.get("unit")
+        value_text = _canonical_decimal(item["value"]) or str(item["value"])
+        evidence_ids = sorted(set(item.get("evidence_ids") or []))
         claims.append(_claim(
             issuer_id=issuer_id,
             claim_type="observed_fact",
             key=key,
             concept=item.get("concept") or key,
             statement=(
-                f"{key.replace('_', ' ').capitalize()} was {_money(value)} "
-                f"{item.get('unit') or 'USD'} for period {period.get('end') or 'unknown'}."
+                f"{key.replace('_', ' ').capitalize()} was {value_text} "
+                f"{unit or 'USD'} for period {period.get('end') or 'unknown'}."
             ),
             value=item["value"],
-            unit=item.get("unit"),
+            unit=unit,
             currency=item.get("currency") or "USD",
             period=period,
             cutoff=cutoff,
-            evidence_ids=item.get("evidence_ids") or [],
+            evidence_ids=evidence_ids,
+            filing_binding=_fact_filing_binding(db, evidence_ids),
             limitations=[
                 "Reported value as stored; Atlas does not adjust or smooth the figure."
             ],
@@ -211,7 +477,9 @@ def _fact_claims(analysis: dict[str, Any], *, cutoff: str) -> list[dict[str, Any
     return claims
 
 
-def _derived_claims(analysis: dict[str, Any], *, cutoff: str) -> list[dict[str, Any]]:
+def _derived_claims(
+    analysis: dict[str, Any], *, cutoff: str, db: Database | None = None,
+) -> list[dict[str, Any]]:
     workspace = analysis["workspace"]
     metrics = workspace["metrics"]
     issuer_id = workspace["company"]["issuer_id"]
@@ -228,20 +496,22 @@ def _derived_claims(analysis: dict[str, Any], *, cutoff: str) -> list[dict[str, 
             if not isinstance(source, dict) or source.get("value") is None:
                 usable = False
                 break
+            evidence_ids = sorted(set(source.get("evidence_ids") or []))
             inputs.append({
                 "key": name,
                 "value": str(source["value"]),
-                "evidence_ids": sorted(set(source.get("evidence_ids") or [])),
+                "evidence_ids": evidence_ids,
+                "filing_binding": _fact_filing_binding(db, evidence_ids),
             })
         if not usable:
             continue
-        value = _dec(item["value"])
+        value_text = _canonical_decimal(item["value"]) or str(item["value"])
         claims.append(_claim(
             issuer_id=issuer_id,
             claim_type="derived_financial_metric",
             key=key,
             concept=key,
-            statement=f"{spec['display']} is {value if value is None else round(float(value), 10)} "
+            statement=f"{spec['display']} is {value_text} "
                       f"computed as `{spec['formula']}` for period {period.get('end') or 'unknown'}.",
             value=item["value"],
             unit=item.get("unit"),
@@ -295,16 +565,18 @@ def _model_claims(analysis: dict[str, Any], *, cutoff: str) -> list[dict[str, An
         for key in ("value_per_share", "equity_value", "residual_income_value"):
             if outputs.get(key) is None:
                 continue
+            unit = "USD per share" if key == "value_per_share" else "USD"
+            value_text = _canonical_decimal(outputs[key]) or str(outputs[key])
             model_claims.append(_claim(
                 issuer_id=issuer_id,
                 claim_type="model_output",
                 key=f"institution.{key}",
                 statement=(
                     f"`{institutional.get('method')}` v{institutional.get('model_version')} "
-                    f"returns {key} = {outputs[key]} USD."
+                    f"returns {key} = {value_text} {unit}."
                 ),
-                value=outputs[key],
-                unit="USD per share" if key == "value_per_share" else "USD",
+                value=value_text,
+                unit=unit,
                 currency="USD",
                 period=_period(workspace["metrics"]),
                 cutoff=cutoff,
@@ -332,16 +604,18 @@ def _model_claims(analysis: dict[str, Any], *, cutoff: str) -> list[dict[str, An
     for key in ("value_per_share", "equity_value", "enterprise_value", "pv_terminal"):
         if outputs.get(key) is None:
             continue
+        unit = "USD per share" if key == "value_per_share" else "USD"
+        value_text = _canonical_decimal(outputs[key]) or str(outputs[key])
         model_claims.append(_claim(
             issuer_id=issuer_id,
             claim_type="model_output",
             key=f"dcf.{key}",
             statement=(
                 f"Compiled FCFF DCF returns {key.replace('_', ' ')} = "
-                f"{_money(_dec(outputs[key]))} USD."
+                f"{value_text} {unit}."
             ),
-            value=outputs[key],
-            unit="USD per share" if key == "value_per_share" else "USD",
+            value=value_text,
+            unit=unit,
             currency="USD",
             period=_period(workspace["metrics"]),
             cutoff=cutoff,
@@ -488,11 +762,13 @@ def _hypothesis_claims(analysis: dict[str, Any], *, cutoff: str) -> list[dict[st
     )]
 
 
-def build_claims(analysis: dict[str, Any], *, cutoff: str) -> list[dict[str, Any]]:
+def build_claims(
+    analysis: dict[str, Any], *, cutoff: str, db: Database | None = None,
+) -> list[dict[str, Any]]:
     """Build every claim the memo may state, from the existing analysis only."""
     claims: list[dict[str, Any]] = []
-    claims.extend(_fact_claims(analysis, cutoff=cutoff))
-    claims.extend(_derived_claims(analysis, cutoff=cutoff))
+    claims.extend(_fact_claims(analysis, cutoff=cutoff, db=db))
+    claims.extend(_derived_claims(analysis, cutoff=cutoff, db=db))
     claims.extend(_model_claims(analysis, cutoff=cutoff))
     claims.extend(_assumption_claims(analysis, cutoff=cutoff))
     claims.extend(_disclosure_claims(analysis, cutoff=cutoff))
@@ -517,20 +793,31 @@ def _evidence_rows(db: Database, evidence_ids: Iterable[str]) -> dict[str, dict[
 
 
 def _verify_inputs(db: Database, inputs: list[dict[str, Any]], issuer_id: str,
-                   period_end: str | None) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+                   period_end: str | None
+                   ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
     checks: list[dict[str, Any]] = []
     diagnostics: list[dict[str, Any]] = []
-    all_ids = [eid for entry in inputs for eid in entry["evidence_ids"]]
+    identities: list[dict[str, Any]] = []
+    all_ids = [
+        eid for entry in inputs for eid in (entry.get("evidence_ids") or [])
+    ]
     rows = _evidence_rows(db, all_ids)
     for entry in inputs:
-        expected = _dec(entry["value"])
+        key = entry.get("key")
+        entry_ids = sorted(set(entry.get("evidence_ids") or []))
+        expected = _finite_dec(entry.get("value"))
         matched = False
-        for evidence_id in entry["evidence_ids"]:
+        if not entry_ids:
+            diagnostics.append({
+                "code": "evidence_missing",
+                "detail": f"input `{key}` cites no evidence",
+            })
+        for evidence_id in entry_ids:
             row = rows.get(evidence_id)
             if row is None:
                 diagnostics.append({
                     "code": "evidence_missing",
-                    "detail": f"input `{entry['key']}` cites unknown evidence {evidence_id}",
+                    "detail": f"input `{key}` cites unknown evidence {evidence_id}",
                     "evidence_id": evidence_id,
                 })
                 continue
@@ -541,26 +828,95 @@ def _verify_inputs(db: Database, inputs: list[dict[str, Any]], issuer_id: str,
                     "evidence_id": evidence_id,
                 })
                 continue
-            stored = _dec(row["value_numeric"])
+            stored = _finite_dec(row["value_numeric"])
             if stored is not None and expected is not None and stored == expected:
                 matched = True
                 if period_end and row.get("period_end") and row["period_end"] != period_end:
                     checks.append({
-                        "name": f"input {entry['key']} period",
+                        "name": f"input {key} period",
                         "passed": False,
                         "detail": f"stored period {row['period_end']} differs from {period_end}",
                     })
+                    diagnostics.append({
+                        "code": "period_mismatch",
+                        "detail": f"input `{key}` stored period {row['period_end']} differs from "
+                                  f"claim period {period_end}",
+                        "evidence_id": evidence_id,
+                    })
         checks.append({
-            "name": f"input {entry['key']} resolves to stored evidence",
+            "name": f"input {key} resolves to stored evidence",
             "passed": matched,
-            "detail": f"{len(entry['evidence_ids'])} cited record(s)",
+            "detail": f"{len(entry_ids)} cited record(s)",
         })
         if not matched:
             diagnostics.append({
                 "code": "value_mismatch",
-                "detail": f"no cited record for `{entry['key']}` holds {entry['value']}",
+                "detail": f"no cited record for `{key}` holds {entry.get('value')}",
             })
-    return checks, diagnostics
+        existing_rows = [(eid, rows[eid]) for eid in entry_ids if eid in rows]
+        if not existing_rows:
+            if entry_ids:
+                diagnostics.append({
+                    "code": "filing_identity_missing",
+                    "detail": f"input `{key}` has no stored evidence row for its filing identity",
+                })
+            continue
+        if len(existing_rows) > 1:
+            checks.append({
+                "name": f"input {key} filing identity matches stored evidence",
+                "passed": False,
+                "detail": f"{len(existing_rows)} cited rows disagree",
+            })
+            diagnostics.append({
+                "code": "filing_identity_ambiguous",
+                "detail": f"input `{key}` cites multiple evidence rows with different filing "
+                          "identities",
+                "evidence_ids": [eid for eid, _ in existing_rows],
+            })
+            continue
+        evidence_id, row = existing_rows[0]
+        identity = _filing_identity_from_row(row)
+        binding = entry.get("filing_binding")
+        if not isinstance(binding, dict) or any(
+            field not in binding for field in FILING_IDENTITY_FIELDS
+        ):
+            checks.append({
+                "name": f"input {key} filing identity matches stored evidence",
+                "passed": False,
+                "detail": f"input `{key}` lacks a complete filing binding",
+            })
+            diagnostics.append({
+                "code": "filing_identity_missing",
+                "detail": f"input `{key}` lacks a complete filing_binding for {evidence_id}",
+                "evidence_id": evidence_id,
+            })
+            continue
+        mismatches = [
+            field for field in FILING_IDENTITY_FIELDS
+            if binding.get(field) != identity.get(field)
+        ]
+        if mismatches:
+            field = mismatches[0]
+            checks.append({
+                "name": f"input {key} filing identity matches stored evidence",
+                "passed": False,
+                "detail": f"input `{key}` filing field {field} differs from stored row",
+            })
+            diagnostics.append({
+                "code": "filing_identity_mismatch",
+                "detail": f"input `{key}` filing binding field {field} is "
+                          f"{binding.get(field)!r}, stored row holds {identity.get(field)!r}",
+                "evidence_id": evidence_id,
+                "field": field,
+            })
+            continue
+        checks.append({
+            "name": f"input {key} filing identity matches stored evidence",
+            "passed": True,
+            "detail": f"{evidence_id} {identity.get('accession_number')}",
+        })
+        identities.append({"input_key": key, **identity})
+    return checks, diagnostics, identities
 
 
 def _compute(key: str, values: dict[str, Decimal]) -> Decimal | None:
@@ -583,7 +939,6 @@ def _compute(key: str, values: dict[str, Decimal]) -> Decimal | None:
 def verify_claim(db: Database, claim: dict[str, Any]) -> dict[str, Any]:
     """Verify one claim and return the claim with its verification block filled in."""
     claim = json.loads(json.dumps(claim))
-    outcome = "unsupported"
     checks: list[dict[str, Any]] = []
     diagnostics: list[dict[str, Any]] = []
     claim_type = claim["claim_type"]
@@ -599,9 +954,13 @@ def verify_claim(db: Database, claim: dict[str, Any]) -> dict[str, Any]:
         }
         return claim
 
-    rows = _evidence_rows(db, claim["evidence_ids"])
-    if claim["evidence_ids"]:
-        missing = [eid for eid in claim["evidence_ids"] if eid not in rows]
+    statement_passed = False
+    matched_filing_identity: Any = None
+    matched_filing_sha: str | None = None
+    evidence_ids = claim.get("evidence_ids") or []
+    rows = _evidence_rows(db, evidence_ids)
+    if evidence_ids:
+        missing = [eid for eid in evidence_ids if eid not in rows]
         if missing:
             diagnostics.append({
                 "code": "evidence_missing",
@@ -610,24 +969,25 @@ def verify_claim(db: Database, claim: dict[str, Any]) -> dict[str, Any]:
             })
 
     if claim_type == "observed_fact":
-        value = _dec(claim["value"])
+        value = _finite_dec(claim.get("value"))
+        period = claim.get("period") or {}
         matched_value = False
-        for evidence_id in claim["evidence_ids"]:
+        for evidence_id in evidence_ids:
             row = rows.get(evidence_id)
             if row is None:
                 continue
-            if row["entity_id"] != claim["issuer_id"]:
+            if row["entity_id"] != claim.get("issuer_id"):
                 diagnostics.append({
                     "code": "issuer_mismatch",
                     "detail": f"{evidence_id} belongs to {row['entity_id']}",
                     "evidence_id": evidence_id,
                 })
                 continue
-            if claim["period"].get("end") and row.get("period_end") != claim["period"]["end"]:
+            if period.get("end") and row.get("period_end") != period["end"]:
                 diagnostics.append({
                     "code": "period_mismatch",
                     "detail": f"{evidence_id} period {row.get('period_end')} differs from "
-                              f"{claim['period']['end']}",
+                              f"{period['end']}",
                     "evidence_id": evidence_id,
                 })
                 continue
@@ -646,12 +1006,12 @@ def verify_claim(db: Database, claim: dict[str, Any]) -> dict[str, Any]:
                     "evidence_id": evidence_id,
                 })
                 continue
-            stored = _dec(row["value_numeric"])
+            stored = _finite_dec(row["value_numeric"])
             if stored is None or value is None or stored != value:
                 diagnostics.append({
                     "code": "value_mismatch",
                     "detail": f"{evidence_id} stores {row['value_numeric']} but the claim states "
-                              f"{claim['value']}",
+                              f"{claim.get('value')}",
                     "evidence_id": evidence_id,
                 })
                 continue
@@ -668,31 +1028,101 @@ def verify_claim(db: Database, claim: dict[str, Any]) -> dict[str, Any]:
         checks.append({
             "name": "claim matches a stored observation exactly",
             "passed": matched_value,
-            "detail": f"{len(claim['evidence_ids'])} cited record(s)",
+            "detail": f"{len(evidence_ids)} cited record(s)",
         })
-        if not claim["evidence_ids"]:
+        if not evidence_ids:
             diagnostics.append({
                 "code": "evidence_missing",
                 "detail": "a factual claim must cite at least one evidence id",
             })
-        outcome = "verified" if matched_value and not diagnostics else (
-            "missing_evidence" if any(d["code"] == "evidence_missing" for d in diagnostics)
-            else "unsupported"
-        )
+
+        statement_diags = _statement_diagnostics(claim, claim_type)
+        checks.append({
+            "name": "claim statement matches verified value, unit and period",
+            "passed": not statement_diags,
+            "detail": (
+                "statement identity matches the claim value, unit and period"
+                if not statement_diags else statement_diags[0]["detail"]
+            ),
+        })
+        diagnostics.extend(statement_diags)
+        statement_passed = not statement_diags
+
+        cited_ids = sorted(set(evidence_ids))
+        existing_ids = [eid for eid in cited_ids if eid in rows]
+        if cited_ids:
+            if len(existing_ids) > 1:
+                checks.append({
+                    "name": "filing identity matches cited evidence",
+                    "passed": False,
+                    "detail": f"{len(existing_ids)} cited rows disagree",
+                })
+                diagnostics.append({
+                    "code": "filing_identity_ambiguous",
+                    "detail": "cited evidence rows have different filing identities; no single "
+                              "explicit binding exists",
+                    "evidence_ids": existing_ids,
+                })
+            elif len(existing_ids) == 1:
+                evidence_id = existing_ids[0]
+                identity = _filing_identity_from_row(rows[evidence_id])
+                binding = claim.get("filing_binding")
+                if not isinstance(binding, dict) or any(
+                    field not in binding for field in FILING_IDENTITY_FIELDS
+                ):
+                    checks.append({
+                        "name": "filing identity matches cited evidence",
+                        "passed": False,
+                        "detail": f"claim lacks a complete filing_binding for {evidence_id}",
+                    })
+                    diagnostics.append({
+                        "code": "filing_identity_missing",
+                        "detail": f"claim lacks a complete filing_binding for cited evidence "
+                                  f"{evidence_id}",
+                        "evidence_id": evidence_id,
+                    })
+                else:
+                    mismatches = [
+                        field for field in FILING_IDENTITY_FIELDS
+                        if binding.get(field) != identity.get(field)
+                    ]
+                    if mismatches:
+                        field = mismatches[0]
+                        checks.append({
+                            "name": "filing identity matches cited evidence",
+                            "passed": False,
+                            "detail": f"filing binding field {field} differs from stored row",
+                        })
+                        diagnostics.append({
+                            "code": "filing_identity_mismatch",
+                            "detail": f"filing binding field {field} is "
+                                      f"{binding.get(field)!r}, stored row holds "
+                                      f"{identity.get(field)!r}",
+                            "evidence_id": evidence_id,
+                            "field": field,
+                        })
+                    else:
+                        checks.append({
+                            "name": "filing identity matches cited evidence",
+                            "passed": True,
+                            "detail": f"{evidence_id} {identity.get('accession_number')}",
+                        })
+                        matched_filing_identity = identity
+                        matched_filing_sha = _sha256_identity(identity)
 
     elif claim_type == "derived_financial_metric":
         computation = claim.get("computation") or {}
         inputs = computation.get("inputs") or []
-        input_checks, input_diagnostics = _verify_inputs(
-            db, inputs, claim["issuer_id"], claim["period"].get("end")
+        input_checks, input_diagnostics, input_identities = _verify_inputs(
+            db, inputs, claim.get("issuer_id"), (claim.get("period") or {}).get("end")
         )
         checks.extend(input_checks)
         diagnostics.extend(input_diagnostics)
-        values = {entry["key"]: _dec(entry["value"]) for entry in inputs}
+        values = {entry["key"]: _finite_dec(entry.get("value")) for entry in inputs}
         expected = _compute(computation.get("formula_key") or "", {
             key: value for key, value in values.items() if value is not None
         })
-        stated = _dec(claim["value"])
+        stated = _finite_dec(claim.get("value"))
         tolerance = RELATIVE_TOLERANCE * max(Decimal(1), abs(expected)) if expected is not None else None
         reproducible = (
             expected is not None and stated is not None and tolerance is not None
@@ -709,18 +1139,42 @@ def verify_claim(db: Database, claim: dict[str, Any]) -> dict[str, Any]:
                 "code": "value_mismatch",
                 "detail": "the derived value does not reproduce from its recorded inputs",
             })
-        outcome = "verified" if reproducible and not diagnostics else (
-            "missing_evidence" if any(d["code"] == "evidence_missing" for d in diagnostics)
-            else "unsupported"
-        )
+
+        statement_diags = _statement_diagnostics(claim, claim_type)
+        checks.append({
+            "name": "claim statement matches verified value, unit and period",
+            "passed": not statement_diags,
+            "detail": (
+                "statement identity matches the claim value, unit and period"
+                if not statement_diags else statement_diags[0]["detail"]
+            ),
+        })
+        diagnostics.extend(statement_diags)
+        statement_passed = not statement_diags
+        filing_codes = {
+            "filing_identity_missing", "filing_identity_mismatch",
+            "filing_identity_ambiguous",
+        }
+        if (
+            inputs and len(input_identities) == len(inputs)
+            and not any(item.get("code") in filing_codes for item in diagnostics)
+        ):
+            matched_filing_identity = input_identities
+            matched_filing_sha = _sha256_identity(input_identities)
 
     elif claim_type == "model_output":
         model = claim.get("model") or {}
+        manifest_ok = bool(model.get("name") and model.get("version"))
         checks.append({
             "name": "model execution manifest is recorded",
-            "passed": bool(model.get("name") and model.get("version")),
+            "passed": manifest_ok,
             "detail": f"{model.get('name')} v{model.get('version')}",
         })
+        if not manifest_ok:
+            diagnostics.append({
+                "code": "model_incompatible",
+                "detail": "model execution manifest is incomplete",
+            })
         compiler = model.get("compiler_version")
         compatible = compiler in (None, COMPILER_VERSION)
         checks.append({
@@ -735,9 +1189,10 @@ def verify_claim(db: Database, claim: dict[str, Any]) -> dict[str, Any]:
             "detail": f"verdict {model.get('audit_verdict')}",
         })
         assumptions = (analysis_assumptions := claim.get("assumption_ids") or [])
+        assumptions_ok = bool(assumptions)
         checks.append({
             "name": "assumptions are declared",
-            "passed": bool(assumptions),
+            "passed": assumptions_ok,
             "detail": f"{len(analysis_assumptions)} assumption(s)",
         })
         if not compatible:
@@ -750,18 +1205,44 @@ def verify_claim(db: Database, claim: dict[str, Any]) -> dict[str, Any]:
                 "code": "model_audit_failed",
                 "detail": f"audit verdict {model.get('audit_verdict')}",
             })
-        outcome = (
-            "incompatible_model" if any(d["code"] == "model_incompatible" for d in diagnostics)
-            else "verified" if all(check["passed"] for check in checks)
-            else "unsupported"
-        )
+        if not assumptions_ok:
+            diagnostics.append({
+                "code": "model_incompatible",
+                "detail": "model assumptions are not declared",
+            })
 
-    claim["verification"] = {
+        statement_diags = _statement_diagnostics(claim, claim_type)
+        checks.append({
+            "name": "claim statement matches verified value, unit and period",
+            "passed": not statement_diags,
+            "detail": (
+                "statement identity matches the claim value, unit and period"
+                if not statement_diags else statement_diags[0]["detail"]
+            ),
+        })
+        diagnostics.extend(statement_diags)
+        statement_passed = not statement_diags
+
+    outcome = _select_outcome(diagnostics, checks)
+    verification: dict[str, Any] = {
         "outcome": outcome,
         "checks": checks,
         "diagnostics": diagnostics,
         "requires_review": outcome not in {"verified"} and outcome != NON_FACTUAL_OUTCOME,
     }
+    if statement_passed:
+        verification["statement_sha256"] = _sha256_text(claim["statement"])
+        canonical_value = _canonical_decimal(claim.get("value"))
+        if canonical_value is not None:
+            verification["verified_value"] = canonical_value
+        verification["verified_unit"] = claim.get("unit")
+    if matched_filing_identity is not None:
+        verification["filing_identity"] = matched_filing_identity
+        verification["filing_identity_sha256"] = matched_filing_sha
+    claim["verification"] = verification
+    claim["requires_review"] = (
+        bool(claim.get("requires_review")) or outcome not in {"verified"}
+    )
     return claim
 
 

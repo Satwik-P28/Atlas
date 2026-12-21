@@ -74,7 +74,7 @@ class Unit:
         return self.raw
 
 
-_PURE_UNITS = {
+_PURE_UNITS: dict[str, UnitKind] = {
     "pure": UnitKind.PURE,
     "ratio": UnitKind.PURE,
     "number": UnitKind.PURE,
@@ -84,70 +84,154 @@ _PURE_UNITS = {
     "share(s)": UnitKind.SHARES,
 }
 
-_SCALE_WORDS = {
-    "thousand": 3,
-    "thousands": 3,
-    "000": 3,
-    "million": 6,
-    "millions": 6,
-    "mm": 6,
-    "billion": 9,
-    "billions": 9,
-    "bn": 9,
+#: The single authoritative scale table. Values are (power-of-ten exponent, canonical word).
+#: Suffixes map to an exponent; values are compared, never rescaled, by financial callers.
+SCALE_TABLE: dict[str, tuple[int, str | None]] = {
+    "": (0, None),
+    "thousand": (3, "thousand"),
+    "thousands": (3, "thousand"),
+    "000": (3, "thousand"),
+    "million": (6, "million"),
+    "millions": (6, "million"),
+    "mm": (6, "million"),
+    "billion": (9, "billion"),
+    "billions": (9, "billion"),
+    "bn": (9, "billion"),
+    "trillion": (12, "trillion"),
+    "trillions": (12, "trillion"),
 }
+
+
+@dataclass(frozen=True, slots=True)
+class CanonicalUnit:
+    """A unit parsed under the ATL-WO-4 canonical scale grammar."""
+
+    raw: str | None
+    kind: UnitKind
+    currency: str | None
+    scale: int | None
+    canonical: str | None
+    valid: bool
+
+
+def _canonical_unknown(raw: str | None, currency: str | None = None) -> CanonicalUnit:
+    return CanonicalUnit(
+        raw=raw, kind=UnitKind.UNKNOWN, currency=currency,
+        scale=None, canonical=None, valid=False,
+    )
+
+
+def currency_token(raw: str | None) -> str | None:
+    """Return a standalone leading 3-letter currency token for diagnostics, else ``None``.
+
+    Used for mismatch metadata on invalid units (for example ``USD crore`` keeps
+    ``USD`` while ``USDD``/``USD-mm``/``$$USD`` yield ``None``). It never validates
+    the rest of the unit string.
+    """
+    if raw is None:
+        return None
+    text = str(raw).strip()
+    if not text:
+        return None
+    if text.startswith("$"):
+        text = text[1:].lstrip()
+    match = re.match(r"^([A-Za-z]{3})(?=$|[\s/])", text)
+    if not match or not match.group(1).isascii():
+        return None
+    return match.group(1).upper()
+
+
+def parse_canonical_unit(raw: str | None) -> CanonicalUnit:
+    """Parse a reported unit text under the exact ATL-WO-4 scale grammar.
+
+    Normalize for comparison: trim, collapse internal whitespace, strip exactly
+    one leading ``$`` and trim spaces after it, lowercase. A monetary unit is one
+    3-letter ASCII currency token optionally followed by one scale suffix from
+    :data:`SCALE_TABLE`. Anything else fails as ``unknown_unit``. No scale factor
+    is ever applied to a value here.
+    """
+    if raw is None:
+        return _canonical_unknown(None)
+    text = str(raw)
+    diagnostic_currency = currency_token(text)
+    compact = " ".join(text.strip().split())
+    if not compact:
+        return _canonical_unknown(text)
+    if compact.startswith("$"):
+        compact = compact[1:].lstrip()
+    if not compact or "$" in compact:
+        return _canonical_unknown(text, diagnostic_currency)
+    lowered = compact.lower()
+
+    if "/" in lowered:
+        if lowered.count("/") != 1:
+            return _canonical_unknown(text, diagnostic_currency)
+        numerator, _, denominator = lowered.partition("/")
+        numerator = numerator.strip()
+        denominator = denominator.strip()
+        if (
+            len(numerator) == 3
+            and numerator.isascii()
+            and numerator.isalpha()
+            and denominator in {"share", "shares", "share(s)"}
+        ):
+            currency = numerator.upper()
+            return CanonicalUnit(
+                raw=text, kind=UnitKind.PER_SHARE, currency=currency,
+                scale=0, canonical=f"{currency}/shares", valid=True,
+            )
+        return _canonical_unknown(text, diagnostic_currency)
+
+    if lowered in _PURE_UNITS:
+        return CanonicalUnit(
+            raw=text, kind=_PURE_UNITS[lowered], currency=None,
+            scale=0, canonical=lowered, valid=True,
+        )
+
+    parts = lowered.split(" ")
+    if len(parts) > 2:
+        return _canonical_unknown(text, diagnostic_currency)
+    token = parts[0]
+    if len(token) != 3 or not token.isascii() or not token.isalpha():
+        return _canonical_unknown(text, diagnostic_currency)
+    suffix = parts[1] if len(parts) == 2 else ""
+    if suffix not in SCALE_TABLE:
+        return _canonical_unknown(text, token.upper())
+    scale, scale_word = SCALE_TABLE[suffix]
+    currency = token.upper()
+    canonical = currency if scale_word is None else f"{currency} {scale_word}"
+    return CanonicalUnit(
+        raw=text, kind=UnitKind.MONETARY, currency=currency,
+        scale=scale, canonical=canonical, valid=True,
+    )
+
+
+#: Backwards-compatible name for the shared strict parser.
+parse_strict_unit = parse_canonical_unit
 
 
 def parse_unit(raw: str | None) -> Unit:
     """Parse an XBRL/vendor unit string into a :class:`Unit`.
 
-    XBRL uses ``USD``, ``shares``, ``USD/shares`` and ``pure``. Vendors occasionally
-    report ``USD millions`` or ``usd``; both are accepted but the raw string is
-    preserved so provenance stays exact and scaling is never implicit.
+    Delegates to :func:`parse_canonical_unit` so ingestion, validation and
+    financial arithmetic agree on currency, kind, denominator and scale grammar.
+    Valid units keep their raw source text for provenance.
     """
-    if raw is None:
-        return Unit(raw="unknown", kind=UnitKind.UNKNOWN, currency=None)
-    text = str(raw).strip()
-    if not text:
-        return Unit(raw="unknown", kind=UnitKind.UNKNOWN, currency=None)
-    lowered = text.lower()
-
-    if "/" in lowered:
-        numerator, _, denominator = lowered.partition("/")
-        numerator = numerator.strip().lstrip("$").strip()
-        denominator = denominator.strip()
-        if denominator.startswith("share") and numerator.isalpha() and len(numerator) == 3:
-            return Unit(raw=text, kind=UnitKind.PER_SHARE, currency=numerator.upper())
-        return Unit(raw=text, kind=UnitKind.UNKNOWN, currency=None)
-
-    if lowered in _PURE_UNITS:
-        return Unit(raw=text, kind=_PURE_UNITS[lowered], currency=None)
-
-    # "USD", "$USD", "usd millions", "USD thousand"
-    token = lowered.lstrip("$").split(" ")[0]
-    if len(token) == 3 and token.isalpha():
-        upper = token.upper()
-        if upper in _KNOWN_CURRENCIES:
-            return Unit(raw=text, kind=UnitKind.MONETARY, currency=upper)
-        # Unknown but well-formed alphabetic currency code.
-        return Unit(raw=text, kind=UnitKind.MONETARY, currency=upper)
-    return Unit(raw=text, kind=UnitKind.UNKNOWN, currency=None)
+    text = None if raw is None else str(raw)
+    canonical = parse_canonical_unit(text)
+    if canonical.valid:
+        assert text is not None
+        return Unit(raw=text, kind=canonical.kind, currency=canonical.currency)
+    raw_out = text if text is not None and text.strip() else "unknown"
+    return Unit(raw=raw_out, kind=UnitKind.UNKNOWN, currency=canonical.currency)
 
 
 def declared_unit_scale(raw: str | None) -> int | None:
-    """Return the declared power-of-ten scale of a raw unit string.
-
-    A plain unit such as ``USD`` is scale 0; ``USD millions`` is scale 6. Conflicting
-    scale words return ``None`` so callers refuse the comparison rather than guessing.
-    """
-    if raw is None:
+    """Return the declared power-of-ten exponent of a unit string, or ``None``."""
+    parsed = parse_canonical_unit(raw)
+    if not parsed.valid:
         return None
-    tokens = [token for token in re.split(r"[^a-z0-9]+", str(raw).strip().lower()) if token]
-    if not tokens:
-        return None
-    found = {_SCALE_WORDS[token] for token in tokens if token in _SCALE_WORDS}
-    if len(found) > 1:
-        return None
-    return next(iter(found)) if found else 0
+    return parsed.scale
 
 
 def same_unit_and_scale(left: str, right: str) -> bool:
@@ -155,16 +239,131 @@ def same_unit_and_scale(left: str, right: str) -> bool:
 
     Different declared scales are not converted implicitly; callers refuse them.
     """
-    left_unit = parse_unit(left)
-    right_unit = parse_unit(right)
+    left_unit = parse_canonical_unit(left)
+    right_unit = parse_canonical_unit(right)
+    if not left_unit.valid or not right_unit.valid:
+        return False
     if left_unit.kind is UnitKind.UNKNOWN or right_unit.kind is UnitKind.UNKNOWN:
         return False
-    if not left_unit.is_compatible_with(right_unit):
+    if left_unit.kind is not right_unit.kind:
         return False
-    left_scale = declared_unit_scale(left_unit.raw)
-    right_scale = declared_unit_scale(right_unit.raw)
-    return left_scale is not None and left_scale == right_scale
+    if (left_unit.kind in (UnitKind.MONETARY, UnitKind.PER_SHARE)
+            and left_unit.currency != right_unit.currency):
+        return False
+    return left_unit.scale is not None and left_unit.scale == right_unit.scale
 
+
+# ------------------------------------------------------------------ shared text helpers
+# Footnote-text boundary only: normalize ``000s`` to ``000`` before scanning a
+# footnote passage. General unit parsing never accepts ``000s`` as a suffix.
+_FOOTNOTE_000S = re.compile(r"(?<![A-Za-z0-9])000s(?![A-Za-z0-9])", re.IGNORECASE)
+_SCALE_WORD_PATTERN = "|".join(
+    sorted((re.escape(token) for token in SCALE_TABLE if token and token != "000"),
+           key=len, reverse=True)
+)
+_SCALE_WORD_RE = re.compile(
+    rf"(?<![A-Za-z0-9/\-])({_SCALE_WORD_PATTERN})(?![A-Za-z0-9/\-])",
+    re.IGNORECASE,
+)
+_SCALE_000_RE = re.compile(
+    r"(?<![A-Za-z0-9,./\-])000(?![A-Za-z0-9/\-]|\.\d)"
+)
+
+
+def normalize_footnote_000s(text: str) -> str:
+    """Normalize ``000s`` to ``000`` at a footnote-text boundary."""
+    return _FOOTNOTE_000S.sub("000", str(text))
+
+
+def _scale_token_matches(text: str, *, footnote_boundary: bool) -> list[re.Match[str]]:
+    work = normalize_footnote_000s(text) if footnote_boundary else str(text)
+    matches = [*_SCALE_WORD_RE.finditer(work), *_SCALE_000_RE.finditer(work)]
+    matches.sort(key=lambda match: match.start())
+    return matches
+
+
+def scale_tokens_in_text(text: str | None, *, footnote_boundary: bool = False) -> list[str]:
+    """Return scale tokens found in prose/table text, in reading order."""
+    if not text:
+        return []
+    return [match.group(0).lower() for match in _scale_token_matches(text, footnote_boundary=footnote_boundary)]
+
+
+def contains_scale_token(text: str | None, *, footnote_boundary: bool = False) -> bool:
+    return bool(scale_tokens_in_text(text, footnote_boundary=footnote_boundary))
+
+
+def scale_exponents_in_text(text: str | None, *, footnote_boundary: bool = False) -> set[int]:
+    found: set[int] = set()
+    for token in scale_tokens_in_text(text, footnote_boundary=footnote_boundary):
+        entry = SCALE_TABLE.get(token)
+        if entry is not None:
+            found.add(entry[0])
+    return found
+
+
+def strip_scale_tokens(text: str, *, footnote_boundary: bool = False) -> str:
+    """Remove scale tokens (and optional footnote ``000s``) from text."""
+    work = normalize_footnote_000s(text) if footnote_boundary else str(text)
+    matches = _scale_token_matches(work, footnote_boundary=False)
+    if not matches:
+        return work
+    parts: list[str] = []
+    last = 0
+    for match in matches:
+        if match.start() < last:
+            continue
+        parts.append(work[last:match.start()])
+        parts.append(" ")
+        last = match.end()
+    parts.append(work[last:])
+    return "".join(parts)
+
+
+def is_canonical_scale_exponent(scale: object) -> bool:
+    """True when ``scale`` is an exponent in the canonical table."""
+    return type(scale) is int and any(entry[0] == scale for entry in SCALE_TABLE.values())
+
+
+def canonical_scale_name(scale: int) -> str | None:
+    """Canonical singular suffix for an exponent; ``""`` for exponent 0, else ``None``."""
+    if not is_canonical_scale_exponent(scale):
+        return None
+    if scale == 0:
+        return ""
+    for exponent, word in SCALE_TABLE.values():
+        if exponent == scale and word:
+            return word
+    return None
+
+
+def canonical_unit_from_parts(currency: str | None, scale: int) -> str | None:
+    """Canonical monetary unit text (for example ``USD million``) or ``None``."""
+    if currency is None:
+        return None
+    code = str(currency).strip().upper()
+    if len(code) != 3 or not code.isascii() or not code.isalpha():
+        return None
+    word = canonical_scale_name(scale)
+    if word is None:
+        return None
+    return code if word == "" else f"{code} {word}"
+
+
+def apply_scale_exponent(value: object, exponent: int) -> object:
+    """Multiply ``value`` by ``10**exponent`` after validating the canonical exponent."""
+    if not is_canonical_scale_exponent(exponent):
+        raise ValidationError("unknown unit scale exponent", exponent=exponent)
+    return value * (10 ** exponent)  # type: ignore[operator]
+
+
+def apply_unit_scale(value: object, raw: str | None, *, footnote_boundary: bool = False) -> object:
+    """Apply the parsed scale exponent of ``raw`` to an exact value."""
+    text = normalize_footnote_000s(str(raw)) if footnote_boundary and raw is not None else raw
+    parsed = parse_canonical_unit(text)
+    if not parsed.valid or parsed.scale is None:
+        raise ValidationError("unknown unit for scale conversion", unit=raw)
+    return apply_scale_exponent(value, parsed.scale)
 
 def canonical_decimal(value: Decimal | int | str | float) -> str:
     """Canonical decimal string: no exponent, no redundant trailing zeros.
