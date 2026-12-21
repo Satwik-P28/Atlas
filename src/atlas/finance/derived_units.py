@@ -10,9 +10,7 @@ typed missing result.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
-
-from ..core.units import UnitKind
+from ..core.units import CanonicalUnit, UnitKind, parse_canonical_unit
 
 #: Result-level reason precedence, highest first (lower rank wins).
 REASON_PRECEDENCE: dict[str, int] = {
@@ -32,107 +30,12 @@ MISMATCH_KIND_PRECEDENCE: dict[str, int] = {
     "scale": 3,
 }
 
-_PURE_UNITS: dict[str, UnitKind] = {
-    "pure": UnitKind.PURE,
-    "ratio": UnitKind.PURE,
-    "number": UnitKind.PURE,
-    "percent": UnitKind.PURE,
-    "shares": UnitKind.SHARES,
-    "share": UnitKind.SHARES,
-    "share(s)": UnitKind.SHARES,
-}
-
-_SCALE_SUFFIXES: dict[str, tuple[int, str | None]] = {
-    "": (1, None),
-    "thousand": (10**3, "thousands"),
-    "thousands": (10**3, "thousands"),
-    "million": (10**6, "millions"),
-    "millions": (10**6, "millions"),
-    "billion": (10**9, "billions"),
-    "billions": (10**9, "billions"),
-    "trillion": (10**12, "trillions"),
-    "trillions": (10**12, "trillions"),
-}
-
-
-@dataclass(frozen=True, slots=True)
-class StrictUnit:
-    """A unit parsed under the ATL-WO-4 scale comparison rule."""
-
-    raw: str | None
-    kind: UnitKind
-    currency: str | None
-    scale: int | None
-    canonical: str | None
-    valid: bool
-
-
-def _unknown(raw: str | None, currency: str | None = None) -> StrictUnit:
-    return StrictUnit(raw=raw, kind=UnitKind.UNKNOWN, currency=currency, scale=None, canonical=None, valid=False)
+StrictUnit = CanonicalUnit
 
 
 def parse_strict_unit(raw: str | None) -> StrictUnit:
-    """Parse a reported unit text under the exact scale comparison rule.
-
-    Normalize for comparison: trim, collapse internal whitespace, strip exactly
-    one leading ``$``, lowercase. A monetary unit is one 3-letter currency token
-    followed by at most one known scale suffix. Any extra ``$`` or token is
-    invalid (``unknown_unit``); no scale factor is ever applied to a value.
-    """
-    if raw is None:
-        return _unknown(None)
-    text = str(raw)
-    compact = " ".join(text.strip().split())
-    if not compact:
-        return _unknown(text)
-    if compact.startswith("$"):
-        compact = compact[1:].lstrip()
-    if not compact or "$" in compact:
-        return _unknown(text)
-    lowered = compact.lower()
-
-    if "/" in lowered:
-        if lowered.count("/") != 1:
-            return _unknown(text)
-        numerator, _, denominator = lowered.partition("/")
-        numerator = numerator.strip()
-        denominator = denominator.strip()
-        if (
-            len(numerator) == 3
-            and numerator.isascii()
-            and numerator.isalpha()
-            and denominator in {"share", "shares", "share(s)"}
-        ):
-            currency = numerator.upper()
-            return StrictUnit(
-                raw=text, kind=UnitKind.PER_SHARE, currency=currency,
-                scale=1, canonical=f"{currency}/shares", valid=True,
-            )
-        return _unknown(text)
-
-    if lowered in _PURE_UNITS:
-        return StrictUnit(
-            raw=text, kind=_PURE_UNITS[lowered], currency=None,
-            scale=1, canonical=lowered, valid=True,
-        )
-
-    parts = lowered.split(" ")
-    if len(parts) > 2:
-        return _unknown(text)
-    token = parts[0]
-    if len(token) != 3 or not token.isascii() or not token.isalpha():
-        return _unknown(text)
-    suffix = parts[1] if len(parts) == 2 else ""
-    if suffix not in _SCALE_SUFFIXES:
-        return _unknown(text, token.upper())
-    scale, scale_word = _SCALE_SUFFIXES[suffix]
-    currency = token.upper()
-    canonical = currency if scale_word is None else f"{currency} {scale_word}"
-    return StrictUnit(
-        raw=text, kind=UnitKind.MONETARY, currency=currency,
-        scale=scale, canonical=canonical, valid=True,
-    )
-
+    """Parse a reported unit text under the shared canonical scale parser."""
+    return parse_canonical_unit(raw)
 
 def classify_operation(
     inputs: Sequence[tuple[str, StrictUnit]],

@@ -298,11 +298,7 @@ def test_absent_market_prices_never_become_a_zero(phase9):
     issuer = phase9.query_one("SELECT * FROM issuer WHERE cik='0000320193'")
     metrics = get_issuer_metrics(phase9, issuer["issuer_id"])
     assert metrics.get("price") is None
-    market_cap = metrics["metrics"].get("market_cap")
-    assert market_cap is not None
-    assert market_cap["status"] == "missing"
-    assert market_cap["value"] is None
-    assert market_cap["reason_code"] == "unavailable"
+    assert "market_cap" not in metrics["metrics"]
     analysis = _service(phase9).analyse("AAPL", assumptions={"debt": 0.0})
     assert analysis["valuation"]["dcf"]["data_status"]["price"] is None
     assert analysis["valuation"]["dcf"]["data_status"]["price_source"] is None

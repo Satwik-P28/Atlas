@@ -535,7 +535,12 @@ def test_t_double_dollar(tmp_path):
 
 @pytest.mark.parametrize(
     "raw",
-    ["$$USD", "$$$USD", "USD$", "US$D", "USD dollars", "USD thousand extra", "USD mm"],
+    [
+        "$$USD", "$$$USD", "$ $USD", "$USD$", "USD$", "USD $", "US$D",
+        "USD dollars", "USD thousand extra", "USDmm", "USD-mm", "USD000",
+        "USD 000 000", "USD 000s", "USD/million", "USD/shares extra", "US",
+        "USDD", "$-USD", "$", "$100", "USD $100",
+    ],
 )
 def test_t_strict_unit_tokenizer_rejects(raw):
     from atlas.finance.derived_units import parse_strict_unit
@@ -551,7 +556,8 @@ def test_t_strict_unit_single_dollar():
     parsed = parse_strict_unit("$USD")
     assert parsed.valid is True, parsed
     assert parsed.currency == "USD", parsed
-    assert parsed.scale == 1, parsed
+    assert parsed.scale == 0, parsed
+    assert parsed.canonical == "USD", parsed
 
 
 def test_t_positive_usd(tmp_path):

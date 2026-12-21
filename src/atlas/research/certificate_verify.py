@@ -50,6 +50,11 @@ from typing import Any, Mapping
 from urllib.parse import urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from ..core.units import (
+    is_canonical_scale_exponent,
+    scale_exponents_in_text,
+    scale_tokens_in_text,
+)
 from .certificate import SCHEMA, fingerprint
 from .table_cells import (
     assess_footnotes,
@@ -580,19 +585,29 @@ def _snapshot_scale_currency(units: list[dict[str, Any]], table_index: int,
         if _SNAPSHOT_MARKER_CELL.fullmatch(cells[0]):
             continue
         candidates.append(" ".join(cells))
-    scale_words = re.compile(
-        r"\b(thousand|thousands|million|millions|billion|billions|mm|bn)\b|"
-        r"\(\s*000s?\s*\)", re.IGNORECASE)
-    powers = {"thousand": 3, "thousands": 3, "million": 6, "millions": 6,
-              "billion": 9, "billions": 9, "mm": 6, "bn": 9}
-    selected = next((candidate for candidate in candidates
-                     if scale_words.search(candidate)), None)
+    def _footnote_000s_candidate(candidate: str) -> bool:
+        stripped = candidate.strip()
+        return bool(
+            re.search(r"\(\s*000s\s*\)", stripped, re.IGNORECASE)
+            or (_SNAPSHOT_NOTE_LEADING.match(stripped)
+                and re.search(r"\b000s\b", stripped, re.IGNORECASE))
+        )
+
+    selected = None
+    selected_footnote = False
+    for candidate in candidates:
+        if scale_tokens_in_text(candidate):
+            selected = candidate
+            break
+        if _footnote_000s_candidate(candidate) and scale_tokens_in_text(
+            candidate, footnote_boundary=True,
+        ):
+            selected = candidate
+            selected_footnote = True
+            break
     if selected is None:
         return None, None, "scale_undetected"
-    found: set[int] = set()
-    for match in scale_words.finditer(selected):
-        word = (match.group(1) or "000").lower()
-        found.add(powers.get(word, 3))
+    found = scale_exponents_in_text(selected, footnote_boundary=selected_footnote)
     if len(found) > 1:
         return None, None, "conflicting_units"
     scale = next(iter(found))
@@ -760,8 +775,8 @@ def verify_payload(payload: Mapping[str, Any], *, evidence: TrustedEvidence | No
             return report.as_dict()
         scale = binding.get("scale")
         if not report.add(f"scale_present_{index}",
-                          type(scale) is int and -12 <= scale <= 18,
-                          "scale must be an integer exponent between -12 and 18"):
+                          is_canonical_scale_exponent(scale),
+                          "scale must be a supported canonical exponent (0, 3, 6, 9, 12)"):
             return report.as_dict()
 
     # Scale compatibility across operands is a precondition of the arithmetic, not a label on the

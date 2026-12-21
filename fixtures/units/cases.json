@@ -302,7 +302,7 @@
       ],
       "expect": {
         "metrics": {
-          "total_debt": {"status": "missing", "value": null, "unit": null, "reason_code": "unit_mismatch", "mismatch_kind": "currency", "missing_inputs": ["long_term_debt", "short_term_debt", "reported_total_debt"], "mismatch_inputs": null, "evidence": true},
+          "total_debt": {"status": "missing", "value": null, "unit": null, "reason_code": "unit_mismatch", "mismatch_kind": "currency", "missing_inputs": ["long_term_debt", "short_term_debt", "reported_total_debt"], "mismatch_inputs": ["long_term_debt", "short_term_debt"], "evidence": true},
           "ev": {"status": "missing", "value": null, "unit": null, "reason_code": "unit_mismatch", "mismatch_kind": "currency", "missing_inputs": ["long_term_debt", "reported_total_debt", "short_term_debt", "total_debt"], "mismatch_inputs": null, "evidence": true},
           "ev_revenue": {"status": "missing", "value": null, "unit": null, "reason_code": "unit_mismatch", "mismatch_kind": "currency", "missing_inputs": ["ev", "long_term_debt", "reported_total_debt", "short_term_debt", "total_debt"], "mismatch_inputs": null, "evidence": true}
         },

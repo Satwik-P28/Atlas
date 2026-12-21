@@ -258,7 +258,15 @@ def issuer_metrics(
     debt_results = resolve_debt(debt_candidates, debt_support, period_end=reference_end)
     for key in ("long_term_debt", "short_term_debt", "reported_total_debt",
                 "derived_total_debt", "total_debt"):
-        metrics[key] = debt_results[key]
+        entry = debt_results[key]
+        # Derived monetary results emit the singular canonical unit word; reported
+        # source facts keep their raw unit text exactly.
+        if entry.get("status") == "derived" and entry.get("unit"):
+            parsed_debt_unit = parse_strict_unit(entry["unit"])
+            if parsed_debt_unit.valid and parsed_debt_unit.canonical:
+                entry = dict(entry)
+                entry["unit"] = parsed_debt_unit.canonical
+        metrics[key] = entry
 
     # Average-equity ROE needs the prior fiscal-year instant, not the prior duration
     # fact. Keep it as a separate, evidenced concept so an ending-equity proxy is never
@@ -859,38 +867,144 @@ def issuer_metrics(
                 "support": ev_metric.get("support") or [],
             }
 
-    # WO1 already resolves debt/EV and emits its own typed missing reason. Keep its
-    # values, basis and support; add only the shared mismatch_kind metadata when it
-    # is absent so the WO4 contract applies to those results after integration.
-    def _wo1_mismatch_kind(entry: dict[str, Any]) -> str | None:
-        units = []
+    # WO1 owns debt/EV results; both mismatch metadata keys are required on every
+    # result. Direct entries are rebuilt independently of WO1's empty ``inputs``.
+    canonical_mismatch_order = (
+        "total_debt", "cash_and_equivalents", "market_cap", "ev", "revenue",
+    )
+
+    def _present_metric(key: str) -> bool:
+        entry = metrics.get(key)
+        return (
+            isinstance(entry, dict)
+            and entry.get("value") is not None
+            and entry.get("status") != "missing"
+        )
+
+    def _metadata_entry(key: str, unit: Any) -> dict[str, Any]:
+        parsed = parse_strict_unit(unit) if unit is not None else None
+        currency = parsed.currency if parsed is not None and parsed.currency else None
+        return {"key": key, "unit": unit, "currency": currency}
+
+    def _entry_from_metric(key: str) -> dict[str, Any]:
+        entry = metrics.get(key) or {}
+        return _metadata_entry(key, entry.get("unit"))
+
+    def _entry_unit_pairs(entry: dict[str, Any]) -> list[tuple[str, Any]]:
+        pairs: list[tuple[str, Any]] = []
         for item in entry.get("inputs") or []:
-            if isinstance(item, dict) and item.get("unit"):
-                units.append((
-                    str(item.get("key") or "input"),
-                    parse_strict_unit(str(item["unit"])),
-                ))
-        if len(units) >= 2:
-            classified = classify_operation(units, None)
-            if classified is not None:
-                return classified
-        for item in entry.get("missing_inputs") or []:
-            key = item.get("key") if isinstance(item, dict) else None
-            upstream = metrics.get(str(key)) if key else None
-            if isinstance(upstream, dict) and upstream.get("mismatch_kind"):
-                return pick_mismatch_kind([upstream["mismatch_kind"]])
+            if not isinstance(item, dict) or item.get("value") is None:
+                continue
+            key = str(item.get("key") or "input")
+            pairs.append((key, parse_strict_unit(item.get("unit"))))
+        return pairs
+
+    def _entry_own_kind(entry: dict[str, Any]) -> str | None:
+        pairs = _entry_unit_pairs(entry)
+        if len(pairs) >= 2:
+            return classify_operation(pairs, UnitKind.MONETARY)
         return None
 
-    for key in ("derived_total_debt", "total_debt", "ev", "ev_revenue"):
+    def _direct_candidates(key: str) -> list[dict[str, Any]]:
+        if key == "ev":
+            return [
+                _entry_from_metric(k)
+                for k in ("total_debt", "cash_and_equivalents", "market_cap")
+                if _present_metric(k)
+            ]
+        if key == "ev_revenue":
+            return [
+                _entry_from_metric(k)
+                for k in ("ev", "revenue")
+                if _present_metric(k)
+            ]
+        if key in {"reported_total_debt", "derived_total_debt", "total_debt"}:
+            entry = metrics.get(key) or {}
+            entries: list[dict[str, Any]] = []
+            seen: set[str] = set()
+            for item in entry.get("inputs") or []:
+                if not isinstance(item, dict) or item.get("value") is None:
+                    continue
+                input_key = item.get("key")
+                if not input_key or str(input_key) in seen:
+                    continue
+                seen.add(str(input_key))
+                entries.append(_metadata_entry(str(input_key), item.get("unit")))
+            if entries:
+                return entries
+            if key == "reported_total_debt":
+                return []
+            return [
+                _entry_from_metric(k)
+                for k in ("long_term_debt", "short_term_debt")
+                if _present_metric(k)
+            ]
+        return []
+
+    def _ordered_entries(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        indexed = list(enumerate(entries))
+        indexed.sort(
+            key=lambda pair: (
+                canonical_mismatch_order.index(pair[1]["key"])
+                if pair[1]["key"] in canonical_mismatch_order
+                else len(canonical_mismatch_order),
+                pair[0],
+            )
+        )
+        return [entry for _, entry in indexed]
+
+    def _inherited_kinds(key: str) -> list[str | None]:
+        kinds: list[str | None] = []
+        visited: set[str] = set()
+
+        def visit(upstream_key: str) -> None:
+            if upstream_key in visited:
+                return
+            visited.add(upstream_key)
+            upstream = metrics.get(upstream_key)
+            if not isinstance(upstream, dict):
+                return
+            if upstream.get("reason_code") == "unit_mismatch":
+                kind = upstream.get("mismatch_kind") or _entry_own_kind(upstream)
+                if kind:
+                    kinds.append(kind)
+            for item in upstream.get("missing_inputs") or []:
+                if isinstance(item, dict) and item.get("key"):
+                    nested = str(item["key"])
+                    if nested != upstream_key:
+                        visit(nested)
+
+        entry = metrics.get(key) or {}
+        for item in entry.get("missing_inputs") or []:
+            if isinstance(item, dict) and item.get("key"):
+                visit(str(item["key"]))
+        return kinds
+
+    for key in (
+        "reported_total_debt", "derived_total_debt", "total_debt", "ev", "ev_revenue",
+    ):
         entry = metrics.get(key)
-        if (
-            _is_wo1_metric(entry)
-            and entry.get("reason_code") == "unit_mismatch"
-            and entry.get("mismatch_kind") is None
-        ):
-            kind = _wo1_mismatch_kind(entry)
-            if kind is not None:
-                entry["mismatch_kind"] = kind
+        if not isinstance(entry, dict):
+            continue
+        if entry.get("reason_code") != "unit_mismatch":
+            entry["mismatch_kind"] = None
+            entry["mismatch_inputs"] = None
+            continue
+        direct_entries = _direct_candidates(key)
+        direct_kind = None
+        if len(direct_entries) >= 2:
+            direct_kind = classify_operation(
+                [(item["key"], parse_strict_unit(item["unit"])) for item in direct_entries],
+                UnitKind.MONETARY,
+            )
+        inherited = _inherited_kinds(key)
+        kind = pick_mismatch_kind([direct_kind, *inherited])
+        if kind is None:
+            kind = _entry_own_kind(entry)
+        entry["mismatch_kind"] = kind
+        entry["mismatch_inputs"] = (
+            _ordered_entries(direct_entries) if direct_kind is not None else None
+        )
 
     missing_keys = [
         key

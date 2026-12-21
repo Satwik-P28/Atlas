@@ -23,13 +23,15 @@ from dataclasses import asdict, dataclass, field
 from decimal import Decimal, InvalidOperation
 from typing import Any, Iterable, Mapping
 
+from ..core.units import (
+    contains_scale_token,
+    scale_exponents_in_text,
+    scale_tokens_in_text,
+    strip_scale_tokens,
+)
+
 CONTRACT_VERSION = "9.6.2"
 
-_UNIT_WORDS = {
-    "thousand": 3, "thousands": 3, "000": 3,
-    "million": 6, "millions": 6, "mm": 6,
-    "billion": 9, "billions": 9, "bn": 9,
-}
 _PERIOD = re.compile(r"(?:fy\s*)?((?:19|20)\d{2})(?:\s*[A-Za-z]{0,3}\b)?", re.IGNORECASE)
 _NUMBER = re.compile(r"^\(?\s*[-+]?\$?\s*[\d,]*\.?\d+\s*\)?%?$")
 _DASHES = {"-", "–", "—", "—", "n/a", "nm", "*"}
@@ -103,9 +105,7 @@ def detect_scale(*texts: str) -> tuple[int | None, str | None, str]:
     currency: set[str] = set()
     for text in texts:
         lowered = _norm(text).lower()
-        for word, power in _UNIT_WORDS.items():
-            if re.search(rf"\b{re.escape(word)}\b", lowered):
-                found.add(power)
+        found.update(scale_exponents_in_text(text))
         if "$" in lowered or "usd" in lowered or "u.s. dollar" in lowered:
             currency.add("USD")
         if "€" in lowered or "eur" in lowered:
@@ -225,10 +225,6 @@ _NOTE_POINTER = re.compile(
 )
 _NOTE_CLAUSE_SPLIT = re.compile(
     r";\s*|(?<=[a-z0-9)%])\.\s+(?=[A-Z])|\.\s*$", re.IGNORECASE)
-_NOTE_SCALE = re.compile(r"\b(thousands?|000s?|millions?|mm|billions?|bn)\b", re.IGNORECASE)
-_SCALE_POWERS = {"thousand": 3, "thousands": 3, "000": 3, "000s": 3,
-                 "million": 6, "millions": 6, "mm": 6,
-                 "billion": 9, "billions": 9, "bn": 9}
 _NOTE_CURRENCY_SYMBOLS = {"$": "USD", "€": "EUR", "£": "GBP", "¥": "JPY"}
 _NOTE_CURRENCY = re.compile(
     r"([$€£¥]|\b(?:u\.?s\.?\s+dollars?|united\s+states\s+dollars?|usd|dollars?|euros?|eur|"
@@ -537,12 +533,12 @@ def _unit_clause_compatible(clause: str, *, scale: int | None, currency: str | N
     """Can a unit/scale clause be reconciled with the cell's own interpretation?"""
     """Can a unit/scale clause be reconciled with the cell's own interpretation?"""
     residual = clause
-    scale_hits = [match.group(1).lower() for match in _NOTE_SCALE.finditer(residual)]
+    scale_hits = scale_tokens_in_text(residual, footnote_boundary=True)
     if scale_hits:
-        powers = {_SCALE_POWERS[hit] for hit in scale_hits}
+        powers = scale_exponents_in_text(residual, footnote_boundary=True)
         if len(powers) != 1 or scale is None or next(iter(powers)) != scale:
             return False
-        residual = _NOTE_SCALE.sub(" ", residual)
+        residual = strip_scale_tokens(residual, footnote_boundary=True)
     if _NOTE_UNSUPPORTED_CURRENCY.search(residual):
         return False
     currency_hits = [match.group(1).lower() for match in _NOTE_CURRENCY.finditer(residual)]
@@ -648,7 +644,7 @@ def _note_compatible(text: str, *, scale: int | None, period: str | None,
                                              period_context=period_context):
                 return "qualified", "footnote_qualification"
             continue
-        if _NOTE_SCALE.search(checked) or _NOTE_CURRENCY.search(checked) \
+        if contains_scale_token(checked, footnote_boundary=True) or _NOTE_CURRENCY.search(checked) \
                 or _NOTE_UNSUPPORTED_CURRENCY.search(checked) or _NOTE_PERCENT.search(checked) \
                 or _NOTE_PER_SHARE.search(checked) or _NOTE_NON_MONETARY_UNIT.search(checked):
             if not _unit_clause_compatible(checked, scale=scale, currency=currency,

@@ -137,9 +137,6 @@ concept=revenue  value= 92000000  unit=EUR  currency=EUR  accession=… (10-K)
 ```
 
 A query for revenue returns both, labelled by currency; there is no implicit conversion.
-Derived metrics refuse incompatible inputs with a typed missing result (`status="missing"`,
-`reason_code="unit_mismatch"`, and an exact `mismatch_kind`); a concept with multiple
-incompatible facts for one period is reported as `ambiguous` with visible candidates.
 Note the known limitation that the symbol `$` is read as USD, so a filing using `$`
 for a non-USD dollar would be misread.
 
