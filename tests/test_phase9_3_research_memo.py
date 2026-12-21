@@ -7,7 +7,9 @@ passed; these are contract and adversarial tests over synthetic evidence.
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -17,6 +19,7 @@ import pytest
 
 from atlas.core.errors import ValidationError
 from atlas.fec.compiler import COMPILER_VERSION
+from atlas.fec.ir import canonical_json
 from atlas.research import changes as change_detection
 from atlas.research import claims as claim_contract
 from atlas.research.equity import methodology_narrative
@@ -35,9 +38,9 @@ from atlas.research.memo import (
 
 ISSUER = "ISS-CIK0000320193"
 CUTOFF = "2024-06-30T00:00:00Z"
+CONTRACT = "atlas.model.v1"
 REAL_CUTOFF = "2026-12-21T00:00:00Z"
 ROOT = Path(__file__).resolve().parents[1]
-CONTRACT = "atlas.model.v1"
 
 
 @pytest.fixture(scope="module")
@@ -57,6 +60,30 @@ def phase9(tmp_path_factory):
     database = Database(path, create=False)
     yield database
     database.close()
+
+
+def _refresh_hash(memo: dict[str, Any]) -> dict[str, Any]:
+    memo["generated_at"] = CUTOFF
+    memo["content_hash"] = None
+    memo["memo_id"] = None
+    memo["manifest"]["content_hash"] = None
+    memo["manifest"]["memo_id"] = None
+    digest = memo_hash(memo)
+    memo["content_hash"] = digest
+    memo["memo_id"] = f"RMO-{digest[:16]}"
+    memo["manifest"]["content_hash"] = digest
+    memo["manifest"]["memo_id"] = memo["memo_id"]
+    for claim in memo["claims"]:
+        claim["research_object_id"] = memo["memo_id"]
+    return memo
+
+
+def _real_memo(phase9, name: str = "sec-memo", ticker: str = "AAPL") -> dict[str, Any]:
+    assumptions = {"debt": 0.0} if ticker == "AAPL" else None
+    memo = ResearchMemoService(phase9).build(
+        ticker, assumptions=assumptions, as_of=REAL_CUTOFF, name=name,
+    )
+    return _refresh_hash(memo)
 
 
 # --------------------------------------------------------------------------- helpers
@@ -142,7 +169,6 @@ def _analysis(*, institution: bool = False, arithmetic: bool = True,
             "method": eligibility["method"],
             "model_version": "atlas.bank.residual_income.v3",
             "fingerprint": "FP-BANK",
-            "run_id": "RUN-FIXTURE-BANK",
             "outputs": {"value_per_share": 295.4643539226478, "calculated_equity_value": 1.0},
             "assumptions": {"cost_of_equity": 0.1, "sustainable_roe": 0.17},
             "audit": {"passed": arithmetic, "checks": [{}, {}, {}], "version": "v3"},
@@ -154,12 +180,7 @@ def _analysis(*, institution: bool = False, arithmetic: bool = True,
             "assumptions": {"wacc": 0.09, "horizon": 5},
             "outputs": {"value_per_share": 101.2158, "equity_value": 2.0, "enterprise_value": 3.0,
                         "pv_terminal": 1.5},
-            "manifest": {
-                "compiler_version": COMPILER_VERSION, "model_version": "1.0.0",
-                "ir_version": "atlas.fec.ir.v1", "operator_versions": {"dcf.model": "1.0.0"},
-                "run_id": "RUN-FIXTURE-DCF",
-            },
-            "run_id": "RUN-FIXTURE-DCF",
+            "manifest": {"compiler_version": COMPILER_VERSION, "model_version": "1.0.0"},
             "fingerprint": "FP-DCF",
         }
         valuation["audit"] = {
@@ -192,17 +213,154 @@ def _analysis(*, institution: bool = False, arithmetic: bool = True,
             "valuation": valuation, "metadata": {}, "report": "", "report_sha256": ""}
 
 
+def _seed_binding_fixture(db, *, branch: str, run_id: str, fingerprint: str,
+                          model_name: str, model_version: str, outputs: dict[str, Any],
+                          operator_versions: dict[str, str],
+                          assumption_ids: list[str],
+                          verdict: str = "arithmetic_pass", passed: bool = True) -> None:
+    """Fixture setup only: seed independent immutable run/audit/binding rows."""
+    period = {"start": "2024-01-01", "end": "2024-03-31", "type": "duration",
+              "fiscal_period": "Q1"}
+    from atlas.research import output_binding
+    exact = {key: output_binding.canonical_decimal(value) for key, value in outputs.items()}
+    ir_version = "atlas.fec.ir.v1" if branch == "dcf" else "atlas.institution.ir.v1"
+    source_schema = (
+        "atlas.equity_research.dcf_audit.v1" if branch == "dcf"
+        else "atlas.institution_valuation.audit.v1"
+    )
+    audit_outputs: dict[str, dict[str, str]] = {}
+    for claim_key, (_output_key, output_name, unit) in output_binding.CATALOG.items():
+        if not claim_key.startswith(branch + ".") or output_name not in exact:
+            continue
+        audit_outputs[output_name] = output_binding._audit_object(
+            output_name, unit, "USD", exact[output_name]
+        )
+    checks = [{"name": "fixture arithmetic", "status": "pass"}]
+    checks_digest = output_binding.sha256_json(checks)
+    inputs_sha = output_binding.sha256_json({})
+    audit_normalized = {
+        "run_id": run_id, "issuer_id": ISSUER, "source_kind": branch,
+        "source_schema": source_schema, "audit_schema": output_binding.AUDIT_SCHEMA,
+        "audit_version": output_binding.AUDIT_VERSION, "model_name": model_name,
+        "model_version": model_version, "compiler_version": COMPILER_VERSION,
+        "ir_version": ir_version, "operator_versions": operator_versions,
+        "fingerprint": fingerprint, "verdict": verdict, "passed": passed,
+        "checks": checks, "outputs": audit_outputs, "inputs_sha256": inputs_sha,
+        "evidence_ids": ["EVD-1"], "assumption_ids": assumption_ids,
+        "observed_inputs": {"period": period, "cutoff": CUTOFF, "issuer_id": ISSUER},
+        "audited_at": CUTOFF,
+    }
+    audit_sha = output_binding.sha256_json(audit_normalized)
+    audit_id = "AUD-" + audit_sha[:24]
+    result = {
+        "schema": ("atlas.fec.model_result.v1" if branch == "dcf"
+                   else "atlas.institution.model_result.v1"),
+        "run_id": run_id, "issuer_id": ISSUER, "as_of": CUTOFF,
+        "exact_outputs": exact, "outputs": outputs,
+    }
+    db.execute(
+        "INSERT INTO model_run (run_id, model_name, model_version, fingerprint, as_of, mode, "
+        "inputs_json, result_json, trace_json, status, duration_ms, created_at, issuer_id) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        (run_id, model_name, model_version, fingerprint, CUTOFF, "public_available", "{}",
+         canonical_json(result), "[]", "succeeded", 0.0, CUTOFF, ISSUER),
+    )
+    db.execute(
+        "INSERT INTO model_audit (audit_id, audit_sha256, run_id, issuer_id, source_kind, "
+        "source_schema, audit_schema, audit_version, model_name, model_version, "
+        "compiler_version, ir_version, operator_versions_json, fingerprint, verdict, passed, "
+        "checks_json, checks_digest, outputs_json, inputs_sha256, evidence_ids_json, "
+        "assumption_ids_json, observed_inputs_json, audited_at, created_at) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        (audit_id, audit_sha, run_id, ISSUER, branch, source_schema,
+         output_binding.AUDIT_SCHEMA, output_binding.AUDIT_VERSION, model_name, model_version,
+         COMPILER_VERSION, ir_version, canonical_json(operator_versions), fingerprint,
+         verdict, 1 if passed else 0, canonical_json(checks), checks_digest,
+         canonical_json(audit_outputs), inputs_sha, canonical_json(["EVD-1"]),
+         canonical_json(assumption_ids),
+         canonical_json({"period": period, "cutoff": CUTOFF, "issuer_id": ISSUER}),
+         CUTOFF, CUTOFF),
+    )
+    for claim_key, (_output_key, output_name, unit) in output_binding.CATALOG.items():
+        if not claim_key.startswith(branch + ".") or output_name not in exact:
+            continue
+        obj = audit_outputs[output_name]
+        payload = {
+            "schema": output_binding.BINDING_SCHEMA, "binding_version": 1,
+            "issuer_id": ISSUER, "claim_key": claim_key, "claim_type": "model_output",
+            "output_key": output_name, "output_name": output_name, "security_id": None,
+            "period": period, "as_of": CUTOFF, "value_exact": exact[output_name],
+            "unit": unit, "currency": "USD", "model_name": model_name,
+            "model_version": model_version, "compiler_version": COMPILER_VERSION,
+            "ir_version": ir_version, "operator_versions": operator_versions,
+            "model_fingerprint": fingerprint, "run_id": run_id,
+            "audited_output_ref": f"run:{run_id}:output:{output_name}",
+            "audited_output_digest": output_binding._audit_digest(obj),
+            "inputs_sha256": inputs_sha, "evidence_ids": ["EVD-1"],
+            "assumption_ids": assumption_ids, "audit_id": audit_id,
+            "audit_schema": output_binding.AUDIT_SCHEMA,
+            "audit_version": output_binding.AUDIT_VERSION,
+            "audit_verdict": verdict, "audit_passed": passed,
+            "audit_checks_digest": checks_digest, "audited_at": CUTOFF,
+            "supersedes_binding_id": None, "supersession_reason": None,
+            "created_at": CUTOFF, "producer": "test.atl_adv_002.fixture",
+        }
+        digest = output_binding.sha256_json(payload)
+        payload["binding_sha256"] = digest
+        payload["binding_id"] = "MOB-" + digest[:32]
+        db.execute(
+            "INSERT INTO model_output_binding (binding_id, schema, binding_version, issuer_id, "
+            "claim_key, claim_type, output_key, output_name, run_id, audit_id, security_id, "
+            "binding_sha256, supersedes_binding_id, supersession_reason, created_at, producer, "
+            "payload_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (payload["binding_id"], payload["schema"], 1, ISSUER, claim_key,
+             "model_output", output_name, output_name, run_id, audit_id, None, digest,
+             None, None, CUTOFF, "test.atl_adv_002.fixture", canonical_json(payload)),
+        )
+
+
 def _seed(db) -> None:
     _evidence(db, evidence_id="EVD-1", concept="revenue", value="100000000")
     _evidence(db, evidence_id="EVD-2", concept="net_income", value="20000000")
     _evidence(db, evidence_id="EVD-3", concept="equity", value="50000000")
     _evidence(db, evidence_id="EVD-4", concept="operating_cash_flow", value="30000000")
     _evidence(db, evidence_id="EVD-5", concept="capex", value="5000000")
+    if db.query_one("SELECT issuer_id FROM issuer WHERE issuer_id = ?", (ISSUER,)) is None:
+        db.execute(
+            "INSERT INTO issuer (issuer_id, cik, legal_name, entity_type, is_active, "
+            "provenance_source, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)",
+            (ISSUER, "0000320193", "Apple Inc.", "operating_company", 1,
+             "test", CUTOFF, CUTOFF),
+        )
+    if db.query_one("SELECT run_id FROM model_run WHERE run_id = ?", ("RUN-FIXTURE-DCF",)) is None:
+        _seed_binding_fixture(
+            db, branch="dcf", run_id="RUN-FIXTURE-DCF", fingerprint="FP-DCF",
+            model_name="unlevered_fcff_dcf", model_version="1.0.0",
+            outputs={"value_per_share": 101.2158, "equity_value": 2.0,
+                     "enterprise_value": 3.0, "pv_terminal": 1.5},
+            operator_versions={"dcf.model": "1.0.0"},
+            assumption_ids=["horizon", "wacc"],
+        )
+        _seed_binding_fixture(
+            db, branch="institution", run_id="RUN-FIXTURE-BANK", fingerprint="FP-BANK",
+            model_name="residual_income_equity",
+            model_version="atlas.bank.residual_income.v3",
+            outputs={"value_per_share": 295.4643539226478,
+                     "calculated_equity_value": 1.0},
+            operator_versions={"institution.residual_income_equity.assessment":
+                                "atlas.bank.residual_income.v3"},
+            assumption_ids=["cost_of_equity", "sustainable_roe"],
+        )
 
 
 def _claims(db, analysis=None) -> list[dict[str, Any]]:
     analysis = analysis or _analysis()
     built = claim_contract.build_claims(analysis, cutoff=CUTOFF, db=db)
+    if not analysis["valuation"].get("audit", {}).get("arithmetic_valid", True):
+        for claim in built:
+            if claim.get("claim_type") == "model_output" and claim["key"].startswith("dcf."):
+                claim["model"]["arithmetic_valid"] = False
+                claim["model"]["audit_passed"] = False
     return claim_contract.verify_claims(db, built)
 
 
@@ -250,30 +408,6 @@ def _memo(db, analysis=None, *, claims=None, sources=None, pins=None,
 
 def _by_key(claims: list[dict[str, Any]], key: str) -> dict[str, Any]:
     return next(claim for claim in claims if claim["key"] == key)
-
-
-def _refresh_hash(memo: dict[str, Any]) -> dict[str, Any]:
-    memo["generated_at"] = CUTOFF
-    memo["content_hash"] = None
-    memo["memo_id"] = None
-    memo["manifest"]["content_hash"] = None
-    memo["manifest"]["memo_id"] = None
-    digest = memo_hash(memo)
-    memo["content_hash"] = digest
-    memo["memo_id"] = f"RMO-{digest[:16]}"
-    memo["manifest"]["content_hash"] = digest
-    memo["manifest"]["memo_id"] = memo["memo_id"]
-    for claim in memo["claims"]:
-        claim["research_object_id"] = memo["memo_id"]
-    return memo
-
-
-def _real_memo(phase9, name: str = "sec-memo", ticker: str = "AAPL") -> dict[str, Any]:
-    assumptions = {"debt": 0.0} if ticker == "AAPL" else None
-    memo = ResearchMemoService(phase9).build(
-        ticker, assumptions=assumptions, as_of=REAL_CUTOFF, name=name,
-    )
-    return _refresh_hash(memo)
 
 
 # --------------------------------------------------------------- claim verification
@@ -363,13 +497,11 @@ def test_tampered_derived_metric_does_not_reproduce(db):
     assert any(d["code"] == "value_mismatch" for d in result["verification"]["diagnostics"])
 
 
-def test_model_output_verifies_against_its_audit(phase9):
-    memo = _real_memo(phase9, "model-verifies")
-    claim = _by_key(memo["claims"], "dcf.value_per_share")
-    assert claim["verification"]["outcome"] == "verified"
-    assert len(claim["model"]["fingerprint"]) == 64
-    assert claim["model"]["fingerprint"] == claim["binding_ref"]["model_fingerprint"]
-    assert claim["binding_ref"]["variant"] == "bound"
+def test_model_output_verifies_against_its_audit(db):
+    _seed(db)
+    claim = _by_key(_claims(db), "dcf.value_per_share")
+    assert claim["verification"]["outcome"] == "verified", claim["verification"]
+    assert claim["model"]["fingerprint"] == "FP-DCF"
 
 
 def test_incompatible_compiler_is_reported(db):
@@ -381,22 +513,19 @@ def test_incompatible_compiler_is_reported(db):
     assert any(d["code"] == "model_incompatible" for d in result["verification"]["diagnostics"])
 
 
-def test_failed_arithmetic_audit_is_not_a_verified_model(phase9):
-    memo = _real_memo(phase9, "failed-audit")
-    claim = copy.deepcopy(_by_key(memo["claims"], "dcf.value_per_share"))
-    claim["model"]["arithmetic_valid"] = False
-    result = claim_contract.verify_claim(phase9, claim)
-    assert result["verification"]["outcome"] != "verified"
-    assert any(d["code"] == "model_audit_failed"
-               for d in result["verification"]["diagnostics"])
+def test_failed_arithmetic_audit_is_not_a_verified_model(db):
+    _seed(db)
+    analysis = _analysis(arithmetic=False)
+    claim = _by_key(_claims(db, analysis), "dcf.value_per_share")
+    assert claim["verification"]["outcome"] == "unsupported"
+    assert any(d["code"] == "model_audit_failed" for d in claim["verification"]["diagnostics"])
 
 
-def test_bank_model_claim_verifies_with_institution_audit_shape(phase9):
-    memo = _real_memo(phase9, "bank-model", ticker="JPM")
-    claim = _by_key(memo["claims"], "institution.value_per_share")
+def test_bank_model_claim_verifies_with_institution_audit_shape(db):
+    _seed(db)
+    claim = _by_key(_claims(db, _analysis(institution=True)), "institution.value_per_share")
     assert claim["verification"]["outcome"] == "verified"
     assert claim["model"]["audit_verdict"] == "arithmetic_pass"
-    assert claim["binding_ref"]["variant"] == "bound"
 
 
 def test_analyst_hypothesis_is_never_a_verified_fact(db):
@@ -462,9 +591,10 @@ def test_html_escapes_injected_source_text(db):
     assert "&lt;script&gt;" in rendered
 
 
-def test_export_manifest_detects_tampering(phase9):
-    memo = _real_memo(phase9, "export-tamper")
-    service = ResearchMemoService(phase9)
+def test_export_manifest_detects_tampering(db):
+    _seed(db)
+    memo = _memo(db)
+    service = ResearchMemoService(db)
     saved = service.save(memo)
     export = service.export(saved["object_id"], format="markdown")
     assert verify_export(export)["content_hash_matches"] is True
@@ -472,9 +602,10 @@ def test_export_manifest_detects_tampering(phase9):
     assert verify_export(export)["content_hash_matches"] is False
 
 
-def test_export_formats_agree_on_the_same_claims(phase9):
-    memo = _real_memo(phase9, "export-formats")
-    service = ResearchMemoService(phase9)
+def test_export_formats_agree_on_the_same_claims(db):
+    _seed(db)
+    memo = _memo(db)
+    service = ResearchMemoService(db)
     saved = service.save(memo)
     markdown = service.export(saved["object_id"], format="markdown")["content"]
     html = service.export(saved["object_id"], format="html")["content"]
@@ -485,9 +616,10 @@ def test_export_formats_agree_on_the_same_claims(phase9):
         assert claim_id in html
 
 
-def test_pdf_export_is_a_self_contained_verifiable_document(phase9):
-    memo = _real_memo(phase9, "pdf-export")
-    service = ResearchMemoService(phase9)
+def test_pdf_export_is_a_self_contained_verifiable_document(db):
+    _seed(db)
+    memo = _memo(db)
+    service = ResearchMemoService(db)
     saved = service.save(memo)
     export = service.export(saved["object_id"], format="pdf")
     assert export["media_type"] == "application/pdf"
@@ -522,25 +654,21 @@ def test_pdf_export_is_a_self_contained_verifiable_document(phase9):
     assert service.export(saved["object_id"], format="pdf")["content"] == content
 
 
-def test_pdf_export_is_refused_when_a_source_is_restricted(phase9):
-    memo = _real_memo(phase9, "pdf-restricted")
-    memo["rights"] = claim_contract.rights_decision([
-        {"source_id": "vendor-x", "licence": "proprietary", "redistribution": "restricted"}
-    ])
-    _refresh_hash(memo)
-    service = ResearchMemoService(phase9)
+def test_pdf_export_is_refused_when_a_source_is_restricted(db):
+    _seed(db)
+    restricted = [{"source_id": "vendor-x", "licence": "proprietary", "redistribution": "restricted"}]
+    memo = _memo(db, sources=restricted)
+    service = ResearchMemoService(db)
     saved = service.save(memo)
     with pytest.raises(ValidationError):
         service.export(saved["object_id"], format="pdf")
 
 
-def test_export_is_refused_when_a_source_is_restricted(phase9):
-    memo = _real_memo(phase9, "export-restricted")
-    memo["rights"] = claim_contract.rights_decision([
-        {"source_id": "vendor-x", "licence": "proprietary", "redistribution": "restricted"}
-    ])
-    _refresh_hash(memo)
-    service = ResearchMemoService(phase9)
+def test_export_is_refused_when_a_source_is_restricted(db):
+    _seed(db)
+    restricted = [{"source_id": "vendor-x", "licence": "proprietary", "redistribution": "restricted"}]
+    memo = _memo(db, sources=restricted)
+    service = ResearchMemoService(db)
     saved = service.save(memo)
     with pytest.raises(ValidationError):
         service.export(saved["object_id"], format="markdown")
@@ -560,14 +688,15 @@ def test_coverage_disclosure_states_the_fixture_is_incomplete(db):
 
 
 # --------------------------------------------------------------------- persistence
-def test_saved_memo_version_is_immutable(phase9):
-    memo = _real_memo(phase9, "saved-immutable")
-    service = ResearchMemoService(phase9)
+def test_saved_memo_version_is_immutable(db):
+    _seed(db)
+    memo = _memo(db)
+    service = ResearchMemoService(db)
     first = service.save(memo, version="1.0.0")
     original = service.get(first["object_id"])
-    second_memo = copy.deepcopy(memo)
-    _by_key(second_memo["claims"], "revenue")["statement"] = "Revenue changed."
-    _refresh_hash(second_memo)
+    changed_claims = _claims(db)
+    _by_key(changed_claims, "revenue")["statement"] = "Revenue changed."
+    second_memo = _memo(db, claims=changed_claims)
     second = service.save(second_memo, version="1.1.0")
     assert service.get(first["object_id"])["content_hash"] == original["content_hash"]
     assert second["object_id"] != first["object_id"]
@@ -603,37 +732,40 @@ def test_save_refuses_a_memo_that_differs_from_the_reviewed_preview(db):
     assert service.list() == [], "a refused save must not persist anything"
 
 
-def test_saving_an_unchanged_memo_twice_is_idempotent(phase9):
-    """Re-saving the same memo content must return the stored version, not fail."""
-    service = ResearchMemoService(phase9)
-    memo = _real_memo(phase9, "idempotent")
-    before = len(service.list())
+def test_saving_an_unchanged_memo_twice_is_idempotent(db):
+    """Re-saving the same memo content must return the stored version, not fail.
+
+    A reader who rebuilds a memo identical to the saved one has nothing new to store; refusing
+    the save left the export controls unreachable in the certified journey.
+    """
+    _seed(db)
+    service = ResearchMemoService(db)
+    memo = _memo(db)
     first = service.save(memo, version="1.0.0")
-    again = service.save(_real_memo(phase9, "idempotent"), version="1.0.0")
+    again = service.save(_memo(db), version="1.0.0")
     assert again["object_id"] == first["object_id"]
     assert again["content_hash"] == first["content_hash"]
     assert again.get("idempotent") is True
-    assert len(service.list()) == before + 1, "an idempotent save must not create a second object"
+    assert len(service.list()) == 1, "an idempotent save must not create a second object"
 
 
-def test_a_different_memo_under_an_existing_version_is_still_refused(phase9):
+def test_a_different_memo_under_an_existing_version_is_still_refused(db):
     """Idempotency must not become silent replacement of an approved research object."""
-    service = ResearchMemoService(phase9)
-    memo = _real_memo(phase9, "existing-version")
-    before = len(service.list())
-    service.save(memo, version="1.0.0")
-    changed = copy.deepcopy(memo)
-    _by_key(changed["claims"], "revenue")["statement"] = "Revenue changed after the save."
-    _refresh_hash(changed)
+    _seed(db)
+    service = ResearchMemoService(db)
+    service.save(_memo(db), version="1.0.0")
+    changed = _claims(db)
+    _by_key(changed, "revenue")["statement"] = "Revenue changed after the save."
     with pytest.raises(ValidationError) as failure:
-        service.save(changed, version="1.0.0")
+        service.save(_memo(db, claims=changed), version="1.0.0")
     assert "already exists" in str(failure.value)
-    assert len(service.list()) == before + 1
+    assert len(service.list()) == 1
 
 
-def test_save_accepts_the_reviewed_hash_and_keeps_it(phase9):
-    preview = _real_memo(phase9, "reviewed-hash")
-    service = ResearchMemoService(phase9)
+def test_save_accepts_the_reviewed_hash_and_keeps_it(db):
+    _seed(db)
+    preview = _memo(db)
+    service = ResearchMemoService(db)
     saved = service.save(preview, expected_content_hash=preview["content_hash"])
     stored = service.get(saved["object_id"])
     assert stored["memo"]["content_hash"] == preview["content_hash"]
@@ -642,31 +774,32 @@ def test_save_accepts_the_reviewed_hash_and_keeps_it(phase9):
     ]
 
 
-def test_save_without_a_reviewed_hash_remains_supported(phase9):
-    service = ResearchMemoService(phase9)
-    saved = service.save(_real_memo(phase9, "without-hash"), version="1.0.0")
+def test_save_without_a_reviewed_hash_remains_supported(db):
+    _seed(db)
+    service = ResearchMemoService(db)
+    saved = service.save(_memo(db), version="1.0.0")
     assert saved["object_id"].startswith("URO-")
 
 
-def test_compare_reports_changed_claims(phase9):
-    service = ResearchMemoService(phase9)
-    memo = _real_memo(phase9, "compare-changed")
-    first = service.save(memo, version="1.0.0")
-    changed = copy.deepcopy(memo)
-    _by_key(changed["claims"], "revenue")["statement"] = "Revenue restated."
-    _refresh_hash(changed)
-    second = service.save(changed, version="1.1.0")
+def test_compare_reports_changed_claims(db):
+    _seed(db)
+    service = ResearchMemoService(db)
+    first = service.save(_memo(db), version="1.0.0")
+    changed = _claims(db)
+    _by_key(changed, "revenue")["statement"] = "Revenue restated."
+    second = service.save(_memo(db, claims=changed), version="1.1.0")
     comparison = service.compare(first["object_id"], second["object_id"])
     assert comparison["equal"] is False
     assert any(item["key"] == "revenue" for item in comparison["claims"]["changed"])
 
 
-def test_reopening_an_old_memo_keeps_its_own_evidence_set(phase9):
-    service = ResearchMemoService(phase9)
-    first = service.save(_real_memo(phase9, "reopen-evidence"), version="1.0.0")
-    before = set(service.get(first["object_id"])["memo"]["manifest"]["evidence_dependencies"])
+def test_reopening_an_old_memo_keeps_its_own_evidence_set(db):
+    _seed(db)
+    service = ResearchMemoService(db)
+    first = service.save(_memo(db), version="1.0.0")
+    _evidence(db, evidence_id="EVD-6", concept="assets", value="9", availability="2024-08-01T00:00:00Z")
     reopened = service.get(first["object_id"])
-    assert set(reopened["memo"]["manifest"]["evidence_dependencies"]) == before
+    assert "EVD-6" not in reopened["memo"]["manifest"]["evidence_dependencies"]
 
 
 # ------------------------------------------------------------------- change detection

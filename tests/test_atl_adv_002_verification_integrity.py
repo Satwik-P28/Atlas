@@ -7,14 +7,12 @@ statement and filing binding and returns ``verified``.
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import html
+import importlib
 import json
 import re
-import shutil
-import subprocess
-import sys
-from pathlib import Path
 from decimal import Decimal
 from typing import Any
 
@@ -35,33 +33,8 @@ from test_phase9_3_research_memo import (
     _claims,
     _evidence,
     _memo,
-    _real_memo,
     _seed,
 )
-
-
-ROOT = Path(__file__).resolve().parents[1]
-REAL_CUTOFF = "2026-12-21T00:00:00Z"
-
-
-@pytest.fixture(scope="module")
-def phase9_sec(tmp_path_factory):
-    root = tmp_path_factory.mktemp("verification-sec")
-    path = root / "phase9.db"
-    artifact = ROOT / "artifacts" / "phase9_coverage_build.json"
-    original = artifact.read_text(encoding="utf-8") if artifact.exists() else None
-    result = subprocess.run(
-        [sys.executable, str(ROOT / "scripts" / "build_phase9_db.py"),
-         "--db", str(path), "--tickers", "AAPL,JPM"],
-        capture_output=True, text=True,
-    )
-    if original is not None:
-        artifact.write_text(original, encoding="utf-8")
-    assert result.returncode == 0, result.stderr
-    from atlas.storage.db import Database
-    database = Database(path, create=False)
-    yield database
-    database.close()
 
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 NUMBER = re.compile(r"-?\d[\d,]*(?:\.\d+)?")
@@ -554,15 +527,34 @@ def test_d3_t5_mutation_after_verification_is_not_rendered_verified(db, mutation
 
 
 # ------------------------------------------------ D3-T6 positive controls/builders
-def test_d3_t6a_valid_observed_fact_and_derived_metric_still_verify_and_render(phase9_sec):
+def test_d3_t6a_valid_observed_fact_and_derived_metric_still_verify_and_render(db):
     """D3-T6a: true positive controls pass before and after the fix."""
 
-    memo = _real_memo(phase9_sec, "d3-t6a")
-    revenue = _by_key(memo["claims"], "revenue")
-    margin = _by_key(memo["claims"], "net_margin")
-    assert revenue["verification"]["outcome"] == "verified"
-    assert margin["verification"]["outcome"] == "verified"
-    assert memo["integrity"]["dimensions"]["evidence"]["outcome"] == "pass"
+    _seed(db)
+    analysis = _analysis()
+    claims = _claims(db, analysis)
+    revenue = _by_key(claims, "revenue")
+    margin = _by_key(claims, "net_margin")
+    assert revenue["verification"]["outcome"] == "verified", (
+        f"D3-T6a: valid observed fact regressed: {revenue['verification']}"
+    )
+    assert margin["verification"]["outcome"] == "verified", (
+        f"D3-T6a: valid derived metric regressed: {margin['verification']}"
+    )
+
+    memo = _memo(db, analysis, claims=claims)
+    memo["sections"] = [{
+        "id": "financial_summary",
+        "title": "Financial summary",
+        "claim_ids": [revenue["claim_id"], margin["claim_id"]],
+        "items": [],
+        "notes": [],
+    }]
+    assert memo["integrity"]["dimensions"]["evidence"]["outcome"] == "pass", (
+        f"D3-T6a: evidence integrity dimension failed for valid claims: "
+        f"{memo['integrity']['dimensions']['evidence']}"
+    )
+
     markdown = render_markdown(memo)
     revenue_lines = [
         line for line in markdown.splitlines()
@@ -572,40 +564,59 @@ def test_d3_t6a_valid_observed_fact_and_derived_metric_still_verify_and_render(p
         line for line in markdown.splitlines()
         if line.startswith("- ") and margin["statement"] in line
     ]
-    assert len(revenue_lines) == 1
-    assert len(margin_lines) == 1
+    assert len(revenue_lines) == 1, f"D3-T6a: revenue line count {revenue_lines!r}"
+    assert len(margin_lines) == 1, f"D3-T6a: margin line count {margin_lines!r}"
     assert revenue_lines[0].endswith("_[observed_fact, verified]_")
     assert margin_lines[0].endswith("_[derived_financial_metric, verified]_")
-    assert _numbers(revenue_lines[0]) == [Decimal(revenue["value"])]
+    assert _numbers(revenue_lines[0]) == [Decimal(revenue["value"])], (
+        f"D3-T6a: rendered revenue value differs from verified value: {revenue_lines[0]!r}"
+    )
     assert revenue["unit"] in revenue_lines[0]
-    assert _numbers(margin_lines[0]) == [Decimal(margin["value"])]
+    assert _numbers(margin_lines[0]) == [Decimal(margin["value"])], (
+        f"D3-T6a: rendered margin value differs from verified value: {margin_lines[0]!r}"
+    )
+
     rendered_html = render_html(memo)
     for claim, claim_type in ((revenue, "observed_fact"), (margin, "derived_financial_metric")):
         needle = (
             f"<li>{html.escape(claim['statement'])} "
             f"<em>[{claim_type}, verified]</em></li>"
         )
-        assert rendered_html.count(needle) == 1
+        assert rendered_html.count(needle) == 1, (
+            f"D3-T6a: expected exactly one verified HTML claim line for "
+            f"{claim['key']}, got {rendered_html.count(needle)}"
+        )
 
-def test_d3_t6b_model_statements_use_exact_canonical_value_and_full_unit(phase9_sec):
-    memo_dcf = _real_memo(phase9_sec, "d3-t6b-dcf")
-    dcf = _by_key(memo_dcf["claims"], "dcf.value_per_share")
+
+def test_d3_t6b_model_statements_use_exact_canonical_value_and_full_unit(db):
+    """D3-T6b (statement format part): both model branches emit exact value/full unit.
+
+    The authoritative binding part of D3-T6b depends on the D4 binding-record
+    contract and is deferred out of this D3-only implementation.
+    """
+
+    _seed(db)
+    dcf = _by_key(_claims(db), "dcf.value_per_share")
     assert dcf["statement"] == (
-        f"Compiled FCFF DCF returns value per share = {dcf['value']} USD per share."
+        "Compiled FCFF DCF returns value per share = 101.2158 USD per share."
     ), f"D3-T6b: DCF statement is not exact/full-unit: {dcf['statement']!r}"
     assert dcf["verification"]["outcome"] == "verified", (
         f"D3-T6b: valid DCF claim did not verify: {dcf['verification']}"
     )
-    memo_bank = _real_memo(phase9_sec, "d3-t6b-bank", ticker="JPM")
-    institution = _by_key(memo_bank["claims"], "institution.value_per_share")
-    assert institution["statement"] == (
-        f"Residual income model returns value_per_share = {institution['value']} USD per share."
-    ) or institution["statement"].endswith(f"= {institution['value']} USD per share.")
+
+    institution = _by_key(
+        _claims(db, _analysis(institution=True)), "institution.value_per_share"
+    )
+    assert (
+        "returns value_per_share = 295.4643539226478 USD per share."
+        in institution["statement"]
+    ), f"D3-T6b: institutional statement is not exact/full-unit: {institution['statement']!r}"
     assert institution["verification"]["outcome"] == "verified", (
         f"D3-T6b: valid institutional claim did not verify: {institution['verification']}"
     )
-    for memo, claim, claim_type in ((memo_dcf, dcf, "model_output"),
-                                   (memo_bank, institution, "model_output")):
+
+    for claim, claim_type in ((dcf, "model_output"), (institution, "model_output")):
+        memo = _memo_with_claim_section(db, [claim])
         markdown = render_markdown(memo)
         lines = [
             line for line in markdown.splitlines()
@@ -617,7 +628,9 @@ def test_d3_t6b_model_statements_use_exact_canonical_value_and_full_unit(phase9_
         assert lines[0].endswith(f"_[{claim_type}, verified]_"), (
             f"D3-T6b: valid model line not verified: {lines[0]!r}"
         )
-        assert claim["statement"] in lines[0]
+        assert claim["statement"] in lines[0], (
+            f"D3-T6b: rendered model line lacks exact statement: {lines[0]!r}"
+        )
         assert claim["value"] in lines[0] and claim["unit"] in lines[0]
 
 
@@ -639,19 +652,19 @@ def test_adversarial_internal_consistency_does_not_override_stored_evidence(db):
     )
 
 
-def test_model_output_statement_requires_full_unit_and_matching_value(phase9_sec):
+def test_model_output_statement_requires_full_unit_and_matching_value(db):
     """D3 applies statement verification to model_output claims too."""
 
-    memo = _real_memo(phase9_sec, "d3-statement")
-    claim = _by_key(memo["claims"], "dcf.value_per_share")
-    claim = claim_contract.verify_claim(phase9_sec, claim)
+    _seed(db)
+    claim = _by_key(_claims(db), "dcf.value_per_share")
+    claim = claim_contract.verify_claim(db, claim)
     assert claim["verification"]["outcome"] == "verified"
 
     unit_swapped = json.loads(json.dumps(claim))
     unit_swapped["statement"] = (
-        f"Compiled FCFF DCF returns value per share = {claim['value']} USD."
+        "Compiled FCFF DCF returns value per share = 101.2158 USD."
     )
-    unit_result = claim_contract.verify_claim(phase9_sec, unit_swapped)
+    unit_result = claim_contract.verify_claim(db, unit_swapped)
     assert unit_result["verification"]["outcome"] != "verified"
     assert _codes(unit_result) == {"statement_unit_mismatch"}, (
         f"expected statement_unit_mismatch for bare USD, got "
@@ -662,7 +675,7 @@ def test_model_output_statement_requires_full_unit_and_matching_value(phase9_sec
     value_swapped["statement"] = (
         "Compiled FCFF DCF returns value per share = 999.99 USD per share."
     )
-    value_result = claim_contract.verify_claim(phase9_sec, value_swapped)
+    value_result = claim_contract.verify_claim(db, value_swapped)
     assert value_result["verification"]["outcome"] != "verified"
     assert _codes(value_result) == {"statement_value_mismatch"}, (
         f"expected statement_value_mismatch for changed model statement, got "
@@ -722,12 +735,331 @@ def test_no_failed_check_without_diagnostic_and_requires_review_on_refusal(db):
             )
 
 
+# --------------------------------------------------------- D4 acceptance tests
+def _open_binding():
+    import atlas.research.claims  # existing module; import succeeds on reproduction base
+    module = None
+    try:
+        module = importlib.import_module("atlas.research.output_binding")
+    except ModuleNotFoundError:
+        module = None
+    assert module is not None, "atlas.research.output_binding API is absent on reproduction base"
+    assert hasattr(module, "create_model_output_binding"), \
+        "create_model_output_binding API is absent on reproduction base"
+    assert callable(getattr(module, "create_model_output_binding", None)), \
+        "create_model_output_binding API is absent on reproduction base"
+    return module
 
-def test_d3_t6b_model_identity_mismatch_refuses_with_binding_model_mismatch(phase9_sec):
-    """D3-T6b: copied claim model identity disagrees with the authoritative binding."""
-    memo = _real_memo(phase9_sec, "d3-identity")
-    claim = _by_key(memo["claims"], "dcf.value_per_share")
-    claim["model"]["name"] = "copied_other_model"
-    result = claim_contract.verify_claim(phase9_sec, claim)
+
+def _drop_binding_trigger(db, event):
+    db.execute(f"DROP TRIGGER trg_model_output_binding_no_{event}")
+
+
+def _model_claim(db):
+    _seed(db)
+    return copy.deepcopy(_by_key(_claims(db), "dcf.value_per_share"))
+
+
+def test_d4_t1_value_swap_with_audit_metadata_kept(db):
+    _open_binding()
+    claim = _model_claim(db)
+    claim["value"] = "999.99"
+    claim["statement"] = "Compiled FCFF DCF returns value per share = 999.99 USD per share."
+    result = claim_contract.verify_claim(db, claim)
+    assert result["verification"]["outcome"] != "verified"
+    assert _codes(result) == {"binding_value_mismatch"}
+
+
+def test_d4_t2_missing_binding_record_no_claim_binding(db):
+    _open_binding()
+    _seed(db)
+    _drop_binding_trigger(db, "delete")
+    db.connection.execute("DELETE FROM model_output_binding")
+    claim = _by_key(_claims(db), "dcf.value_per_share")
+    result = claim_contract.verify_claim(db, claim)
+    assert result["verification"]["outcome"] != "verified"
+    assert _codes(result) == {"binding_missing"}
+
+
+def test_d4_t3_fingerprint_mismatch(db):
+    _open_binding()
+    claim = _model_claim(db)
+    claim["model"]["fingerprint"] = "FP-OTHER"
+    result = claim_contract.verify_claim(db, claim)
+    assert result["verification"]["outcome"] != "verified"
+    assert _codes(result) == {"binding_fingerprint_mismatch"}
+
+
+def test_d4_t4a_audited_output_absent(db):
+    _open_binding()
+    claim = _model_claim(db)
+    binding_id = claim["binding_ref"]["binding_id"]
+    _drop_binding_trigger(db, "update")
+    row = db.query_one("SELECT * FROM model_output_binding WHERE binding_id = ?", (binding_id,))
+    payload = json.loads(row["payload_json"])
+    payload.pop("audited_output_ref")
+    db.connection.execute(
+        "UPDATE model_output_binding SET payload_json = ? WHERE binding_id = ?",
+        (json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False), binding_id),
+    )
+    claim["model"].pop("audited_output_ref", None)
+    claim["binding_ref"].pop("audited_output_ref", None)
+    result = claim_contract.verify_claim(db, claim)
+    assert result["verification"]["outcome"] != "verified"
+    assert _codes(result) == {"binding_output_missing"}, result["verification"]["diagnostics"]
+
+
+def test_d4_t4b_bound_exact_value_differs(db):
+    _open_binding()
+    claim = _model_claim(db)
+    claim["value"] = "999.99"
+    claim["statement"] = "Compiled FCFF DCF returns value per share = 999.99 USD per share."
+    result = claim_contract.verify_claim(db, claim)
+    assert result["verification"]["outcome"] != "verified"
+    assert _codes(result) == {"binding_value_mismatch"}
+
+
+def test_d4_t5a_binding_record_modified(db):
+    _open_binding()
+    claim = _model_claim(db)
+    binding_id = claim["binding_ref"]["binding_id"]
+    _drop_binding_trigger(db, "update")
+    row = db.query_one("SELECT * FROM model_output_binding WHERE binding_id = ?", (binding_id,))
+    payload = json.loads(row["payload_json"])
+    payload["producer"] = "altered.producer"
+    db.connection.execute(
+        "UPDATE model_output_binding SET payload_json = ? WHERE binding_id = ?",
+        (json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False), binding_id),
+    )
+    result = claim_contract.verify_claim(db, claim)
+    assert result["verification"]["outcome"] != "verified"
+    assert "binding_modified" in _codes(result)
+
+
+def test_d4_t5b_in_place_update_or_delete_rejected(db):
+    _open_binding()
+    claim = _model_claim(db)
+    binding_id = claim["binding_ref"]["binding_id"]
+    from atlas.core.errors import StorageError
+    with pytest.raises(StorageError) as updated:
+        db.execute("UPDATE model_output_binding SET producer = 'x' WHERE binding_id = ?", (binding_id,))
+    assert updated.value.code == "storage_error"
+    assert updated.value.message == "integrity violation: binding_immutable"
+    with pytest.raises(StorageError) as deleted:
+        db.execute("DELETE FROM model_output_binding WHERE binding_id = ?", (binding_id,))
+    assert deleted.value.message == "integrity violation: binding_immutable"
+    assert db.query_one("SELECT binding_id FROM model_output_binding WHERE binding_id = ?", (binding_id,))
+
+
+def test_d4_t6a_missing_or_unsupported_schema_refuses(db):
+    _open_binding()
+    claim = _model_claim(db)
+    binding_id = claim["binding_ref"]["binding_id"]
+    _drop_binding_trigger(db, "update")
+    row = db.query_one("SELECT * FROM model_output_binding WHERE binding_id = ?", (binding_id,))
+    original = json.loads(row["payload_json"])
+    missing = dict(original)
+    missing.pop("schema")
+    db.connection.execute(
+        "UPDATE model_output_binding SET payload_json = ? WHERE binding_id = ?",
+        (json.dumps(missing, sort_keys=True, separators=(",", ":"), ensure_ascii=False), binding_id),
+    )
+    result = claim_contract.verify_claim(db, claim)
     assert result["verification"]["outcome"] == "incompatible_model"
+    assert _codes(result) == {"binding_schema_unsupported"}
+    unsupported = dict(original)
+    unsupported["binding_version"] = 2
+    db.connection.execute(
+        "UPDATE model_output_binding SET payload_json = ? WHERE binding_id = ?",
+        (json.dumps(unsupported, sort_keys=True, separators=(",", ":"), ensure_ascii=False), binding_id),
+    )
+    result = claim_contract.verify_claim(db, claim)
+    assert result["verification"]["outcome"] == "incompatible_model"
+    assert _codes(result) == {"binding_schema_unsupported"}
+
+
+def test_d4_t6b_model_identity_mismatch(db):
+    _open_binding()
+    claim = _model_claim(db)
+    claim["model"]["name"] = "different_model"
+    result = claim_contract.verify_claim(db, claim)
+    assert result["verification"]["outcome"] != "verified"
     assert _codes(result) == {"binding_model_mismatch"}
+
+
+def test_d4_t7a_ambiguous_active_bindings(db):
+    _open_binding()
+    claim = _model_claim(db)
+    from datetime import datetime, timezone
+    from test_atl_adv_002_binding_store import create_test_fixture_binding
+    audit = db.query_one(
+        "SELECT audit_id, run_id FROM model_audit WHERE audit_id = ?",
+        (claim["model"]["audit_id"],),
+    )
+    create_test_fixture_binding(
+        db, issuer_id=ISSUER, claim_key="dcf.value_per_share",
+        run_id=audit["run_id"], audit_id=audit["audit_id"],
+        clock=lambda: datetime(2024, 7, 2, tzinfo=timezone.utc),
+    )
+    result = claim_contract.verify_claim(db, claim)
+    assert result["verification"]["outcome"] != "verified"
+    assert _codes(result) == {"binding_ambiguous"}
+
+
+def test_d4_t7b_conflicting_active_bindings(db):
+    module = _open_binding()
+    claim = _model_claim(db)
+    row = db.query_one(
+        "SELECT * FROM model_output_binding WHERE binding_id = ?",
+        (claim["binding_ref"]["binding_id"],),
+    )
+    payload = json.loads(row["payload_json"])
+    payload.pop("binding_sha256", None)
+    payload.pop("binding_id", None)
+    payload["model_version"] = "9.9.9"
+    payload["created_at"] = "2024-07-02T00:00:00Z"
+    digest = module.sha256_json(payload)
+    payload["binding_sha256"] = digest
+    payload["binding_id"] = "MOB-" + digest[:32]
+    db.execute(
+        "INSERT INTO model_output_binding (binding_id, schema, binding_version, issuer_id, "
+        "claim_key, claim_type, output_key, output_name, run_id, audit_id, security_id, "
+        "binding_sha256, supersedes_binding_id, supersession_reason, created_at, producer, "
+        "payload_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        (payload["binding_id"], payload["schema"], 1, payload["issuer_id"],
+         payload["claim_key"], "model_output", payload["output_key"],
+         payload["output_name"], row["run_id"], row["audit_id"], None, digest,
+         None, None, payload["created_at"], "test.atl_adv_002.fixture",
+         module.canonical_json(payload)),
+    )
+    result = claim_contract.verify_claim(db, claim)
+    assert result["verification"]["outcome"] != "verified"
+    assert "binding_conflict" in _codes(result)
+
+
+def test_d4_t8_audit_failure(db):
+    _open_binding()
+    from test_phase9_3_research_memo import _seed_binding_fixture
+    _seed(db)
+    _drop_binding_trigger(db, "delete")
+    db.connection.execute("DELETE FROM model_output_binding")
+    _seed_binding_fixture(
+        db, branch="dcf", run_id="RUN-FAIL", fingerprint="FP-FAIL",
+        model_name="unlevered_fcff_dcf", model_version="1.0.0",
+        outputs={"value_per_share": 101.2158, "equity_value": 2.0,
+                 "enterprise_value": 3.0, "pv_terminal": 1.5},
+        operator_versions={"dcf.model": "1.0.0"},
+        assumption_ids=["horizon", "wacc"],
+        verdict="not_economically_robust", passed=False,
+    )
+    claim = copy.deepcopy(_by_key(_claims(db), "dcf.value_per_share"))
+    claim["model"]["arithmetic_valid"] = True
+    result = claim_contract.verify_claim(db, claim)
+    assert result["verification"]["outcome"] != "verified"
+    assert _codes(result) == {"binding_audit_failed"}
+
+
+def test_d4_t9_claim_only_binding_not_authoritative(db):
+    _open_binding()
+    claim = _model_claim(db)
+    _drop_binding_trigger(db, "delete")
+    db.connection.execute(
+        "DELETE FROM model_output_binding WHERE binding_id = ?",
+        (claim["binding_ref"]["binding_id"],),
+    )
+    claim["binding"] = {"binding_id": "MOB-" + "x" * 32}
+    result = claim_contract.verify_claim(db, claim)
+    assert result["verification"]["outcome"] != "verified"
+    assert _codes(result) == {"binding_not_authoritative"}
+
+
+def test_d4_t10_institutional_value_swap(db):
+    _open_binding()
+    _seed(db)
+    claim = copy.deepcopy(_by_key(_claims(db, _analysis(institution=True)),
+                                 "institution.value_per_share"))
+    assert claim["verification"]["outcome"] == "verified"
+    original = claim["value"]
+    claim["value"] = "1"
+    claim["statement"] = claim["statement"].replace(original, "1")
+    result = claim_contract.verify_claim(db, claim)
+    assert result["verification"]["outcome"] != "verified"
+    assert _codes(result) == {"binding_value_mismatch"}
+
+
+def test_d4_t11a_positive_control(tmp_path_factory):
+    _open_binding()
+    from test_phase9_3_research_memo import _real_memo, phase9 as phase9_fixture
+    phase9 = next(phase9_fixture.__wrapped__(tmp_path_factory))
+    memo_dcf = _real_memo(phase9, "d4-t11a-dcf")
+    dcf = _by_key(memo_dcf["claims"], "dcf.value_per_share")
+    memo_bank = _real_memo(phase9, "d4-t11a-bank", ticker="JPM")
+    bank = _by_key(memo_bank["claims"], "institution.value_per_share")
+    assert dcf["verification"]["outcome"] == "verified"
+    assert bank["verification"]["outcome"] == "verified"
+    assert dcf["value"] and dcf["unit"] == "USD per share"
+    assert bank["value"] and bank["unit"] == "USD per share"
+    for memo, claim in ((memo_dcf, dcf), (memo_bank, bank)):
+        lines = [line for line in render_markdown(memo).splitlines()
+                 if line.startswith("- ") and claim["statement"] in line]
+        assert len(lines) == 1
+        assert lines[0].endswith("_[model_output, verified]_")
+
+
+def test_d4_t11b_model_claims_after_fix(db):
+    _open_binding()
+    _seed(db)
+    claim = _by_key(_claims(db), "dcf.value_per_share")
+    assert claim["verification"]["outcome"] == "verified"
+    verification = claim["verification"]
+    for field in ("binding_id", "binding_sha256", "model_fingerprint", "run_id",
+                  "audited_output_ref", "audit_id", "audit_verdict"):
+        assert verification.get(field), field
+    assert claim["value"] in claim["statement"] and claim["unit"] in claim["statement"]
+    memo = _memo_with_claim_section(db, [claim])
+    lines = [line for line in render_markdown(memo).splitlines()
+             if line.startswith("- ") and claim["statement"] in line]
+    assert len(lines) == 1 and lines[0].endswith("_[model_output, verified]_")
+
+
+def test_model_output_value_swap_must_change_verification(db):
+    """Attack 4: replace a model output value and keep the audit metadata.
+
+    ``model_output`` verification checks the model name, version, compiler, arithmetic flag
+    and assumption list. It never compares ``value`` with a recorded model output.
+
+    The assertion requires a non-verified outcome plus a diagnostic about the value, the
+    recorded output or the fingerprint. A diagnostic in that category is not proof that the
+    value is bound to an audited output; it is evidence that the failure is reported in the
+    right category.
+    """
+    _seed(db)
+    claim = _by_key(_claims(db), "dcf.value_per_share")
+    assert claim["verification"]["outcome"] == "verified"
+
+    claim["value"] = "999.99"
+    claim["statement"] = "Compiled FCFF DCF returns value per share = 999.99 USD."
+    result = claim_contract.verify_claim(db, claim)
+    outcome = result["verification"]["outcome"]
+    correspondence = [
+        item for item in result["verification"]["diagnostics"]
+        if item["code"] in {"value_mismatch", "model_output_mismatch", "model_fingerprint_mismatch"}
+        or any(word in item.get("detail", "").lower() for word in ("output", "fingerprint", "value"))
+    ]
+    assert outcome != "verified" and correspondence, (
+        "a model-output value is replaced without a correspondence diagnostic: outcome "
+        f"{outcome!r}, diagnostics {result['verification']['diagnostics']}"
+    )
+
+
+def test_d4_t13_production_integration(tmp_path_factory):
+    module = _open_binding()
+    from test_phase9_3_research_memo import _real_memo, phase9 as phase9_fixture
+    phase9 = next(phase9_fixture.__wrapped__(tmp_path_factory))
+    memo = _real_memo(phase9, "d4-t13-production")
+    claim = _by_key(memo["claims"], "dcf.value_per_share")
+    assert claim["verification"]["outcome"] == "verified"
+    rows = phase9.query(
+        "SELECT binding_id FROM model_output_binding WHERE producer = ?", (module.PRODUCER,)
+    )
+    assert rows
