@@ -394,7 +394,7 @@ def run_dcf(
     model = compile_model(spec)
     engine = ExecutionEngine(db, use_cache=True)
     result = engine.execute(model, _inputs(normalised, metrics), persist=persist,
-                            issuer_id=issuer_id or issuer["issuer_id"])
+                            issuer_id=issuer_id)
     result.update({
         "issuer": {"issuer_id": issuer["issuer_id"], "legal_name": issuer["legal_name"]},
         "valuation_schema": VALUATION_SCHEMA,

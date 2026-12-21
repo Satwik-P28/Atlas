@@ -264,8 +264,8 @@ class ExecutionEngine:
         }
         result = {
             "run_id": run_id,
-            "schema": "atlas.fec.model_result.v1",
-            "issuer_id": issuer_id,
+            **(({"schema": "atlas.fec.model_result.v1", "issuer_id": issuer_id})
+               if issuer_id is not None else {}),
             "model": model.name,
             "version": model.version,
             "fingerprint": model.fingerprint,
