@@ -39,3 +39,34 @@ This append-only entry closes the corrective test action from ATL-RELEASE-002-R1
 - Exact-head evidence included 7 property tests passed, full suite 1676 passed/17 skipped, `compileall` and `git diff --check` clean, CI run `50691741806` success, clean merge-tree, and no private content.
 - PR #106 is a P2 test-only correction and changes `tests/test_properties.py` only (+98/-37). It changes no production code and grants no release authorization.
 - The separate requirement to verify restored merge controls before release remains open.
+
+## ATL-WO-4-R3 (2026-12-20): unit-scale amendment decisions Q1–Q6
+
+- Consultant ruling ATL-WO-4-R3 resolved Q1–Q6 for the joint ATL-WO-1 / ATL-WO-4 unit-scale amendment (`governance/workorders/ATL-WO-1-WO-4-unit-scale-amendment.md` in private `Satwik-P28/Atlas-development`).
+- **Q1:** derived monetary units always emit the singular canonical word (`thousand`, `million`, `billion`, `trillion`); never aliases (`000`, `mm`, `bn`) or plurals.
+- **Q2:** accept plural scale words (`thousands`, `millions`, `billions`, `trillions`) and normalize them to the singular canonical equivalent.
+- **Q3:** keep `MODEL_VERSION="atlas.materialized_metrics.v4"` and add an independent unit-scale semantics revision to snapshot identity and validation; reject or regenerate snapshots without the current revision.
+- **Q4:** both `mismatch_kind` and `mismatch_inputs` are required on WO-1 `reported_total_debt`, `derived_total_debt`, `total_debt`, `ev`, and `ev_revenue`, including empty or `null` values.
+- **Q5:** `mismatch_inputs` uses canonical order `total_debt`, `cash_and_equivalents`, `market_cap`, `ev`, `revenue`, filtered to applicable inputs; tests assert exact ordered lists.
+- **Q6:** preserve WO-1 `missing_inputs` exactly; direct `ev` adds only `total_debt` and `cash_and_equivalents`, and direct `ev_revenue` adds only `revenue`; extra diagnostics belong in `mismatch_inputs`.
+
+## ATL-WO-4-R4 (2026-12-20): research-path scope
+
+- Consultant ruling ATL-WO-4-R4 selected Option A for bounded research-path scope.
+- `src/atlas/research/table_cells.py` and `src/atlas/research/financial_answers.py` are allowed for shared-parser consolidation only. The joint amendment requires one authoritative shared scale parser across terminal and research financial-answer paths, with no duplicate parser and no general refactoring.
+
+## ATL-WO-4-R5 (2026-12-20): parser scope, footnote `000s`, and metadata
+
+- Consultant ruling ATL-WO-4-R5 selected Option A for the remaining parser-scope blockers and the footnote `000s` boundary.
+- `src/atlas/research/certificate_verify.py` and `src/atlas/research/table_geometry.py` are added to the bounded scale-only consolidation.
+- Footnote `000s` normalizes to `000` only at the footnote-text boundary, including certificate reconstruction; general parsing still rejects `USD 000s` as `unknown_unit`.
+- Research refusal metadata is additive: `mismatch_kind` is added to the existing `_refuse` shape without changing `outcome` or `reason`, preserving backward compatibility.
+
+## ATL-WO-4-R6 (2026-12-20): freeze merge authorization and base-drift note
+
+- Consultant ruling ATL-WO-4-R6 authorized the freeze merge of private `Satwik-P28/Atlas-development` PR #47 at exact head `0cac85ba2051bd74a24586e13c19d8e979b4362b` into private `main` `58702b9106f4e30a656199e74973ef387a69a34a`.
+- PR #47 was marked ready for review and merged by standard merge commit only. Merge commit: `4e8740d6c749ffd1d6f36b6d388d0ab1d34af94a`. Parents: `58702b9106f4e30a656199e74973ef387a69a34a` and `0cac85ba2051bd74a24586e13c19d8e979b4362b`.
+- All 6 CI check runs on the exact head succeeded: Backend tests and audits; Frontend test, typecheck and build; Database migration integrity; Research, market-evidence and rights integrity; Clean-checkout reproducibility (committed fixtures only); Browser acceptance (Playwright, Ubuntu runner).
+- Post-merge diff `58702b91..4e8740d6` adds only `governance/workorders/ATL-WO-1-WO-4-unit-scale-amendment.md` (+294/-0). The merged blob `1d56b510b6c175b3d830ea4dc2b0c2198bd4b843` is byte-identical to the accepted PR head text, and the document keeps **Priority: P0**.
+- Base-drift note: the amendment records original private base `0470dddb9e7abb05bd1cd8cdd2c4997dc28de02b`. The base at merge was `58702b9106f4e30a656199e74973ef387a69a34a`. The drift is the governance-only ATL-ADV-002 OD-1 binding specification addendum and its SDK path correction, unrelated to ATL-WO-1 / ATL-WO-4.
+- Zero spend. This record covers the freeze merge only. It does not authorize WO-4 implementation or the merge of PR #102.
