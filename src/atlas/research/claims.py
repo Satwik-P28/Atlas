@@ -20,9 +20,11 @@ from typing import Any, Iterable
 from ..core.errors import ValidationError
 from ..fec.compiler import COMPILER_VERSION
 from ..storage.db import Database
+from . import output_binding
+from . import output_binding_verify
 
-CLAIM_SCHEMA = "atlas.research_claim.v1"
-CLAIM_VERSION = "1.1.0"
+CLAIM_SCHEMA = "atlas.research_claim.v2"
+CLAIM_VERSION = "2.0.0"
 ARITHMETIC_VERSION = "atlas.claim.arithmetic.v1"
 
 FILING_IDENTITY_FIELDS = (
@@ -334,6 +336,21 @@ def verified_state_matches(claim: dict[str, Any]) -> bool:
             return False
         if expected is None:
             return False
+    if claim_type == "model_output":
+        binding_ref = claim.get("binding_ref")
+        if not isinstance(binding_ref, dict) or binding_ref.get("variant") != "bound":
+            return False
+        if verification.get("binding_status") != "resolved":
+            return False
+        for field in ("binding_id", "binding_sha256"):
+            if not verification.get(field) or binding_ref.get(field) != verification.get(field):
+                return False
+        fingerprint = verification.get("model_fingerprint")
+        model = claim.get("model") or {}
+        if not fingerprint or model.get("fingerprint") != fingerprint:
+            return False
+        if binding_ref.get("model_fingerprint") != fingerprint:
+            return False
     if filing_hash is not None:
         if claim_type == "observed_fact":
             binding = claim.get("filing_binding")
@@ -383,6 +400,7 @@ def _claim(
     concept: str | None = None,
     requires_review: bool = False,
     filing_binding: dict[str, Any] | None = None,
+    binding_ref: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     if claim_type not in CLAIM_TYPES:
         raise ValidationError("unknown claim type", claim_type=claim_type)
@@ -408,6 +426,7 @@ def _claim(
         "transformation": transformation,
         "computation": computation,
         "filing_binding": filing_binding,
+        "binding_ref": binding_ref,
         "verification": {
             "outcome": NON_FACTUAL_OUTCOME
             if claim_type not in FACTUAL_TYPES
@@ -537,98 +556,167 @@ def _derived_claims(
     return claims
 
 
-def _model_claims(analysis: dict[str, Any], *, cutoff: str) -> list[dict[str, Any]]:
+def _binding_ref(claim_id_value: str, claim_key: str, payload: dict[str, Any] | None,
+                 model: dict[str, Any]) -> dict[str, Any]:
+    if payload is not None:
+        return {
+            "schema": output_binding.REF_SCHEMA, "variant": "bound",
+            "claim_id": claim_id_value, "claim_key": claim_key,
+            "binding_id": payload["binding_id"], "binding_sha256": payload["binding_sha256"],
+            "model_fingerprint": payload["model_fingerprint"],
+            "audited_output_ref": payload["audited_output_ref"],
+            "audited_output_digest": payload["audited_output_digest"],
+            "resolver": output_binding.RESOLVER, "binding_status": "resolved",
+            "binding_diagnostic": None,
+        }
+    return {
+        "schema": output_binding.REF_SCHEMA, "variant": "new_unbound",
+        "claim_id": claim_id_value, "claim_key": claim_key,
+        "binding_id": None, "binding_sha256": None,
+        "model_fingerprint": model.get("fingerprint") or None,
+        "audited_output_ref": None, "audited_output_digest": None, "resolver": None,
+        "binding_status": "unavailable", "binding_diagnostic": "binding_missing",
+    }
+
+
+def _model_claims(analysis: dict[str, Any], *, cutoff: str,
+                  db: Database | None) -> list[dict[str, Any]]:
     valuation = analysis["valuation"]
     workspace = analysis["workspace"]
     issuer_id = workspace["company"]["issuer_id"]
-    metadata = analysis["metadata"]
-    model_claims: list[dict[str, Any]] = []
+    period = _period(workspace["metrics"])
+    claims: list[dict[str, Any]] = []
     institutional = valuation.get("institution")
     if institutional:
         outputs = institutional.get("outputs") or {}
         audit_block = institutional.get("audit") or {}
-        model = {
+        branch = "institution"
+        keys = (
+            ("institution.value_per_share", "value_per_share"),
+            ("institution.equity_value", "calculated_equity_value"),
+            ("institution.residual_income_value", "residual_income_value"),
+        )
+        metadata = {
             "name": institutional.get("method"),
             "version": institutional.get("model_version"),
             "compiler_version": COMPILER_VERSION,
             "fingerprint": institutional.get("fingerprint"),
-            # Institution models report ``passed``; the DCF reports ``arithmetic_valid`` and a
-            # ``verdict``. Both shapes are read so a missing verdict can never read as a pass.
-            "audit_verdict": audit_block.get("verdict") or (
-                "arithmetic_pass" if audit_block.get("passed") else "arithmetic_failure"
-            ),
-            "arithmetic_valid": bool(
-                audit_block.get("arithmetic_valid", audit_block.get("passed", False))
-            ),
+            "arithmetic_valid": bool(audit_block.get("passed", False)),
             "executes": bool(institutional.get("executes")),
         }
-        for key in ("value_per_share", "equity_value", "residual_income_value"):
-            if outputs.get(key) is None:
-                continue
-            unit = "USD per share" if key == "value_per_share" else "USD"
-            value_text = _canonical_decimal(outputs[key]) or str(outputs[key])
-            model_claims.append(_claim(
-                issuer_id=issuer_id,
-                claim_type="model_output",
-                key=f"institution.{key}",
-                statement=(
-                    f"`{institutional.get('method')}` v{institutional.get('model_version')} "
-                    f"returns {key} = {value_text} {unit}."
-                ),
-                value=value_text,
-                unit=unit,
-                currency="USD",
-                period=_period(workspace["metrics"]),
-                cutoff=cutoff,
-                model=model,
-                assumptions=sorted((institutional.get("assumptions") or {}).keys()),
-                transformation=str(institutional.get("method")),
-                limitations=list(institutional.get("limitations") or []),
-            ))
-        return model_claims
-    dcf = valuation.get("dcf")
-    if not dcf:
-        return model_claims
-    audit = valuation.get("audit") or {}
-    manifest = dcf.get("manifest") or {}
-    model = {
-        "name": "unlevered_fcff_dcf",
-        "version": manifest.get("model_version") or manifest.get("version"),
-        "compiler_version": manifest.get("compiler_version") or COMPILER_VERSION,
-        "fingerprint": dcf.get("fingerprint"),
-        "audit_verdict": audit.get("verdict"),
-        "arithmetic_valid": bool(audit.get("arithmetic_valid")),
-        "executes": True,
-    }
-    outputs = dcf.get("outputs") or {}
-    for key in ("value_per_share", "equity_value", "enterprise_value", "pv_terminal"):
-        if outputs.get(key) is None:
+    elif valuation.get("dcf"):
+        dcf = valuation["dcf"]
+        outputs = dcf.get("outputs") or {}
+        audit_block = valuation.get("audit") or {}
+        manifest = dcf.get("manifest") or {}
+        branch = "dcf"
+        keys = (
+            ("dcf.value_per_share", "value_per_share"),
+            ("dcf.equity_value", "equity_value"),
+            ("dcf.enterprise_value", "enterprise_value"),
+            ("dcf.pv_terminal", "pv_terminal"),
+        )
+        metadata = {
+            "name": "unlevered_fcff_dcf",
+            "version": manifest.get("model_version") or manifest.get("version") or "1.0.0",
+            "compiler_version": manifest.get("compiler_version") or COMPILER_VERSION,
+            "fingerprint": dcf.get("fingerprint"),
+            "arithmetic_valid": bool(audit_block.get("arithmetic_valid")),
+            "executes": True,
+        }
+    else:
+        return claims
+    rows = []
+    if db is not None:
+        offered = [key for key, _output in keys if key in output_binding.CATALOG]
+        if offered:
+            rows = [dict(row) for row in db.query(
+                "SELECT * FROM model_output_binding WHERE issuer_id = ? AND claim_type = "
+                "'model_output' AND claim_key IN (" + ",".join("?" for _ in offered) + ") "
+                "ORDER BY created_at ASC, binding_id ASC",
+                (issuer_id, *offered),
+            )]
+    for claim_key, output_name in keys:
+        raw = outputs.get(output_name)
+        if not isinstance(raw, (int, float)) or isinstance(raw, bool):
             continue
-        unit = "USD per share" if key == "value_per_share" else "USD"
-        value_text = _canonical_decimal(outputs[key]) or str(outputs[key])
-        model_claims.append(_claim(
-            issuer_id=issuer_id,
-            claim_type="model_output",
-            key=f"dcf.{key}",
-            statement=(
-                f"Compiled FCFF DCF returns {key.replace('_', ' ')} = "
+        canonical = _canonical_decimal(raw)
+        if canonical is None:
+            continue
+        _, _mapped, unit = output_binding.CATALOG[claim_key]
+        subject_rows = [row for row in rows if row["claim_key"] == claim_key]
+        superseded = {
+            row["supersedes_binding_id"] for row in subject_rows
+            if row["supersedes_binding_id"]
+        }
+        active_rows = [row for row in subject_rows if row["binding_id"] not in superseded]
+        payload = None
+        if len(active_rows) == 1:
+            try:
+                payload = json.loads(active_rows[0]["payload_json"])
+            except (TypeError, ValueError):
+                payload = None
+        model = dict(metadata)
+        if payload is not None:
+            model.update({
+                "name": payload["model_name"], "version": payload["model_version"],
+                "compiler_version": payload["compiler_version"],
+                "ir_version": payload["ir_version"],
+                "operator_versions": payload["operator_versions"],
+                "fingerprint": payload["model_fingerprint"], "run_id": payload["run_id"],
+                "audit_id": payload["audit_id"], "audit_schema": payload["audit_schema"],
+                "audit_version": payload["audit_version"],
+                "audit_verdict": payload["audit_verdict"],
+                "audit_passed": payload["audit_passed"],
+                "arithmetic_valid": payload["audit_passed"],
+                "audited_output_ref": payload["audited_output_ref"],
+                "audited_output_digest": payload["audited_output_digest"],
+                "binding_id": payload["binding_id"],
+                "binding_sha256": payload["binding_sha256"],
+            })
+            value_text = payload["value_exact"]
+            unit = payload["unit"]
+        else:
+            model.update({
+                "ir_version": None, "operator_versions": None, "run_id": None,
+                "audit_id": None, "audit_schema": None, "audit_version": None,
+                "audit_verdict": audit_block.get("verdict") or (
+                    "arithmetic_pass" if model.get("arithmetic_valid") else "arithmetic_failure"
+                ),
+                "audit_passed": bool(model.get("arithmetic_valid")),
+                "audited_output_ref": None, "audited_output_digest": None,
+                "binding_id": None, "binding_sha256": None,
+            })
+            value_text = canonical
+        cid = claim_id(issuer_id, "model_output", claim_key)
+        if branch == "institution":
+            statement = (
+                f"`{institutional.get('method')}` v{institutional.get('model_version')} "
+                f"returns {claim_key.split('.', 1)[1]} = {value_text} {unit}."
+            )
+        else:
+            statement = (
+                f"Compiled FCFF DCF returns {claim_key.split('.', 1)[1].replace('_', ' ')} = "
                 f"{value_text} {unit}."
+            )
+        model_claim = _claim(
+            issuer_id=issuer_id, claim_type="model_output", key=claim_key,
+            statement=statement, value=value_text, unit=unit, currency="USD",
+            period=period, cutoff=cutoff, model=model,
+            assumptions=sorted(((
+                institutional.get("assumptions") if branch == "institution"
+                else valuation.get("dcf", {}).get("assumptions")
+            ) or {}).keys()),
+            transformation=(
+                str(institutional.get("method")) if branch == "institution"
+                else "PV(FCFF) + PV(terminal value) + cash - debt, divided by shares"
             ),
-            value=value_text,
-            unit=unit,
-            currency="USD",
-            period=_period(workspace["metrics"]),
-            cutoff=cutoff,
-            model=model,
-            assumptions=sorted((dcf.get("assumptions") or {}).keys()),
-            transformation="PV(FCFF) + PV(terminal value) + cash - debt, divided by shares",
-            limitations=[
-                "The model is reproducible arithmetic over reported inputs and analyst "
-                "assumptions; it is not an economic validation or an investment recommendation."
-            ],
-        ))
-    return model_claims
-
+            limitations=list((institutional.get("limitations") if branch == "institution"
+                              else []) or []),
+            binding_ref=_binding_ref(cid, claim_key, payload, model),
+        )
+        claims.append(model_claim)
+    return claims
 
 def _assumption_claims(analysis: dict[str, Any], *, cutoff: str) -> list[dict[str, Any]]:
     valuation = analysis["valuation"]
@@ -763,13 +851,15 @@ def _hypothesis_claims(analysis: dict[str, Any], *, cutoff: str) -> list[dict[st
 
 
 def build_claims(
-    analysis: dict[str, Any], *, cutoff: str, db: Database | None = None,
+    analysis: dict[str, Any], *, cutoff: str, db: Database,
 ) -> list[dict[str, Any]]:
     """Build every claim the memo may state, from the existing analysis only."""
+    if db is None:
+        raise ValidationError("build_claims requires the authoritative database", field="db")
     claims: list[dict[str, Any]] = []
     claims.extend(_fact_claims(analysis, cutoff=cutoff, db=db))
     claims.extend(_derived_claims(analysis, cutoff=cutoff, db=db))
-    claims.extend(_model_claims(analysis, cutoff=cutoff))
+    claims.extend(_model_claims(analysis, cutoff=cutoff, db=db))
     claims.extend(_assumption_claims(analysis, cutoff=cutoff))
     claims.extend(_disclosure_claims(analysis, cutoff=cutoff))
     claims.extend(_hypothesis_claims(analysis, cutoff=cutoff))
@@ -955,6 +1045,7 @@ def verify_claim(db: Database, claim: dict[str, Any]) -> dict[str, Any]:
         return claim
 
     statement_passed = False
+    binding_evidence: dict[str, Any] = {}
     matched_filing_identity: Any = None
     matched_filing_sha: str | None = None
     evidence_ids = claim.get("evidence_ids") or []
@@ -1163,54 +1254,42 @@ def verify_claim(db: Database, claim: dict[str, Any]) -> dict[str, Any]:
             matched_filing_sha = _sha256_identity(input_identities)
 
     elif claim_type == "model_output":
-        model = claim.get("model") or {}
-        manifest_ok = bool(model.get("name") and model.get("version"))
-        checks.append({
-            "name": "model execution manifest is recorded",
-            "passed": manifest_ok,
-            "detail": f"{model.get('name')} v{model.get('version')}",
-        })
-        if not manifest_ok:
+        resolved = output_binding_verify.verify_model_binding(db, claim)
+        checks.extend(resolved["checks"])
+        diagnostics.extend(resolved["diagnostics"])
+        binding_evidence = resolved.get("evidence") or {}
+        model_block = claim.get("model") or {}
+        if not (model_block.get("name") and model_block.get("version")):
             diagnostics.append({
                 "code": "model_incompatible",
                 "detail": "model execution manifest is incomplete",
             })
-        compiler = model.get("compiler_version")
-        compatible = compiler in (None, COMPILER_VERSION)
-        checks.append({
-            "name": "compiler version is compatible",
-            "passed": compatible,
-            "detail": f"recorded {compiler}, current {COMPILER_VERSION}",
-        })
-        arithmetic = bool(model.get("arithmetic_valid"))
-        checks.append({
-            "name": "independent component audit passed",
-            "passed": arithmetic,
-            "detail": f"verdict {model.get('audit_verdict')}",
-        })
-        assumptions = (analysis_assumptions := claim.get("assumption_ids") or [])
-        assumptions_ok = bool(assumptions)
-        checks.append({
-            "name": "assumptions are declared",
-            "passed": assumptions_ok,
-            "detail": f"{len(analysis_assumptions)} assumption(s)",
-        })
-        if not compatible:
+        compiler = model_block.get("compiler_version")
+        if compiler not in (None, COMPILER_VERSION):
             diagnostics.append({
                 "code": "model_incompatible",
                 "detail": "the recorded model was compiled by a different compiler version",
             })
-        if not arithmetic:
+        if not bool(model_block.get("arithmetic_valid")):
             diagnostics.append({
                 "code": "model_audit_failed",
-                "detail": f"audit verdict {model.get('audit_verdict')}",
+                "detail": f"audit verdict {model_block.get('audit_verdict')}",
             })
-        if not assumptions_ok:
+        if not (claim.get("assumption_ids") or []):
             diagnostics.append({
                 "code": "model_incompatible",
                 "detail": "model assumptions are not declared",
             })
-
+        checks.append({
+            "name": "compiler version is compatible",
+            "passed": compiler in (None, COMPILER_VERSION),
+            "detail": f"recorded {compiler}, current {COMPILER_VERSION}",
+        })
+        checks.append({
+            "name": "assumptions are declared",
+            "passed": bool(claim.get("assumption_ids") or []),
+            "detail": f"{len(claim.get('assumption_ids') or [])} assumption(s)",
+        })
         statement_diags = _statement_diagnostics(claim, claim_type)
         checks.append({
             "name": "claim statement matches verified value, unit and period",
@@ -1230,6 +1309,11 @@ def verify_claim(db: Database, claim: dict[str, Any]) -> dict[str, Any]:
         "diagnostics": diagnostics,
         "requires_review": outcome not in {"verified"} and outcome != NON_FACTUAL_OUTCOME,
     }
+    if binding_evidence:
+        verification.update(binding_evidence)
+        if outcome != "verified":
+            verification["binding_status"] = "unavailable"
+            verification.setdefault("binding_diagnostic", diagnostics[0]["code"] if diagnostics else None)
     if statement_passed:
         verification["statement_sha256"] = _sha256_text(claim["statement"])
         canonical_value = _canonical_decimal(claim.get("value"))
@@ -1301,7 +1385,7 @@ def observation_citation(pin: dict[str, Any]) -> dict[str, Any]:
 
 def model_citation(model: dict[str, Any] | None) -> dict[str, Any]:
     model = model or {}
-    return {
+    citation = {
         "kind": "model_output",
         "status": "resolved" if model.get("name") else "unavailable",
         "model": model.get("name"),
@@ -1310,6 +1394,16 @@ def model_citation(model: dict[str, Any] | None) -> dict[str, Any]:
         "fingerprint": model.get("fingerprint"),
         "audit_verdict": model.get("audit_verdict"),
     }
+    for field in (
+        "ir_version", "operator_versions", "run_id", "audit_id", "audit_schema",
+        "audit_version", "audit_passed", "audited_output_ref", "audited_output_digest",
+        "binding_id", "binding_sha256",
+    ):
+        citation[field] = model.get(field)
+    citation["model_fingerprint"] = model.get("fingerprint")
+    citation["binding_status"] = "resolved" if model.get("binding_id") else "unavailable"
+    citation["binding_diagnostic"] = None if model.get("binding_id") else "binding_missing"
+    return citation
 
 
 def rights_decision(sources: Iterable[dict[str, Any]]) -> dict[str, Any]:

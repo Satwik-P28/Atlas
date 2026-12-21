@@ -81,6 +81,9 @@ def _walk_for_code(value: Any, path: str = "$") -> None:
     if isinstance(value, dict):
         for key, child in value.items():
             if str(key).lower() in FORBIDDEN_KEYS:
+                if str(key).lower() == "code" and re.search(r"\.diagnostics\[\d+\]$", path):
+                    _walk_for_code(child, f"{path}.{key}")
+                    continue
                 raise ValidationError(
                     "research objects may not contain executable code", path=f"{path}.{key}"
                 )

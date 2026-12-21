@@ -16,6 +16,7 @@ from typing import Any, Iterable
 from ..core.errors import ValidationError
 from ..core.temporal import iso, utcnow
 from ..fec.compiler import COMPILER_VERSION
+from ..fec.ir import canonical_json
 from ..storage.db import Database
 from . import claims as claim_contract
 from .equity import EquityResearchService
@@ -522,6 +523,41 @@ class ResearchMemoService:
         return [sections[section_id] for section_id, _ in SECTION_ORDER]
 
     def _manifest(self, memo: dict[str, Any]) -> dict[str, Any]:
+        refs = []
+        for claim in memo.get("claims") or []:
+            if claim.get("claim_type") != "model_output":
+                continue
+            ref = claim.get("binding_ref")
+            if isinstance(ref, dict) and set(ref) == {
+                "schema", "variant", "claim_id", "claim_key", "binding_id",
+                "binding_sha256", "model_fingerprint", "audited_output_ref",
+                "audited_output_digest", "resolver", "binding_status", "binding_diagnostic",
+            }:
+                refs.append(dict(ref))
+            else:
+                model = claim.get("model") or {}
+                refs.append({
+                    "schema": claim_contract.output_binding.REF_SCHEMA,
+                    "variant": "legacy_unbound", "claim_id": claim.get("claim_id"),
+                    "claim_key": claim.get("key"), "binding_id": None,
+                    "binding_sha256": None, "model_fingerprint": None,
+                    "audited_output_ref": None, "audited_output_digest": None,
+                    "resolver": None, "binding_status": "unavailable",
+                    "binding_diagnostic": "binding_missing",
+                })
+        refs.sort(key=lambda item: str(item.get("claim_id")))
+        variants = {item.get("variant") for item in refs}
+        if "legacy_unbound" in variants:
+            binding_status = "legacy_unbound"
+        elif "new_unbound" in variants:
+            binding_status = "new_unbound"
+        elif refs:
+            binding_status = "resolved"
+        else:
+            binding_status = "not_applicable"
+        binding_digest = hashlib.sha256(
+            canonical_json(refs).encode("utf-8")
+        ).hexdigest()
         return {
             "schema": MANIFEST_SCHEMA,
             "memo_id": memo.get("memo_id"),
@@ -544,6 +580,9 @@ class ResearchMemoService:
                 assumption for claim in memo["claims"]
                 for assumption in claim["assumption_ids"]
             }),
+            "model_output_bindings": refs,
+            "model_output_binding_status": binding_status,
+            "model_output_binding_digest": binding_digest,
             "integrity": {
                 dimension: payload["outcome"]
                 for dimension, payload in memo["integrity"]["dimensions"].items()
@@ -779,6 +818,11 @@ class ResearchMemoService:
                 "blocked_sources": [],
             },
             "compiler_version": COMPILER_VERSION,
+            "model_output_bindings": memo["manifest"].get("model_output_bindings", []),
+            "model_output_binding_status": memo["manifest"].get(
+                "model_output_binding_status", "not_applicable"),
+            "model_output_binding_digest": memo["manifest"].get(
+                "model_output_binding_digest"),
         }
         identifier = (memo["issuer"].get("ticker") or memo["issuer"]["issuer_id"]).replace("/", "_")
         return {
@@ -985,17 +1029,41 @@ def render_json(memo: dict[str, Any]) -> str:
     ) + "\n"
 
 
-def verify_export(export: dict[str, Any]) -> dict[str, Any]:
-    """Detect a tampered export: the manifest must describe the bytes it shipped with."""
+def verify_export(export: dict[str, Any], db: Any | None = None) -> dict[str, Any]:
+    """Detect a tampered export and validate model-output binding references."""
     content = export["content"]
     digest = hashlib.sha256(
         content if isinstance(content, bytes) else str(content).encode("utf-8")
     ).hexdigest()
     manifest = export.get("manifest") or {}
+    refs = manifest.get("model_output_bindings")
+    diagnostics: list[dict[str, Any]] = []
+    if refs is not None:
+        if not isinstance(refs, list):
+            diagnostics.append({"code": "binding_modified",
+                                "detail": "model_output_bindings is not an array",
+                                "field": "model_output_bindings"})
+        else:
+            from .output_binding import canonical_json
+            array_digest = hashlib.sha256(
+                canonical_json(refs).encode("utf-8")
+            ).hexdigest()
+            if array_digest != manifest.get("model_output_binding_digest"):
+                diagnostics.append({"code": "binding_modified",
+                                    "detail": "manifest array digest differs",
+                                    "field": "model_output_binding_digest"})
+            if db is not None:
+                from .output_binding import resolve_binding_reference
+                for ref in refs:
+                    result = resolve_binding_reference(db, ref)
+                    if result.get("status") == "refused":
+                        diagnostics.extend(result.get("diagnostics") or [])
     return {
         "content_hash_matches": digest == manifest.get("content_hash"),
         "memo_hash_present": bool(manifest.get("memo_content_hash")),
         "schema": manifest.get("schema"),
         "expected": manifest.get("content_hash"),
         "actual": digest,
+        "binding_diagnostics": diagnostics,
+        "binding_references_valid": not diagnostics,
     }
