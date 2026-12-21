@@ -392,6 +392,48 @@ def test_t_cross_filing_kernel(db):
             assert candidate["filed_date"] and candidate["availability_time"]
 
 
+def test_t_same_filing_conflict(db):
+    """Section 3.4 rule 3 / done criterion 6: same-filing tips report same_filing."""
+    seeded = _seed(db, "same_filing_conflict")
+    expected = seeded["case"]["expected"]
+    assert _edges(db, seeded["keys"]) == expected["edges"]
+    kernel, issuer_id, keys = seeded["kernel"], seeded["issuer_id"], seeded["keys"]
+    assert len(keys) == 2
+    for engine in (ENGINE_PYTHON, ENGINE_SQL):
+        result = kernel.as_of(issuer_id, AS_OF_AFTER, concepts=["revenue"], engine=engine)
+        assert result.policy == "atlas.select.point_in_time.v3"
+        assert result.facts == []
+        assert result.supersessions == []
+        assert len(result.contradictions) == 1
+        item = result.contradictions[0]
+        assert item["reason_code"] == "conflicting"
+        assert item["conflict_kind"] == "same_filing"
+        assert item["selected"] is None
+        assert item["concept"] == "revenue"
+        assert item["period_start"] == "2024-01-01"
+        assert item["period_end"] == "2024-03-31"
+        assert item["unit"] == "USD"
+        assert item["time"] == "2024-05-01T16:05:12Z"
+        assert item["values"] == expected["values"]
+        assert item["evidence_ids"] == sorted(record.evidence_id for record in keys.values())
+        assert sorted(candidate["accession_number"] for candidate in item["candidates"]) == expected["candidate_accessions"]
+        assert item["accessions"] == ["A1"]
+        assert item["form_types"] == ["10-Q"]
+        assert item["note"] == "conflicting assertions are unresolved; no value is selected"
+        assert sorted(candidate["value"] for candidate in item["candidates"]) == expected["values"]
+        assert sorted(candidate["evidence_id"] for candidate in item["candidates"]) == item["evidence_ids"]
+        for candidate in item["candidates"]:
+            assert CANDIDATE_FIELDS <= set(candidate)
+            assert candidate["accession_number"] == "A1"
+            assert candidate["form_type"] == "10-Q"
+            assert candidate["filed_date"] == "2024-05-01"
+            assert candidate["availability_time"] == "2024-05-01T16:05:12Z"
+            assert candidate["revision_kind"] == "original"
+            assert candidate["quality"] == "suspect"
+    for record in keys.values():
+        assert kernel.get(record.evidence_id).evidence_id == record.evidence_id
+
+
 def test_t_same_instant_kernel(db):
     seeded = _seed(db, "same_instant_originals")
     expected = seeded["case"]["expected"]
@@ -703,6 +745,7 @@ def test_t_sql_parity_all_fixtures(db):
     cases = [
         ("cross_filing_originals", None, AS_OF_AFTER, False),
         ("same_instant_originals", None, AS_OF_AFTER, False),
+        ("same_filing_conflict", None, AS_OF_AFTER, False),
         ("amendment_linked", "filing_only", AS_OF_AFTER, False),
         ("amendment_linked", "record_only", AS_OF_AFTER, False),
         ("amendment_linked", "both_agree", AS_OF_AFTER, False),

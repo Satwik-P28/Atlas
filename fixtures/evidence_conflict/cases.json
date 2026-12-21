@@ -3055,6 +3055,58 @@
           "shares_outstanding"
         ]
       }
+    },
+    "same_filing_conflict": {
+      "records": [
+        {
+          "key": "A1",
+          "value": "100",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "quality": "suspect"
+        },
+        {
+          "key": "A2",
+          "value": "90",
+          "accession_number": "A1",
+          "form_type": "10-Q",
+          "filed_date": "2024-05-01",
+          "availability_time": "2024-05-01T16:05:12Z",
+          "revision_kind": "original",
+          "quality": "suspect"
+        }
+      ],
+      "expected": {
+        "edges": [],
+        "reason_codes": [
+          "conflicting"
+        ],
+        "conflict_kind": "same_filing",
+        "selected": null,
+        "values": [
+          "100",
+          "90"
+        ],
+        "candidate_accessions": [
+          "A1",
+          "A1"
+        ],
+        "as_of": "2024-06-01T00:00:00Z",
+        "evidence_ids": {
+          "A1": "EV-abb4b520502a556e93012ce6",
+          "A2": "EV-6eedc3d101d15db2856bb8ec"
+        },
+        "availability_counts": {
+          "records": 2,
+          "facts": 0,
+          "contradictions": 1,
+          "excluded_not_yet_available": 0,
+          "excluded_unknown_availability": 0
+        }
+      }
     }
   }
 }
