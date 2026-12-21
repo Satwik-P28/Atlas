@@ -326,7 +326,19 @@ class EvidenceKernel:
             ) + 1
         record.ingest_seq = self._next_ingest_seq
         self._next_ingest_seq += 1
-        self.db.execute(_INSERT_SQL, record.to_row())
+        row = record.to_row()
+        # Section 3.2 condition 5: a record whose target link does not match a stored
+        # record creates no edge, records an ingestion issue, and lets the normal
+        # conflict rule apply. The record stays stored. A dangling record.supersedes
+        # value cannot satisfy the foreign key, so store it as NULL after the issue is
+        # recorded; the unresolvable link is not a real provenance edge.
+        if record.supersedes and self.db.query_one(
+            "SELECT evidence_id FROM evidence WHERE evidence_id = ?", (record.supersedes,)
+        ) is None:
+            row = list(row)
+            row[COLUMNS.index("supersedes")] = None
+            row = tuple(row)
+        self.db.execute(_INSERT_SQL, row)
         for old_id in superseded:
             self._link_supersession(old_id, record.evidence_id, reason or edge_reason or "")
         # A derived record that names its inputs is indexed immediately, so the reverse

@@ -463,6 +463,116 @@ def test_t_amend_no_link_kernel(db):
     assert item["values"] == expected["values"]
 
 
+def _link_probe_environment(db):
+    ensure_default_sources(db)
+    issuer_id = SecurityMaster(db).register_issuer(
+        legal_name="Link Probe Co",
+        cik="0000000099",
+        entity_type="corporation",
+        source_id="sec-edgar",
+    )
+    kernel = EvidenceKernel(db)
+
+    def build(concept, value, accession, form, available, revision_kind="original"):
+        return EvidenceRecord.build(
+            entity_id=issuer_id,
+            entity_kind="issuer",
+            concept=concept,
+            source_id="sec-edgar",
+            unit="USD",
+            availability=availability_from_instant(available, "test.acceptance"),
+            period=ReportingPeriod(
+                end=date(2024, 3, 31),
+                start=date(2024, 1, 1),
+                fiscal_year=2024,
+                fiscal_period="Q1",
+                period_type=PeriodType("duration"),
+            ),
+            value=Decimal(str(value)),
+            revision_kind=revision_kind,
+            quality="verified",
+            verification="source_primary",
+            source_dataset="sec_companyfacts",
+            accession_number=accession,
+            form_type=form,
+            filed_date=available[:10],
+            accepted_at=available,
+            observed_at=available,
+        )
+
+    return kernel, issuer_id, build
+
+
+def test_t_supersession_target_not_found(db):
+    """Section 3.2 condition 5: dangling record.supersedes stays stored and conflicts."""
+    kernel, issuer_id, build = _link_probe_environment(db)
+    original = build("revenue", "100", "A1", "10-Q", "2024-05-01T16:05:12Z")
+    kernel.ingest(original)
+    amendment = build(
+        "revenue", "90", "A2", "10-Q/A", "2024-08-15T20:31:44Z", revision_kind="amendment"
+    )
+    amendment.supersedes = "EV-doesnotexist"
+    outcome = kernel.ingest(amendment)
+    assert outcome.inserted
+    assert outcome.superseded == []
+    assert [issue["code"] for issue in outcome.issues] == ["supersession_target_not_found"]
+    stored = kernel.get(amendment.evidence_id)
+    assert stored.supersedes is None
+    issues = db.query(
+        "SELECT scope, subject_id, code, detail FROM data_quality_issue WHERE subject_id = ?",
+        (amendment.evidence_id,),
+    )
+    assert len(issues) == 1
+    assert issues[0]["scope"] == "ingestion"
+    assert issues[0]["code"] == "supersession_target_not_found"
+    assert "EV-doesnotexist" in issues[0]["detail"]
+    result = kernel.as_of(issuer_id, AS_OF_AFTER, concepts=["revenue"])
+    assert result.facts == []
+    assert len(result.contradictions) == 1
+    item = result.contradictions[0]
+    assert item["reason_code"] == "conflicting"
+    assert item["conflict_kind"] == "unresolved_revision"
+    assert item["selected"] is None
+    assert item["values"] == ["100", "90"]
+    assert sorted(candidate["accession_number"] for candidate in item["candidates"]) == ["A1", "A2"]
+
+
+def test_t_supersession_target_invalid(db):
+    """Section 3.2 condition 5: a link to an out-of-lineage record records an issue."""
+    kernel, issuer_id, build = _link_probe_environment(db)
+    original = build("revenue", "100", "A1", "10-Q", "2024-05-01T16:05:12Z")
+    kernel.ingest(original)
+    outside = build("net_income", "50", "B1", "10-Q", "2024-05-01T16:05:12Z")
+    kernel.ingest(outside)
+    amendment = build(
+        "revenue", "90", "A2", "10-Q/A", "2024-08-15T20:31:44Z", revision_kind="amendment"
+    )
+    amendment.supersedes = outside.evidence_id
+    outcome = kernel.ingest(amendment)
+    assert outcome.inserted
+    assert outcome.superseded == []
+    assert [issue["code"] for issue in outcome.issues] == ["supersession_target_invalid"]
+    stored = kernel.get(amendment.evidence_id)
+    assert stored.supersedes == outside.evidence_id
+    issues = db.query(
+        "SELECT scope, subject_id, code, detail FROM data_quality_issue WHERE subject_id = ?",
+        (amendment.evidence_id,),
+    )
+    assert len(issues) == 1
+    assert issues[0]["scope"] == "ingestion"
+    assert issues[0]["code"] == "supersession_target_invalid"
+    assert outside.evidence_id in issues[0]["detail"]
+    result = kernel.as_of(issuer_id, AS_OF_AFTER, concepts=["revenue"])
+    assert result.facts == []
+    assert len(result.contradictions) == 1
+    item = result.contradictions[0]
+    assert item["reason_code"] == "conflicting"
+    assert item["conflict_kind"] == "unresolved_revision"
+    assert item["selected"] is None
+    assert item["values"] == ["100", "90"]
+    assert sorted(candidate["accession_number"] for candidate in item["candidates"]) == ["A1", "A2"]
+
+
 def test_t_amend_same_value_control(db):
     seeded = _seed(db, "amendment_same_value")
     expected = seeded["case"]["expected"]
@@ -712,6 +822,10 @@ def test_t_columnar_linked_amendment_parity(tmp_path):
         assert statement["contradictions"] == []
         assert len(statement["supersessions"]) == 1
         assert statement["supersessions"][0]["evidence_kind"] == "filing.amends_accession"
+        report = columnar.restatement_report("1")
+        assert report["findings"]
+        assert report["findings"][0]["category"] == "amendment_revision"
+        assert report["findings"][0]["evidence_status"] == "evidenced_target_link"
     finally:
         columnar.close()
     parity_db = tmp_path / "linked_parity.db"
