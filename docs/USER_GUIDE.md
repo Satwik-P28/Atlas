@@ -48,6 +48,9 @@ Ingestion stores submissions metadata, company facts and (optionally) primary do
 is recorded explicitly: an observed instant where one exists, a date where only a date exists, and a
 modelled bound where only EDGAR acceptance plus a publication lag is available.
 
+To find filings made since your last sync, and the memos they may affect, see
+[Filing monitor](FILING_MONITOR.md). For optional provider keys, see [API keys](API_KEYS.md).
+
 ## Retrieving facts point-in-time
 
 ```bash

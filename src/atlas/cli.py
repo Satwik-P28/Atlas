@@ -211,6 +211,54 @@ def cmd_sec_filings(db: Database, args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_monitor(db: Database, args: argparse.Namespace) -> int:
+    from .research import filing_monitor
+
+    if args.monitor_command == "check":
+        client = SecClient(user_agent=args.user_agent or os.environ.get("ATLAS_SEC_USER_AGENT"),
+                           db=db)
+        payload = filing_monitor.check(
+            db, client, ciks=args.cik, minimum_priority=args.priority)
+    else:
+        payload = filing_monitor.review_queue(
+            db, ciks=args.cik, minimum_priority=args.priority)
+    rows = [{
+        "priority": event["priority"], "issuer": event["issuer"], "form": event["form_type"],
+        "available": event["available_at"][:16], "reason": event["reason"],
+        "memos": ", ".join(item["name"] for item in event["affected_research"]) or "none",
+    } for event in payload["events"]]
+    table = _render_table(rows, [
+        ("priority", "PRIORITY"), ("issuer", "COMPANY"), ("form", "FORM"),
+        ("available", "PUBLIC SINCE"), ("reason", "WHY"), ("memos", "SAVED MEMOS"),
+    ]) if rows else "no filings to show"
+    unchecked = [item for item in payload["companies"] if item.get("status") == "not_checked"]
+    for item in unchecked:
+        table += (f"\nNOT CHECKED: {item['issuer']} ({item['error']}); "
+                  f"last checked {item['last_checked_at'] or 'never'}")
+    _emit(args, payload, table=table)
+    return 1 if unchecked else 0
+
+
+def cmd_keys(_db: Database | None, args: argparse.Namespace) -> int:
+    from .core.credentials import status
+
+    payload = status()
+    rows = [{
+        "provider": row["provider"],
+        "state": (f"set ({row['source']})" if row["configured"]
+                  else "PROBLEM" if row["problem"] else "not set"),
+        "variable": row["variable"],
+        "without": row["problem"] or row["without_key"],
+    } for row in payload["providers"]]
+    payload["summary"] = (
+        f"private file: {payload['file']}. No key is needed for SEC filings, Treasury or "
+        "World Bank data. No adapter uses these keys yet.")
+    _emit(args, payload, table=_render_table(rows, [
+        ("provider", "PROVIDER"), ("state", "KEY"), ("variable", "VARIABLE"),
+        ("without", "WITHOUT A KEY")]))
+    return 0
+
+
 def cmd_entity_show(db: Database, args: argparse.Namespace) -> int:
     master = SecurityMaster(db)
     if args.cik:
@@ -1010,6 +1058,26 @@ def build_parser() -> argparse.ArgumentParser:
     filings.add_argument("--limit", type=int, default=25)
     filings.set_defaults(func=cmd_sec_filings)
 
+    monitor = subparsers.add_parser(
+        "monitor", help="find new SEC filings and the saved memos they may affect")
+    monitor_sub = monitor.add_subparsers(dest="monitor_command", required=True)
+    for name, text, default in (
+        ("check", "ask the SEC for new filings now (needs ATLAS_SEC_USER_AGENT)", "low"),
+        ("review", "list stored filings later than a saved memo; no network", "medium"),
+    ):
+        item = monitor_sub.add_parser(name, help=text)
+        item.add_argument("--cik", action="append", default=None,
+                          help="limit to one company; repeat for more (default: all stored)")
+        item.add_argument("--priority", choices=("high", "medium", "low"), default=default,
+                          help=f"lowest priority to show (default {default})")
+        if name == "check":
+            item.add_argument("--user-agent", default=None)
+        item.set_defaults(func=cmd_monitor)
+
+    keys = subparsers.add_parser(
+        "keys", help="show which provider keys are configured; never prints a key")
+    keys.set_defaults(func=cmd_keys)
+
     entity = subparsers.add_parser("entity", help="inspect identity records")
     entity_sub = entity.add_subparsers(dest="entity_command", required=True)
     show = entity_sub.add_parser("show", help="show issuer or security identity")
@@ -1502,6 +1570,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 2
         except (KeyError, FileNotFoundError, PermissionError, ValueError) as exc:
             print(f"error: {exc}", file=sys.stderr)
+            return 2
+    if getattr(args, "command", None) == "keys":
+        # Key status needs no database, and must not create one.
+        try:
+            return cmd_keys(None, args)
+        except AtlasError as exc:
+            print(json.dumps(exc.to_dict()) if args.json else f"error: {exc}", file=sys.stderr)
             return 2
     # Certificate verification is intentionally database-free.
     if getattr(args, "command", None) in {"verify-certificate", "certificate"}:

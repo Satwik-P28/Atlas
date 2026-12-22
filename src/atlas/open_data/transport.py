@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import os
 import random
+import re
 import socket
 import time
 import urllib.error
@@ -23,15 +24,19 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable, Mapping
 
+from ..core.credentials import redact_url
+
 DEFAULT_USER_AGENT = "Atlas-Data-Engine/1.0 (open financial data acquisition; contact: admin@example.org)"
 
 
 class TransportError(RuntimeError):
     def __init__(self, message: str, *, status: int | None = None, url: str | None = None,
                  retryable: bool = False) -> None:
-        super().__init__(message)
+        # Some providers take an API key only in the URL. An error is printed and logged, so it
+        # carries the URL without the key.
+        super().__init__(re.sub(r"https?://[^\s'\"]+", lambda hit: redact_url(hit[0]), message))
         self.status = status
-        self.url = url
+        self.url = redact_url(url) if url is not None else None
         self.retryable = retryable
 
 
@@ -117,8 +122,8 @@ class DownloadResult:
 
     def to_dict(self) -> dict:
         return {
-            "url": self.url,
-            "final_url": self.final_url,
+            "url": redact_url(self.url),
+            "final_url": redact_url(self.final_url),
             "status": self.status,
             "bytes_downloaded": self.bytes_downloaded,
             "sha256": self.sha256,
