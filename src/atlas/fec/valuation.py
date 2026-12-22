@@ -202,36 +202,61 @@ def _inputs(assumptions: dict[str, Any], metrics: dict[str, Any]) -> dict[str, A
     }
 
 
-#: Values Atlas falls back to when a filing does not give the input. They are placeholders, not
-#: estimates: nothing about the company supports them. ``(metric, value, plain name)``.
-PLACEHOLDERS: dict[str, tuple[str, float, str]] = {
-    "operating_margin": ("operating_margin", 0.15, "operating margin"),
-    "revenue_growth": ("revenue_growth", 0.05, "revenue growth"),
-    "capex_pct_revenue": ("capex", 0.05, "capital expenditure as a share of revenue"),
-    "cash": ("cash_and_equivalents", 0.0, "cash"),
+#: Inputs that must come from the company's filings or from the caller, with the metric that
+#: supplies each. Atlas has no value of its own for them: a missing figure is not an average one
+#: and is not zero. Total debt is checked the same way, with its own detailed reasons.
+EVIDENCE_INPUTS: dict[str, tuple[str, str]] = {
+    "operating_margin": ("operating_margin", "operating margin"),
+    "revenue_growth": ("revenue_growth", "revenue growth"),
+    "capex_pct_revenue": ("capex", "capital expenditure"),
+    "cash": ("cash_and_equivalents", "cash"),
 }
+#: Reported growth outside this range is limited before use, because the rate is repeated for
+#: every forecast year. A limited rate is reported in ``adjusted_inputs``.
+GROWTH_RANGE = (-0.2, 0.3)
+
+#: How each input of a run was obtained.
+ORIGIN_EVIDENCE = "evidence"  # reported in, or derived from, stored filings
+ORIGIN_ADJUSTED = "evidence_adjusted"  # reported, then limited by a published rule
+ORIGIN_CALLER = "caller"  # supplied with the request
+ORIGIN_DEFAULT = "atlas_default"  # a standing Atlas value; nothing about the company supports it
 
 
-def placeholder_inputs(metrics: Mapping[str, Any], used: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """Inputs with no reported value for which the run used Atlas's placeholder.
+#: Keys that describe the defaults. They are not model inputs.
+DEFAULT_NOTES = ("debt_missing", "provenance", "missing_inputs", "adjusted_inputs")
 
-    An input the caller set to something else is theirs and is not listed.
+
+def _supported(metrics: Mapping[str, Any], key: str) -> float | None:
+    metric, _name = EVIDENCE_INPUTS[key]
+    raw = ((metrics.get("metrics") or {}).get(metric) or {}).get("value")
+    try:
+        number = float(raw) if raw is not None else None
+    except (TypeError, ValueError):
+        return None
+    return number if number is not None and math.isfinite(number) else None
+
+
+def input_origins(defaults: Mapping[str, Any], used: Mapping[str, Any]) -> dict[str, str]:
+    """Where every input of a run came from.
+
+    A caller may send Atlas's own values back, as the Studio page does. An unchanged value keeps
+    its original origin; only a changed one is the caller's.
     """
-    values = metrics.get("metrics") or {}
-    found = []
-    for key, (metric, placeholder, name) in PLACEHOLDERS.items():
-        reported = (values.get(metric) or {}).get("value")
-        # A reported zero for capital expenditure also takes the placeholder below.
-        if reported is not None and not (key == "capex_pct_revenue" and not reported):
+    adjusted = {item["input"] for item in defaults.get("adjusted_inputs") or []}
+    origins = {}
+    for key in ("revenue", *sorted(ASSUMPTION_KEYS)):
+        if key not in used:
             continue
-        value = used.get(key)
-        rates = value if isinstance(value, (list, tuple)) else [value]
-        if rates and all(
-            isinstance(item, (int, float)) and float(item) == placeholder for item in rates
-        ):
-            found.append({"input": key, "name": name, "value": placeholder, "metric": metric,
-                          "reason": "not reported in the stored filings"})
-    return found
+        ours = defaults.get(key)
+        if ours is None or used[key] != ours:
+            origins[key] = ORIGIN_CALLER
+        elif key in adjusted:
+            origins[key] = ORIGIN_ADJUSTED
+        elif key in EVIDENCE_INPUTS or key in {"revenue", "debt", "shares"}:
+            origins[key] = ORIGIN_EVIDENCE
+        else:
+            origins[key] = ORIGIN_DEFAULT
+    return origins
 
 
 def defaults_from_metrics(metrics: dict[str, Any]) -> dict[str, Any]:
@@ -240,10 +265,8 @@ def defaults_from_metrics(metrics: dict[str, Any]) -> dict[str, Any]:
     revenue = values.get("revenue", {}).get("value")
     if revenue is None:
         raise MissingDataError("reported revenue is required to seed the valuation")
-    margin = values.get("operating_margin", {}).get("value")
-    growth = values.get("revenue_growth", {}).get("value")
-    capex = values.get("capex", {}).get("value")
-    cash = values.get("cash_and_equivalents", {}).get("value")
+    reported = {key: _supported(metrics, key) for key in EVIDENCE_INPUTS}
+    growth = reported["revenue_growth"]
     total_debt_metric = values.get("total_debt")
     debt = total_debt_metric.get("value") if isinstance(total_debt_metric, dict) else None
     debt_missing: dict[str, Any] | None = None
@@ -316,15 +339,31 @@ def defaults_from_metrics(metrics: dict[str, Any]) -> dict[str, Any]:
             raise MissingDataError(
                 "reported or derivable share count is required; Atlas will not assume one share",
             )
-    growth_rate = max(-0.2, min(float(growth) if growth is not None else PLACEHOLDERS["revenue_growth"][1], 0.3))
+    low, high = GROWTH_RANGE
+    growth_rate = None if growth is None else max(low, min(growth, high))
+    if reported["capex_pct_revenue"] is not None:
+        reported["capex_pct_revenue"] = (
+            abs(reported["capex_pct_revenue"] / float(revenue)) if revenue else None)
+    # Checked with stand-ins first, so that a malformed reported value is still an error. Every
+    # stand-in is removed again below and never reaches a caller.
     base = _normalise({
-        "revenue_growth": [growth_rate] * 5,
-        "operating_margin": float(margin) if margin is not None else PLACEHOLDERS["operating_margin"][1],
-        "capex_pct_revenue": abs(float(capex) / float(revenue)) if capex and revenue else PLACEHOLDERS["capex_pct_revenue"][1],
-        "cash": float(cash or 0),
+        "revenue_growth": [growth_rate or 0.0] * 5,
+        "operating_margin": reported["operating_margin"] or 0.0,
+        "capex_pct_revenue": reported["capex_pct_revenue"] or 0.0,
+        "cash": reported["cash"] or 0.0,
         "debt": float(debt) if debt is not None else 0.0,
         "shares": float(shares),
     })
+    base["missing_inputs"] = []
+    for key, (metric, name) in EVIDENCE_INPUTS.items():
+        if reported[key] is None:
+            base[key] = None
+            base["missing_inputs"].append({
+                "input": key, "name": name, "metric": metric,
+                "reason_code": "input_not_reported"})
+    base["adjusted_inputs"] = [] if growth is None or growth == growth_rate else [{
+        "input": "revenue_growth", "name": "revenue growth", "reported": growth,
+        "used": growth_rate, "rule": f"limited to {low:.0%} to {high:.0%}"}]
     if debt is None:
         # A missing total debt is never presented as numeric zero. The caller must
         # supply an explicit debt assumption before the DCF can use a debt bridge.
@@ -400,8 +439,9 @@ def run_dcf(
     defaults = defaults_from_metrics(metrics)
     merged = dict(defaults)
     merged.update(assumptions or {})
-    merged.pop("debt_missing", None)
-    merged.pop("provenance", None)
+    for key in DEFAULT_NOTES:
+        merged.pop(key, None)
+    unsupported = [item for item in defaults["missing_inputs"] if merged.get(item["input"]) is None]
     if merged.get("debt") is None:
         missing = defaults.get("debt_missing") or {}
         reason = missing.get("reason_code") or "unavailable"
@@ -409,6 +449,17 @@ def run_dcf(
             "total debt is missing; supply an explicit debt assumption before running the DCF",
             reason_code=reason,
             missing_inputs=missing.get("missing_inputs") or [],
+            issuer=issuer["issuer_id"],
+            also_missing=unsupported,
+        )
+    if unsupported:
+        names = ", ".join(item["name"] for item in unsupported)
+        raise MissingDataError(
+            f"the stored filings do not report {names}; supply "
+            + ", ".join(item["input"] for item in unsupported)
+            + " explicitly before running the DCF",
+            reason_code="input_not_reported",
+            missing_inputs=unsupported,
             issuer=issuer["issuer_id"],
         )
     normalised = _normalise(merged)
@@ -438,7 +489,11 @@ def run_dcf(
             "price": metrics.get("price"),
             "price_source": metrics.get("price_source"),
         },
-        "placeholder_inputs": placeholder_inputs(metrics, normalised),
+        "input_origins": input_origins(defaults, normalised),
+        "adjusted_inputs": [
+            item for item in defaults["adjusted_inputs"]
+            if normalised[item["input"]] == defaults[item["input"]]
+        ],
     })
     return result
 

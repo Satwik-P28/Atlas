@@ -1032,6 +1032,13 @@ class EquityResearchService:
                 model = institutions.build_institution_valuation(
                     issuer=issuer, metrics=metrics, coverage=coverage, assumptions=assumptions
                 )
+            supplied = {key for key, value in (assumptions or {}).items() if value is not None}
+            model["input_origins"] = {
+                key: "caller" if key in supplied
+                # The bank model takes its return on equity from the filings by default.
+                else "evidence" if key == "sustainable_roe" else "atlas_default"
+                for key in model.get("assumptions") or {}
+            }
             contract = model.get("contract") or {}
             value_per_share = (model.get("outputs") or {}).get("value_per_share")
             return {
@@ -1296,13 +1303,12 @@ class EquityResearchService:
                 "raises NOPAT.",
             )
 
-        for item in dcf.get("placeholder_inputs") or []:
-            shown = f"{item['value']:.0%}" if item["input"] != "cash" else "zero"
+        for item in dcf.get("adjusted_inputs") or []:
             flag(
-                "placeholder_input", "warning",
-                f"The stored filings do not report {item['name']}. This value uses Atlas's "
-                f"placeholder of {shown}, which nothing about the company supports. Set "
-                f"`{item['input']}` before relying on the result.",
+                "input_adjusted", "warning",
+                f"Reported {item['name']} is {item['reported']:.1%}. The forecast repeats one "
+                f"rate every year, so Atlas {item['rule']} and used {item['used']:.1%}. Set "
+                f"`{item['input']}` to use your own path.",
             )
 
         share_denominator = self._share_denominator(a, metrics)

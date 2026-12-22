@@ -703,12 +703,31 @@ def test_atl_wo_1_t_valuation_defaults(tmp_path):
     assert error["context"]["reason_code"] == "unavailable"
     assert error["context"]["missing_inputs"]
 
-    # An explicit caller debt assumption lets the DCF proceed.
-    accepted = ctx["client"].post(
+    # Debt alone is not enough: this fixture reports no operating income or capital expenditure,
+    # and Atlas no longer fills those in with 15% and 5% of revenue.
+    still_refused = ctx["client"].post(
         "/api/valuation/dcf",
         json={
             "issuer": ctx["issuer_id"],
             "assumptions": {"revenue_growth": [0.05] * 5, "debt": 0.0},
+            "as_of": ctx["as_of"],
+            "mode": MODE,
+        },
+    )
+    assert still_refused.status_code == 422, still_refused.text
+    assert {i["input"] for i in still_refused.json()["error"]["context"]["missing_inputs"]} == {
+        "operating_margin", "capex_pct_revenue",
+    }
+
+    # Explicit caller assumptions let the DCF proceed.
+    accepted = ctx["client"].post(
+        "/api/valuation/dcf",
+        json={
+            "issuer": ctx["issuer_id"],
+            "assumptions": {
+                "revenue_growth": [0.05] * 5, "debt": 0.0,
+                "operating_margin": 0.15, "capex_pct_revenue": 0.05,
+            },
             "as_of": ctx["as_of"],
             "mode": MODE,
         },

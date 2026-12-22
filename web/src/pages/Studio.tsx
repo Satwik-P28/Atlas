@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api'
+import {
+  changedAssumptions, dcfFields, growthText, missingFields, parseField, type DcfFields,
+} from '../dcfInputs'
 import type { CompanySummary } from '../types'
 
 type Tab = 'valuation' | 'equations' | 'graph'
@@ -26,22 +29,6 @@ const FIELD_HELP: Record<string, string> = {
   shares: 'Share count used for per-share value.',
 }
 
-function numberFields(defaults: Record<string, any>) {
-  return {
-    revenue: Number(defaults.revenue ?? 0),
-    operating_margin: Number(defaults.operating_margin ?? 0.18),
-    tax_rate: Number(defaults.tax_rate ?? 0.21),
-    da_pct_revenue: Number(defaults.da_pct_revenue ?? 0.04),
-    capex_pct_revenue: Number(defaults.capex_pct_revenue ?? 0.05),
-    nwc_pct_revenue: Number(defaults.nwc_pct_revenue ?? 0.02),
-    wacc: Number(defaults.wacc ?? 0.09),
-    terminal_growth: Number(defaults.terminal_growth ?? 0.025),
-    cash: Number(defaults.cash ?? 0),
-    debt: Number(defaults.debt ?? 0),
-    shares: Number(defaults.shares ?? 0),
-  }
-}
-
 export default function Studio() {
   const [tab, setTab] = useState<Tab>('valuation')
   const [companies, setCompanies] = useState<CompanySummary[]>([])
@@ -49,8 +36,8 @@ export default function Studio() {
   const [asOfDate, setAsOfDate] = useState('')
   const [asOfMode, setAsOfMode] = useState<'public_available' | 'atlas_ingested'>('public_available')
   const [defaults, setDefaults] = useState<Record<string, any> | null>(null)
-  const [assumptions, setAssumptions] = useState<Record<string, number>>({})
-  const [growth, setGrowth] = useState('5, 5, 5, 4, 4')
+  const [assumptions, setAssumptions] = useState<DcfFields>({})
+  const [growth, setGrowth] = useState('')
   const [dcf, setDcf] = useState<Record<string, any> | null>(null)
   const [scenarios, setScenarios] = useState<Record<string, any> | null>(null)
   const [sensitivity, setSensitivity] = useState<Record<string, any> | null>(null)
@@ -95,9 +82,8 @@ export default function Studio() {
   }, [])
 
   const applyAssumptions = (values: Record<string, any>) => {
-    setAssumptions(numberFields(values))
-    const rates = values.revenue_growth as number[] | undefined
-    if (rates?.length) setGrowth(rates.map((value) => (value * 100).toFixed(2)).join(', '))
+    setAssumptions(dcfFields(values))
+    setGrowth(growthText(values))
   }
 
   useEffect(() => {
@@ -120,17 +106,17 @@ export default function Studio() {
   }
 
   const payload = (): Record<string, unknown> => {
-    const horizon = growth.split(',').map((value) => Number(value.trim()) / 100).filter((value) => Number.isFinite(value))
+    const missing = missingFields(assumptions, growth)
+    if (missing.length) {
+      throw new Error(
+        `Enter ${missing.map((key) => key.replaceAll('_', ' ')).join(', ')} first. `
+        + 'The stored filings do not give a figure, and Atlas does not guess one.')
+    }
     return {
       issuer,
       as_of: asOf ?? undefined,
       mode: asOfMode,
-      assumptions: {
-        ...assumptions,
-        revenue: assumptions.revenue || defaults?.revenue,
-        revenue_growth: horizon.length ? horizon : [0.05],
-        horizon: horizon.length || 5,
-      },
+      assumptions: changedAssumptions(assumptions, growth, defaults),
     }
   }
 
@@ -424,10 +410,11 @@ export default function Studio() {
               <div key={key} style={{ marginTop: 10 }}>
                 <label className="small muted" style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <span>{key.replaceAll('_', ' ')}</span>
-                  <span className="mono">{value}</span>
+                  <span className="mono">{value ?? 'not reported'}</span>
                 </label>
-                <input type="number" step="0.001" value={value}
-                  onChange={(event) => setAssumptions((current) => ({ ...current, [key]: Number(event.target.value) }))}
+                <input type="number" step="0.001" value={value ?? ''} aria-label={key.replaceAll('_', ' ')}
+                  placeholder={value === null ? 'Enter your own figure' : undefined}
+                  onChange={(event) => setAssumptions((current) => ({ ...current, [key]: parseField(event.target.value) }))}
                   style={inputStyle} />
                 <div className="small muted" style={{ fontSize: 11 }}>{FIELD_HELP[key]}</div>
               </div>

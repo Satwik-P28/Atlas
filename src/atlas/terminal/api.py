@@ -1563,15 +1563,17 @@ def create_app(db_path: str | Path | None = None, *, web_dist: str | Path | None
         return {
             "issuer": {"issuer_id": issuer["issuer_id"], "legal_name": issuer["legal_name"]},
             "defaults": defaults,
-            "placeholder_inputs": fec_valuation.placeholder_inputs(metrics, defaults),
+            "missing_inputs": defaults["missing_inputs"],
+            "adjusted_inputs": defaults["adjusted_inputs"],
+            "input_origins": fec_valuation.input_origins(defaults, defaults),
             "metrics": metrics.get("metrics", {}),
             "period_end": metrics.get("period_end"),
             "price": metrics.get("price"),
             "price_as_of": metrics.get("price_as_of"),
             "schema": fec_valuation.VALUATION_SCHEMA,
             "notes": [
-                "Revenue, margin, capex, cash, debt and shares are evidence-linked defaults, "
-                "except those listed in placeholder_inputs.",
+                "Revenue, margin, capex, cash, debt and shares are evidence-linked defaults. One that "
+                "the filings do not give is null and must be supplied.",
                 "WACC, tax, D&A and working-capital assumptions remain explicit user assumptions.",
             ],
         }

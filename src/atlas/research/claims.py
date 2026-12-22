@@ -630,6 +630,28 @@ def _model_claims(analysis: dict[str, Any], *, cutoff: str) -> list[dict[str, An
     return model_claims
 
 
+#: Lead words and limitation for a model input, by where it came from. An input with no recorded
+#: origin, as in a stored older analysis, keeps the original wording.
+ASSUMPTION_ORIGINS = {
+    "caller": (
+        "Analyst assumption",
+        "This is an authored assumption. It is not a reported fact and is not promoted by "
+        "verification."),
+    "atlas_default": (
+        "Atlas default",
+        "No analyst chose this value. It is a standing Atlas default, and nothing about this "
+        "company supports it."),
+    "evidence": (
+        "Forecast input",
+        "Atlas carried this over from the company's reported history. Applying it to future "
+        "years is an assumption, not a reported fact."),
+    "evidence_adjusted": (
+        "Forecast input",
+        "Atlas limited the reported figure to its published range. The reported value is "
+        "different."),
+}
+
+
 def _assumption_claims(analysis: dict[str, Any], *, cutoff: str) -> list[dict[str, Any]]:
     valuation = analysis["valuation"]
     workspace = analysis["workspace"]
@@ -639,9 +661,8 @@ def _assumption_claims(analysis: dict[str, Any], *, cutoff: str) -> list[dict[st
     )
     if not isinstance(source, dict):
         return []
-    placeholders = {
-        item["input"]: item for item in (valuation.get("dcf") or {}).get("placeholder_inputs") or []
-    }
+    model = valuation.get("dcf") or valuation.get("institution") or {}
+    origins = model.get("input_origins") or {}
     claims: list[dict[str, Any]] = []
     for key in sorted(source):
         value = source[key]
@@ -654,18 +675,13 @@ def _assumption_claims(analysis: dict[str, Any], *, cutoff: str) -> list[dict[st
             claim_type="analyst_assumption",
             key=f"assumption.{key}",
             statement=(
-                f"Atlas placeholder `{key}` is set to {rendered}." if key in placeholders
-                else f"Analyst assumption `{key}` is set to {rendered}."
+                f"{ASSUMPTION_ORIGINS.get(origins.get(key), ASSUMPTION_ORIGINS['caller'])[0]} "
+                f"`{key}` is set to {rendered}."
             ),
             value=rendered,
             cutoff=cutoff,
             limitations=[
-                (
-                    f"No analyst chose this value. The stored filings do not report "
-                    f"{placeholders[key]['name']}, so Atlas used its own placeholder."
-                ) if key in placeholders else
-                "This is an authored assumption. It is not a reported fact and is not "
-                "promoted by verification."
+                ASSUMPTION_ORIGINS.get(origins.get(key), ASSUMPTION_ORIGINS["caller"])[1]
             ],
         ))
     return claims
