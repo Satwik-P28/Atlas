@@ -639,6 +639,9 @@ def _assumption_claims(analysis: dict[str, Any], *, cutoff: str) -> list[dict[st
     )
     if not isinstance(source, dict):
         return []
+    placeholders = {
+        item["input"]: item for item in (valuation.get("dcf") or {}).get("placeholder_inputs") or []
+    }
     claims: list[dict[str, Any]] = []
     for key in sorted(source):
         value = source[key]
@@ -650,10 +653,17 @@ def _assumption_claims(analysis: dict[str, Any], *, cutoff: str) -> list[dict[st
             issuer_id=issuer_id,
             claim_type="analyst_assumption",
             key=f"assumption.{key}",
-            statement=f"Analyst assumption `{key}` is set to {rendered}.",
+            statement=(
+                f"Atlas placeholder `{key}` is set to {rendered}." if key in placeholders
+                else f"Analyst assumption `{key}` is set to {rendered}."
+            ),
             value=rendered,
             cutoff=cutoff,
             limitations=[
+                (
+                    f"No analyst chose this value. The stored filings do not report "
+                    f"{placeholders[key]['name']}, so Atlas used its own placeholder."
+                ) if key in placeholders else
                 "This is an authored assumption. It is not a reported fact and is not "
                 "promoted by verification."
             ],

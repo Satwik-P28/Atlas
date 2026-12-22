@@ -1296,6 +1296,15 @@ class EquityResearchService:
                 "raises NOPAT.",
             )
 
+        for item in dcf.get("placeholder_inputs") or []:
+            shown = f"{item['value']:.0%}" if item["input"] != "cash" else "zero"
+            flag(
+                "placeholder_input", "warning",
+                f"The stored filings do not report {item['name']}. This value uses Atlas's "
+                f"placeholder of {shown}, which nothing about the company supports. Set "
+                f"`{item['input']}` before relying on the result.",
+            )
+
         share_denominator = self._share_denominator(a, metrics)
         if share_denominator["basis"] != "period_end_share_count":
             flag(

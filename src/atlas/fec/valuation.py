@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 from decimal import Decimal
-from typing import Any
+from typing import Any, Mapping
 
 from ..core.errors import MissingDataError, ValidationError
 from ..storage.db import Database
@@ -202,6 +202,38 @@ def _inputs(assumptions: dict[str, Any], metrics: dict[str, Any]) -> dict[str, A
     }
 
 
+#: Values Atlas falls back to when a filing does not give the input. They are placeholders, not
+#: estimates: nothing about the company supports them. ``(metric, value, plain name)``.
+PLACEHOLDERS: dict[str, tuple[str, float, str]] = {
+    "operating_margin": ("operating_margin", 0.15, "operating margin"),
+    "revenue_growth": ("revenue_growth", 0.05, "revenue growth"),
+    "capex_pct_revenue": ("capex", 0.05, "capital expenditure as a share of revenue"),
+    "cash": ("cash_and_equivalents", 0.0, "cash"),
+}
+
+
+def placeholder_inputs(metrics: Mapping[str, Any], used: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Inputs with no reported value for which the run used Atlas's placeholder.
+
+    An input the caller set to something else is theirs and is not listed.
+    """
+    values = metrics.get("metrics") or {}
+    found = []
+    for key, (metric, placeholder, name) in PLACEHOLDERS.items():
+        reported = (values.get(metric) or {}).get("value")
+        # A reported zero for capital expenditure also takes the placeholder below.
+        if reported is not None and not (key == "capex_pct_revenue" and not reported):
+            continue
+        value = used.get(key)
+        rates = value if isinstance(value, (list, tuple)) else [value]
+        if rates and all(
+            isinstance(item, (int, float)) and float(item) == placeholder for item in rates
+        ):
+            found.append({"input": key, "name": name, "value": placeholder, "metric": metric,
+                          "reason": "not reported in the stored filings"})
+    return found
+
+
 def defaults_from_metrics(metrics: dict[str, Any]) -> dict[str, Any]:
     """Derive editable defaults from evidenced history, labelling every assumption."""
     values = metrics.get("metrics", {})
@@ -284,11 +316,11 @@ def defaults_from_metrics(metrics: dict[str, Any]) -> dict[str, Any]:
             raise MissingDataError(
                 "reported or derivable share count is required; Atlas will not assume one share",
             )
-    growth_rate = max(-0.2, min(float(growth) if growth is not None else 0.05, 0.3))
+    growth_rate = max(-0.2, min(float(growth) if growth is not None else PLACEHOLDERS["revenue_growth"][1], 0.3))
     base = _normalise({
         "revenue_growth": [growth_rate] * 5,
-        "operating_margin": float(margin) if margin is not None else 0.15,
-        "capex_pct_revenue": abs(float(capex) / float(revenue)) if capex and revenue else 0.05,
+        "operating_margin": float(margin) if margin is not None else PLACEHOLDERS["operating_margin"][1],
+        "capex_pct_revenue": abs(float(capex) / float(revenue)) if capex and revenue else PLACEHOLDERS["capex_pct_revenue"][1],
         "cash": float(cash or 0),
         "debt": float(debt) if debt is not None else 0.0,
         "shares": float(shares),
@@ -406,6 +438,7 @@ def run_dcf(
             "price": metrics.get("price"),
             "price_source": metrics.get("price_source"),
         },
+        "placeholder_inputs": placeholder_inputs(metrics, normalised),
     })
     return result
 
