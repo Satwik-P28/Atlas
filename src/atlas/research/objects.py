@@ -31,6 +31,12 @@ KINDS = (
     "memo", "price_investigation",
 )
 STATUSES = ("draft", "validated", "deprecated")
+#: Deepest nesting a document may have. Atlas's own documents stay well below it. The limit is
+#: checked without recursion, so a hostile document is refused instead of exhausting the stack.
+MAX_DEPTH = 64
+#: Kinds whose ``validated`` status states that an Atlas service checked every claim. Only that
+#: service may set it; anyone else saves a draft.
+ATTESTED_KINDS = frozenset({"memo", "price_investigation"})
 REQUIRED_FIELDS = (
     "schema_version",
     "kind",
@@ -90,9 +96,24 @@ def _walk_for_code(value: Any, path: str = "$") -> None:
             _walk_for_code(child, f"{path}[{index}]")
 
 
+def _check_depth(document: Any) -> None:
+    level, depth = [document], 0
+    while level:
+        depth += 1
+        if depth > MAX_DEPTH:
+            raise ValidationError(
+                "research object is nested too deeply", limit=MAX_DEPTH)
+        level = [
+            child for item in level
+            for child in (item.values() if isinstance(item, dict) else item)
+            if isinstance(child, (dict, list))
+        ]
+
+
 def validate_document(document: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(document, dict):
         raise ValidationError("research object document must be an object")
+    _check_depth(document)
     unknown = set(document) - ALLOWED_FIELDS
     if unknown:
         raise ValidationError(
@@ -159,8 +180,15 @@ class ResearchObjectStore:
         *,
         owner_id: str = "local",
         created_at: str | None = None,
+        attested: bool = False,
     ) -> dict[str, Any]:
+        """Store a document. ``attested`` is set only by the service that checked its claims."""
         validate_document(document)
+        if (document["kind"] in ATTESTED_KINDS and document["status"] == "validated"
+                and not attested):
+            raise ValidationError(
+                "only Atlas may mark this kind as validated; save it as a draft",
+                kind=document["kind"], status=document["status"])
         evidence_ids = list(dict.fromkeys(document["evidence_ids"]))
         object_ids = list(dict.fromkeys(document.get("object_ids", [])))
         source_ids = list(dict.fromkeys(document.get("source_ids", [])))

@@ -633,7 +633,7 @@ class ResearchMemoService:
                     "idempotent": True,
                     "memo": memo,
                 }
-        stored = self.store.create(document)
+        stored = self.store.create(document, attested=True)
         return {
             "object_id": stored["object_id"],
             "version": stored["version"],
@@ -813,19 +813,30 @@ class ResearchMemoService:
 
 
 # ----------------------------------------------------------------------- renderers
+def _md(value: Any) -> str:
+    """Plain text for the Markdown export.
+
+    Many viewers render raw HTML inside Markdown, and names or notes can come from a filing, an
+    import or a caller. Tags, links and images are neutralized and line breaks collapsed, so
+    text cannot add markup, a heading or a table row.
+    """
+    text = " ".join(str(value).splitlines()) if "\n" in str(value) or "\r" in str(value) else str(value)
+    return text.replace("<", "&lt;").replace("](", "]\\(")
+
+
 def _claim_line(claim: dict[str, Any]) -> str:
     outcome = _outcome(claim)
-    return f"{claim['statement']} _[{claim['claim_type']}, {outcome}]_"
+    return f"{_md(claim['statement'])} _[{claim['claim_type']}, {outcome}]_"
 
 
 def render_markdown(memo: dict[str, Any]) -> str:
     issuer = memo["issuer"]
     lines = [
-        f"# {issuer['legal_name']} — Research memo",
+        f"# {_md(issuer['legal_name'])} — Research memo",
         "",
         f"**Memo version:** {memo['memo_version']}  ",
-        f"**Issuer:** {issuer['legal_name']} (CIK {issuer.get('cik') or '—'}, "
-        f"ticker {issuer.get('ticker') or 'not mapped'})  ",
+        f"**Issuer:** {_md(issuer['legal_name'])} (CIK {_md(issuer.get('cik') or '—')}, "
+        f"ticker {_md(issuer.get('ticker') or 'not mapped')})  ",
         f"**Information cutoff:** {memo['cutoff']} ({memo['mode']})  ",
         f"**Memo content hash:** `{memo['content_hash']}`  ",
         "**Status:** every factual and numeric claim below resolves to stored evidence or a "
@@ -833,13 +844,13 @@ def render_markdown(memo: dict[str, Any]) -> str:
         "",
         f"## Objective",
         "",
-        memo["objective"],
+        _md(memo["objective"]),
         "",
     ]
     for section in memo["sections"]:
         if section["id"] in {"identity", "issuer_security", "objective"}:
             continue
-        lines.extend([f"## {section['title']}", ""])
+        lines.extend([f"## {_md(section['title'])}", ""])
         claim_map = {claim["claim_id"]: claim for claim in memo["claims"]}
         for claim_id in section["claim_ids"]:
             claim = claim_map.get(claim_id)
@@ -848,16 +859,16 @@ def render_markdown(memo: dict[str, Any]) -> str:
         if section["items"]:
             lines.extend(["", "| Item | Value | Detail |", "| --- | --- | --- |"])
             for item in section["items"]:
-                label = str(item.get("label"))
+                label = _md(item.get("label"))
                 value = item.get("value")
                 detail = item.get("detail") or ""
                 lines.append(
                     f"| {label.replace('|', '\\|')} | "
-                    f"{'—' if value is None else str(value).replace('|', '\\|')} | "
-                    f"{str(detail).replace('|', '\\|')} |"
+                    f"{'—' if value is None else _md(value).replace('|', '\\|')} | "
+                    f"{_md(detail).replace('|', '\\|')} |"
                 )
         for note in section["notes"]:
-            lines.append(f"\n> {note}")
+            lines.append(f"\n> {_md(note)}")
         lines.append("")
     lines.extend(["## Claim register", "", "| Claim | Type | Outcome | Evidence |",
                   "| --- | --- | --- | --- |"])
@@ -866,7 +877,7 @@ def render_markdown(memo: dict[str, Any]) -> str:
             f"| {claim['claim_id']} | {claim['claim_type']} | {_outcome(claim)} | "
             f"{len(claim['evidence_ids'])} record(s) |"
         )
-    lines.extend(["", "## Export and rights", "", memo["rights"]["note"], ""])
+    lines.extend(["", "## Export and rights", "", _md(memo["rights"]["note"]), ""])
     return "\n".join(lines).rstrip("\n") + "\n"
 
 

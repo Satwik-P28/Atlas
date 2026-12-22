@@ -282,7 +282,7 @@ def save(
         report, name=display_name, version=version, created_at=created_at
     )
     stored = ResearchObjectStore(db).create(
-        document, owner_id=owner_id, created_at=created_at
+        document, owner_id=owner_id, created_at=created_at, attested=True
     )
     return {
         "object_id": stored["object_id"],
