@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import json
 import subprocess
 import sys
@@ -75,3 +76,48 @@ def test_direct_persist_call_outside_equity_is_rejected(live):
             live, issuer_id="ISS-DIRECT", model={}, as_of="2025-07-01T00:00:00Z",
         )
     assert caught.value.reason == "caller_not_allowed"
+
+
+def test_equity_module_exposes_no_model_run_delegate(live):
+    # The equity module is imported above. This external module must not be able
+    # to insert a model_run row through any equity attribute or delegate. Enumerate
+    # persist-like attributes dynamically so a new delegate fails this test.
+    from atlas.research import equity as equity_module
+
+    issuer_id = live.query_one(
+        "SELECT issuer_id FROM issuer ORDER BY issuer_id LIMIT 1"
+    )["issuer_id"]
+    model = {
+        "method": "residual_income",
+        "model_version": "1.0.0",
+        "inputs": {},
+        "outputs": {"value_per_share": 1.0},
+        "assumptions": {},
+    }
+    as_of = "2025-07-01T00:00:00Z"
+    forbidden_names = (
+        "_persist_institution_execution",
+        "_persist_policy",
+        "_original_persist_institution_execution",
+        "persist_institution_execution",
+    )
+    assert [name for name in forbidden_names if hasattr(equity_module, name)] == []
+
+    required = {"db", "issuer_id", "model", "as_of"}
+    attempted = []
+    for name, value in sorted(vars(equity_module).items()):
+        if not callable(value):
+            continue
+        try:
+            parameters = inspect.signature(value).parameters
+        except (TypeError, ValueError):
+            continue
+        if not required.issubset(parameters):
+            continue
+        attempted.append(name)
+        before = live.scalar("SELECT COUNT(*) FROM model_run")
+        with pytest.raises(BindingAuthorityError) as caught:
+            value(live, issuer_id=issuer_id, model=model, as_of=as_of)
+        assert caught.value.reason == "caller_not_allowed"
+        assert live.scalar("SELECT COUNT(*) FROM model_run") == before
+    assert attempted == []

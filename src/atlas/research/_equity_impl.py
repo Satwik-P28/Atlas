@@ -1097,6 +1097,21 @@ class EquityResearchService:
                 except output_binding.BindingAuthorityError as exc:
                     if exc.reason != "run_conflict":
                         raise
+                    run_id = exc.context.get("run_id")
+                    existing = self.db.query_one(
+                        "SELECT result_json FROM model_run WHERE run_id = ?", (run_id,)
+                    )
+                    if existing is None:
+                        raise
+                    try:
+                        existing_assumptions = json.loads(
+                            existing["result_json"]
+                        ).get("assumptions")
+                    except (TypeError, ValueError):
+                        raise
+                    if existing_assumptions == model.get("assumptions"):
+                        # Same assumptions and a different result: a real conflict.
+                        raise
                     # Same observed inputs and cutoff with different assumptions must
                     # produce a distinct immutable run, not collide with the prior run.
                     assumption_model = dict(model)
