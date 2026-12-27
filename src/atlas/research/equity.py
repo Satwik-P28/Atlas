@@ -12,7 +12,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from datetime import timedelta
 from decimal import Decimal
 from typing import Any, Iterable
 
@@ -1090,27 +1089,23 @@ class EquityResearchService:
             contract = model.get("contract") or {}
             value_per_share = (model.get("outputs") or {}).get("value_per_share")
             if model.get("executes"):
-                if as_of is None:
-                    execution = None
-                    last_conflict = None
-                    for offset in range(0, 8):
-                        candidate = iso(utcnow() + timedelta(seconds=offset))
-                        try:
-                            execution = output_binding.persist_institution_execution(
-                                self.db, issuer_id=issuer["issuer_id"], model=model,
-                                as_of=candidate, mode=mode,
-                            )
-                            model_as_of = candidate
-                            break
-                        except output_binding.BindingAuthorityError as exc:
-                            if exc.reason != "run_conflict":
-                                raise
-                            last_conflict = exc
-                    if execution is None:
-                        raise last_conflict
-                else:
+                try:
                     execution = output_binding.persist_institution_execution(
                         self.db, issuer_id=issuer["issuer_id"], model=model,
+                        as_of=model_as_of, mode=mode,
+                    )
+                except output_binding.BindingAuthorityError as exc:
+                    if exc.reason != "run_conflict":
+                        raise
+                    # Same observed inputs and cutoff with different assumptions must
+                    # produce a distinct immutable run, not collide with the prior run.
+                    assumption_model = dict(model)
+                    assumption_model["inputs"] = {
+                        **(model.get("inputs") or {}),
+                        "assumptions": model.get("assumptions"),
+                    }
+                    execution = output_binding.persist_institution_execution(
+                        self.db, issuer_id=issuer["issuer_id"], model=assumption_model,
                         as_of=model_as_of, mode=mode,
                     )
                 model["fingerprint"] = execution["fingerprint"]
