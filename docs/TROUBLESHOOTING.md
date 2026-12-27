@@ -20,7 +20,7 @@ checkout, add `--fixtures <repo>/fixtures` to `atlas demo`, build the frontend o
 
 **`atlas: command not found` after install.** The virtualenv is not active, or pip installed into a
 different interpreter. Activate `.venv` and run `python -m pip show atlas-quant`, then
-`.venv/bin/atlas doctor` (`.venv\\Scripts\\atlas.exe` on Windows).
+`.venv/bin/atlas doctor` (`.venv\Scripts\atlas.exe` on Windows).
 
 **ImportError for `fastapi`, `uvicorn`, `scipy`, `osqp` or `clarabel`.** These are optional extras.
 Install what you need:

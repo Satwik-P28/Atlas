@@ -24,11 +24,11 @@ python -m pip install "atlas-quant[terminal]==0.3.0b2"
 
 ```powershell
 py -3.12 -m venv .venv
-.\\.venv\\Scripts\\python.exe -m pip install "atlas-quant[terminal]==0.3.0b2"
-.\\.venv\\Scripts\\Activate.ps1
+.\.venv\Scripts\python.exe -m pip install "atlas-quant[terminal]==0.3.0b2"
+.\.venv\Scripts\Activate.ps1
 ```
 
-If PowerShell blocks activation, use `.\\.venv\\Scripts\\atlas.exe` instead of `atlas` in the commands below.
+If PowerShell blocks activation, use `.\.venv\Scripts\atlas.exe` instead of `atlas` in the commands below.
 
 ## 2. Run the demo
 
