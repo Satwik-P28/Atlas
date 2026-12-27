@@ -6,7 +6,7 @@ do not narrate capability that is not being shown.
 **0:00 — the claim.** "Most tools give you a number. Atlas gives you a number you can challenge:
 the exact source cell, the arithmetic, an independent check, or a refusal with a reason."
 
-**0:08 — ask.** Answer certificates → company *Atlas Demonstration Industries* → concept
+**0:08 — ask.** **Answers** → company *Atlas Demonstration Industries, Inc. (synthetic)* → concept
 *gross profit* → period `2023` → **Resolve answer**. "21,690. One cell. Statement, accession,
 table and unit ids, raw text `21,690 (a)` with its footnote marker and note preserved, currency
 USD, scale 10^6."
