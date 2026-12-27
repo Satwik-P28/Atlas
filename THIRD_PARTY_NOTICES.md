@@ -84,5 +84,5 @@ not part of the wheel. Licence texts sit beside the font files.
 
 | Font | Licence text |
 | --- | --- |
-| Besley | [docs/launch/fonts/OFL-besley.txt](docs/launch/fonts/OFL-besley.txt) |
-| Public Sans | [docs/launch/fonts/OFL-public-sans.txt](docs/launch/fonts/OFL-public-sans.txt) |
+| Schibsted Grotesk | [docs/launch/fonts/OFL-schibsted-grotesk.txt](docs/launch/fonts/OFL-schibsted-grotesk.txt) |
+| Spline Sans Mono | [docs/launch/fonts/OFL-spline-sans-mono.txt](docs/launch/fonts/OFL-spline-sans-mono.txt) |
