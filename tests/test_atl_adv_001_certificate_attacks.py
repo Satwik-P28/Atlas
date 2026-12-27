@@ -33,8 +33,9 @@ from pathlib import Path
 
 import pytest
 
-from atlas.core.errors import ValidationError
+from atlas.core.errors import IntegrityViolation
 from atlas.research import claims as claim_contract
+from atlas.research.objects import canonical, content_hash
 from atlas.research.memo import (
     ResearchMemoService,
     memo_hash,
@@ -161,15 +162,11 @@ def test_derived_claim_with_a_relabelled_period_must_not_verify(db):
 
 
 def test_provisional_factual_claim_with_the_period_label_removed_must_not_verify(db):
-    """Provisional attack 2: delete the period label and change nothing else.
+    """Permanent regression (owner decision): delete the period label and change nothing else.
 
-    Provisional because the product has no settled rule for a claim with an incomplete
-    temporal identity: ``claims.py:199`` writes "period unknown" into the sentence. If the
-    owner decides such a claim may ship, this expected outcome changes.
-
-    Today the period comparison runs only ``if claim["period"].get("end")``. With the label
-    gone the comparison is skipped, so a claim whose own sentence still names a period
-    verifies without any record for that period being compared.
+    Every factual numeric claim must carry an explicit temporal scope. Removing the period
+    must produce ``missing_period_label`` and prevent ``verified``. The historical test name is
+    kept so the finding node stays stable.
     """
     _seed(db)
     revenue = _by_key(_claims(db), "revenue")
@@ -274,17 +271,12 @@ def test_model_output_value_swap_must_change_verification(db):
 
 
 def test_provisional_the_declared_memo_hash_is_never_checked(db):
-    """Provisional attack 5b: replace the manifest's declared memo hash with zeros.
+    """Permanent regression (owner decision): replace the declared memo hash with zeros.
 
-    Provisional because the integrity contract is not defined. Once it is, a controlled
-    refusal may be ``ValidationError``, ``StorageError`` or ``IntegrityViolation``; this test
-    accepts only ``ValidationError`` today and does not widen the catch in advance. Any other
-    exception propagates and fails the test, because an unrelated runtime failure is not a
-    refusal.
-
-    Otherwise the verdict must change in a way that reads as a failed check, not as extra
-    metadata: a field whose name concerns the memo and whose value is false, absent or a
-    failure word. Adding an informational field does not satisfy it.
+    A declared memo hash is a mandatory content-integrity commitment. A malformed or
+    mismatched declared hash raises ``IntegrityViolation``; any other exception propagates and
+    fails the test, because an unrelated runtime failure is not a refusal. The historical test
+    name is kept so the finding node stays stable.
     """
     _seed(db)
     service = ResearchMemoService(db)
@@ -296,7 +288,7 @@ def test_provisional_the_declared_memo_hash_is_never_checked(db):
     zeroed["manifest"]["memo_content_hash"] = "0" * 64
     try:
         altered = verify_export(zeroed)
-    except ValidationError:
+    except IntegrityViolation:
         return
     changed = {key for key in set(clean) | set(altered) if clean.get(key) != altered.get(key)}
     failures = [
@@ -452,3 +444,100 @@ def test_a_clean_export_is_byte_stable(db):
     second = service.export(saved["object_id"], format="json")
     assert first["content"] == second["content"]
     assert verify_export(first)["content_hash_matches"] is True
+
+
+def test_missing_period_label_is_reported_for_every_factual_claim_type(db):
+    """Control for attack 2: reported, derived and model claims all need a temporal scope."""
+    _seed(db)
+    claims = _claims(db)
+    for key in ("revenue", "net_margin", "dcf.value_per_share"):
+        claim = json.loads(json.dumps(_by_key(claims, key)))
+        claim["period"] = {}
+        result = claim_contract.verify_claim(db, claim)
+        assert result["verification"]["outcome"] != "verified", (
+            f"missing period on {key} did not stop verified: {result['verification']}"
+        )
+        assert any(
+            item["code"] == "missing_period_label"
+            for item in result["verification"]["diagnostics"]
+        ), f"missing_period_label absent for {key}: {result['verification']['diagnostics']}"
+
+
+def test_factual_claims_with_explicit_periods_still_verify(db):
+    """Positive control: the temporal-scope rule keeps valid factual claims verified."""
+    _seed(db)
+    claims = _claims(db)
+    for key in ("revenue", "net_margin", "dcf.value_per_share"):
+        claim = _by_key(claims, key)
+        assert claim["verification"]["outcome"] == "verified", (
+            f"valid claim {key} is not verified: {claim['verification']}"
+        )
+
+
+def test_atemporal_non_factual_claims_do_not_require_a_period_label(db):
+    """Control: structural metadata and assumptions stay outside the factual rule."""
+    _seed(db)
+    for key in ("assumption.wacc", "disclosure.business_model"):
+        claim = _by_key(_claims(db), key)
+        claim["period"] = {}
+        result = claim_contract.verify_claim(db, claim)
+        assert result["verification"]["outcome"] == claim_contract.NON_FACTUAL_OUTCOME
+        assert not any(
+            item["code"] == "missing_period_label"
+            for item in result["verification"]["diagnostics"]
+        )
+
+
+def test_unknown_period_in_the_statement_is_not_covered_by_the_period_field(db):
+    """Control: a structured period must not hide an ambiguous published statement."""
+    _seed(db)
+    revenue = _by_key(_claims(db), "revenue")
+    revenue["statement"] = "Revenue was 100000000 USD for period unknown."
+    result = claim_contract.verify_claim(db, revenue)
+    assert result["verification"]["outcome"] != "verified"
+    assert any(
+        item["code"] == "missing_period_label"
+        for item in result["verification"]["diagnostics"]
+    )
+
+
+def test_declared_memo_hash_rejects_missing_and_malformed_exports(db):
+    """Control for attack 5b: a declared memo hash is mandatory and well formed."""
+    _seed(db)
+    service = ResearchMemoService(db)
+    saved = service.save(_memo(db))
+    export = service.export(saved["object_id"], format="json")
+    clean = verify_export(export)
+    assert clean["content_hash_matches"] is True
+    assert clean["memo_hash_present"] is True
+
+    malformed = json.loads(json.dumps(export))
+    malformed["manifest"]["memo_content_hash"] = "not-a-sha256"
+    with pytest.raises(IntegrityViolation):
+        verify_export(malformed)
+
+    missing = json.loads(json.dumps(export))
+    missing["manifest"].pop("memo_content_hash", None)
+    with pytest.raises(IntegrityViolation):
+        verify_export(missing)
+
+
+def test_load_and_export_refuse_a_mismatched_declared_memo_hash(db):
+    """Control: verification runs on load and export build, not only on a returned verdict."""
+    _seed(db)
+    service = ResearchMemoService(db)
+    saved = service.save(_memo(db))
+    row = db.query_one(
+        "SELECT document_json FROM research_object WHERE object_id = ?",
+        (saved["object_id"],),
+    )
+    document = json.loads(row["document_json"])
+    document["spec"]["content_hash"] = "0" * 64
+    db.execute(
+        "UPDATE research_object SET document_json = ?, content_hash = ? WHERE object_id = ?",
+        (canonical(document), content_hash(document), saved["object_id"]),
+    )
+    with pytest.raises(IntegrityViolation):
+        service.get(saved["object_id"])
+    with pytest.raises(IntegrityViolation):
+        service.export(saved["object_id"], format="json")

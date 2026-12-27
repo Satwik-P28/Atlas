@@ -57,7 +57,12 @@ Every section is generated from the shared register. There is no second calculat
 Each export carries a manifest with the format, the SHA-256 of the exported bytes, the memo
 content hash, the object id and version, the evidence dependencies, the observation pins, the
 model fingerprints, the integrity outcomes and the rights decision.
-`verify_export()` recomputes the digest, so a tampered manifest is detectable.
+`verify_export()` recomputes the digest, so a tampered manifest is detectable. The
+export manifest's `memo_content_hash` is mandatory: it must be a well-formed SHA-256 value
+equal to `memo_hash()` recomputed from the exported memo. A missing, malformed or
+mismatched declared memo hash raises `IntegrityViolation`. The same check runs when a memo
+is loaded, saved or exported. A matching hash establishes content consistency, not
+cryptographic authenticity or authorship.
 
 PDF is **not** offered. A browser print-to-PDF path was not implemented or verified in this
 checkpoint, and shipping an unverified binary renderer would compromise determinism.

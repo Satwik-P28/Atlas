@@ -46,7 +46,8 @@ diagnostics.
 
 ## What each type is checked against
 
-**Observed fact.** The cited record must exist, belong to the claimed issuer, cover the
+**Observed fact.** The claim must carry an explicit period label; without it the verifier
+adds `missing_period_label`. The cited record must exist, belong to the claimed issuer, cover the
 claimed period, carry the claimed unit and currency, hold exactly the claimed value, and have
 become available at or before the cutoff. A matching record sets `verified`; a missing record
 sets `missing_evidence`; any other mismatch sets `unsupported` with a named diagnostic.
@@ -63,9 +64,20 @@ compiler sets `incompatible_model`.
 
 ## Diagnostic codes
 
-`evidence_missing`, `issuer_mismatch`, `period_mismatch`, `value_mismatch`, `unit_mismatch`,
-`currency_mismatch`, `availability_after_cutoff`, `model_incompatible`, `model_audit_failed`,
-`observation_revision_unresolved`, `citation_span_unavailable`, `export_rights_prohibited`.
+`evidence_missing`, `issuer_mismatch`, `period_mismatch`, `missing_period_label`,
+`value_mismatch`, `unit_mismatch`, `currency_mismatch`, `availability_after_cutoff`,
+`model_incompatible`, `model_audit_failed`, `observation_revision_unresolved`,
+`citation_span_unavailable`, `export_rights_prohibited`.
+
+## Temporal scope
+
+Every factual numeric claim (`observed_fact`, `derived_financial_metric`, `model_output`)
+must carry an explicit temporal scope in its structured `period` field. Reported and derived
+claims require a fiscal period or as-of date; model outputs require a valuation date and,
+where applicable, a forecast period. A missing scope produces the `missing_period_label`
+diagnostic and prevents `verified`. Only genuinely atemporal mathematical constants and
+structural metadata are exempt. A structured period field is not enough when the published
+statement conflicts with it or names an unknown period.
 
 Diagnostics are never dropped. A claim that fails verification stays in the memo, appears in
 the unresolved-contradictions section, and is counted by the evidence-integrity dimension.
