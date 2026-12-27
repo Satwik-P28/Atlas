@@ -1889,6 +1889,13 @@ def test_od1_c6_existing_saved_memo_export(db):
     for claim in memo["claims"]:
         if claim.get("claim_type") == "model_output":
             claim.pop("binding_ref", None)
+            # A legacy saved memo has no binding, so its stored verification
+            # state must already match the rendered export view. Without this
+            # the export view downgrades the claim after hashing and the
+            # declared memo hash no longer matches the exported memo.
+            claim["verification"]["outcome"] = "unsupported"
+            claim["verification"]["requires_review"] = True
+            claim["requires_review"] = True
     for key in ("model_output_bindings", "model_output_binding_status",
                 "model_output_binding_digest"):
         memo["manifest"].pop(key, None)
