@@ -170,12 +170,13 @@
         <button type="button" id="copy">Copy</button></div>
       <pre id="code" role="tabpanel" aria-labelledby="c-install" tabindex="0"><code><span class="k">python3</span> -m venv .venv
 <span class="k">source</span> .venv/bin/activate
-<span class="k">python</span> -m pip install <span class="s">"atlas-quant[terminal]==0.3.0b1"</span>
+<span class="k">python</span> -m pip install <span class="s">"atlas-quant[terminal]==0.3.0b2"</span>
 <span class="k">atlas</span> demo <span class="f">--db-path</span> var/demo.db
 <span class="k">atlas</span> serve <span class="f">--db-path</span> var/demo.db</code></pre>
-      <p class="hint" id="code-note">Then open http://127.0.0.1:8000. The server has no login, so keep it on your own machine.</p>
+      <p class="hint" id="code-note">Then open http://127.0.0.1:8000, open Answers, and select Atlas Demonstration Industries, Inc. (synthetic), gross profit, 2023. The server has no login, so keep it on your own machine.</p>
     </div>
-    <p class="beta"><strong>Atlas is an experimental beta.</strong> Known correctness and verification defects are open in <a href="https://github.com/Satwik-P28/Atlas/issues/92">issue 92</a>, and no independent evaluation has been done. The commands above install 0.3.0b1, which handles conflicting filings less strictly than the workspace on this page. Read the <a href="https://github.com/Satwik-P28/Atlas/blob/main/docs/KNOWN_LIMITATIONS.md">known limitations</a> before relying on a result.</p>
+    <p class="beta">These commands are for the installed package; the wheel bundles the frontend and demo fixtures, so it needs no Node.js. In a source checkout, add <code>--fixtures &lt;repo&gt;/fixtures</code> to <code>atlas demo</code>, build the frontend once with <code>npm --prefix web ci &amp;&amp; npm --prefix web run build</code>, then pass <code>--web-dist web/dist</code> to <code>atlas serve</code>.</p>
+    <p class="beta"><strong>Atlas is an experimental beta.</strong> Known correctness and verification defects are open in <a href="https://github.com/Satwik-P28/Atlas/issues/92">issue 92</a>, and no independent evaluation has been done. The commands above install 0.3.0b2 (target release, not published yet; 0.3.0b1 is the latest published package), which handles conflicting filings less strictly than the workspace on this page. Read the <a href="https://github.com/Satwik-P28/Atlas/blob/main/docs/KNOWN_LIMITATIONS.md">known limitations</a> before relying on a result.</p>
   </section>
 
   <section class="wrap people rv" id="community">
@@ -191,7 +192,7 @@
 </main>
 
 <footer class="wrap">
-  <p>Atlas is <a href="https://github.com/Satwik-P28/Atlas/blob/main/LICENSE">Apache 2.0</a> software by Satwik Peddireddi. Not investment advice. The companies shown have no connection with the project.</p>
+  <p>Atlas v0.3.0-beta.2 (target release, not published yet; latest published is v0.3.0-beta.1) is <a href="https://github.com/Satwik-P28/Atlas/blob/main/LICENSE">Apache 2.0</a> software by Satwik Peddireddi. Not investment advice. The demo database includes clearly labelled synthetic data, and verification proves internal consistency and source identity, not financial accuracy. The companies shown have no connection with the project.</p>
 </footer>
 </body>
 </html>
