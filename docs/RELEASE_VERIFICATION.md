@@ -46,13 +46,13 @@ three `License-File:` lines.
 ```bash
 python -m venv .venv && . .venv/bin/activate
 pip install "atlas-quant[terminal]==0.3.0b2"     # target release; use 0.3.0b1 for the latest published
-atlas --db var/atlas.db init && atlas --db var/atlas.db doctor
 atlas demo --db-path var/demo.db        # offline, exit 0
-atlas serve --db-path var/atlas.db --port 8000 &
+atlas --db var/demo.db doctor
+atlas serve --db-path var/demo.db --port 8000 &
 curl -s http://127.0.0.1:8000/api/health | head -c 400
 ```
 
-`doctor` reports schema version 17 and `integrity ok`; `demo` prints an end-to-end answer with its
+`doctor` reports schema version 18 and `integrity ok`; `demo` prints an end-to-end answer with its
 evidence; the health endpoint returns 200 with `release_version`. The service is loopback-only and
 unauthenticated — do not expose it.
 

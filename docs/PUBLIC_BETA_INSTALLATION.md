@@ -12,10 +12,9 @@ Download the wheel, the source distribution and `SHA256SUMS`, then verify before
 ```bash
 pip install "atlas-quant[terminal]==0.3.0b2"     # PyPI (target release; use 0.3.0b1 for the latest published)
 
-atlas --db var/atlas.db init
-atlas --db var/atlas.db doctor
 atlas demo --db-path var/demo.db
-atlas serve --db-path var/atlas.db --port 8000
+atlas --db var/demo.db doctor
+atlas serve --db-path var/demo.db
 ```
 
 From the release page instead, download the wheel, the source distribution and `SHA256SUMS`, verify
@@ -28,7 +27,7 @@ PyArrow. The base install includes the local MCP server and its seventeen tools.
 contains the built terminal, the demonstration fixtures and the dataset rights registry, so no
 checkout and no Node.js are needed.
 
-Expected: `doctor` reports schema 15, integrity ok and zero foreign-key violations; `demo` exits 0
+Expected: `doctor` reports schema 18, integrity ok and zero foreign-key violations; `demo` exits 0
 offline with an evidenced answer; `http://127.0.0.1:8000` serves the terminal and `/api/health`
 returns 200 with `release_version`.
 
@@ -37,10 +36,16 @@ returns 200 with `release_version`.
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -e ".[dev,terminal]"
-.venv/bin/atlas --db var/atlas.db init
-.venv/bin/atlas demo --db-path var/demo.db
-.venv/bin/atlas serve --db-path var/atlas.db --port 8000
+npm --prefix web ci
+npm --prefix web run build
+.venv/bin/atlas demo --db-path var/demo.db --fixtures fixtures
+.venv/bin/atlas --db var/demo.db doctor
+.venv/bin/atlas serve --db-path var/demo.db --web-dist web/dist
 ```
+
+A source checkout needs Node.js once for the frontend build. The wheel includes the built
+frontend and demonstration fixtures, so the installed-package commands above need neither a
+checkout nor Node.js.
 
 Frontend development:
 

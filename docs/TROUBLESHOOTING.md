@@ -4,9 +4,23 @@ Diagnose from the inside out: `atlas doctor` first, then the specific component.
 
 ## Installation
 
+**Installed package vs source checkout.** The three quickstart commands are for the installed
+package:
+
+```bash
+python -m pip install "atlas-quant[terminal]==0.3.0b2"
+atlas demo --db-path var/demo.db
+atlas serve --db-path var/demo.db
+```
+
+The wheel bundles the built frontend and demo fixtures, so it needs no Node.js. In a source
+checkout, add `--fixtures <repo>/fixtures` to `atlas demo`, build the frontend once with
+`npm --prefix web ci && npm --prefix web run build`, then pass `--web-dist web/dist` to
+`atlas serve`.
+
 **`atlas: command not found` after install.** The virtualenv is not active, or pip installed into a
 different interpreter. Activate `.venv` and run `python -m pip show atlas-quant`, then
-`.venv/bin/atlas doctor` (`.venv\Scripts\atlas.exe` on Windows).
+`.venv/bin/atlas doctor` (`.venv\\Scripts\\atlas.exe` on Windows).
 
 **ImportError for `fastapi`, `uvicorn`, `scipy`, `osqp` or `clarabel`.** These are optional extras.
 Install what you need:
@@ -21,9 +35,9 @@ The decision tests import their reference solvers lazily, so a missing solver ma
 unavailable rather than failing collection — always check that `osqp` and `clarabel` are present when
 you intend to rely on the decision layer's verification.
 
-**`atlas demo` cannot find fixtures.** A source checkout needs `fixtures/`; an installed wheel needs the
-fixtures staged at build time. Reinstall the release artifact. To point at another tree:
-`atlas demo --fixtures /path/to/fixtures`.
+**`atlas demo` cannot find fixtures.** A source checkout needs `fixtures/`; pass `--fixtures <repo>/fixtures`
+(or point at another tree: `atlas demo --fixtures /path/to/fixtures`). An installed wheel bundles
+the demonstration fixtures; if they are missing, reinstall the release artifact.
 
 ## Database
 
@@ -74,8 +88,10 @@ pure function of its body; reformatting JSON changes nothing, editing any bound 
 
 ## Terminal and API
 
-**The UI is a blank page.** The API is serving without built assets. Install the release wheel (which
-bundles them) or run `make web-install && make web-build`.
+**The UI returns 503 `frontend_not_built` or is a blank page.** The API is serving without built assets.
+Install the release wheel (which bundles them), or in a source checkout build them once with
+`npm --prefix web ci && npm --prefix web run build` and pass `--web-dist web/dist` to `atlas serve`
+(or run `make web-install && make web-build`).
 
 **`421 host_not_allowed`.** The request's `Host` header is not one this instance answers for — usually a
 DNS-rebinding attempt, or you reached the server through a hostname it does not know. Add legitimate

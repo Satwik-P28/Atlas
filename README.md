@@ -31,7 +31,12 @@ atlas demo --db-path var/demo.db
 atlas serve --db-path var/demo.db
 ```
 
-Open **http://127.0.0.1:8000**. Select **Answer certificates**, choose **Atlas Demonstration Industries**, **gross profit**, **2023**, then build and verify the certificate.
+These commands are for the installed package; the wheel bundles the built frontend and demo
+fixtures, so it needs no Node.js. In a source checkout, add `--fixtures <repo>/fixtures` to
+`atlas demo`, build the frontend once with `npm --prefix web ci && npm --prefix web run build`,
+then pass `--web-dist web/dist` to `atlas serve`.
+
+Open **http://127.0.0.1:8000**. Select **Answers**, choose **Atlas Demonstration Industries, Inc. (synthetic)**, **gross profit**, **2023**, then build and verify the certificate.
 
 The demo includes archived SEC data and clearly labeled synthetic data; synthetic figures are not real company results. See the [step-by-step setup](https://github.com/Satwik-P28/Atlas/blob/main/docs/QUICKSTART.md) for virtual environment commands, real filings and troubleshooting.
 
