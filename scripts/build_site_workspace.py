@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
+COVERAGE_REPORT = ROOT / "artifacts" / "phase9_coverage_build.json"
 OUT = ROOT / "docs" / "launch" / "data" / "workspace.json"
 
 COMPANIES = (
@@ -83,8 +84,13 @@ def build() -> dict[str, Any]:
     companies = []
     with tempfile.TemporaryDirectory() as tmp:
         db = str(Path(tmp) / "site.db")
-        _run([str(ROOT / "scripts" / "build_phase9_db.py"), "--db", db,
-              "--tickers", ",".join(ticker for ticker, _, _ in COMPANIES)], tmp)
+        # The builder rewrites this tracked report as a side effect; a subset must not replace it.
+        before = COVERAGE_REPORT.read_bytes()
+        try:
+            _run([str(ROOT / "scripts" / "build_phase9_db.py"), "--db", db,
+                  "--tickers", ",".join(ticker for ticker, _, _ in COMPANIES)], tmp)
+        finally:
+            COVERAGE_REPORT.write_bytes(before)
         for ticker, cik, name in COMPANIES:
             views: dict[str, Any] = {}
             for cutoff in CUTOFFS:
