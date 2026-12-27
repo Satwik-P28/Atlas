@@ -69,7 +69,7 @@ evidence):
 | Historical filing and amendment resolver | **Working**: as-reported, latest-known and as-of policies; ambiguous fiscal labels are refused, not guessed |
 | XBRL instance selection and fact consistency checks | **Working**: cover/exhibit/instance selection, duplicate-fact classification, optional Arelle validation adapter |
 | DCF mid-year discounting | **Corrected**: the reference model and the operators now share one stated convention |
-| Answer certificates | Working: resolve, cite, export, verify independently |
+| Answers page | Working: resolve, cite, export, verify independently |
 | Command palette | Working: ten entity classes over the live database |
 | Cross-company comparison | Working: 2–6 companies, one period, evidence per cell, blocking findings for incompatible currency/scale/scope |
 | Market-data onboarding | Working for CSV; licence declared and recorded per import |
@@ -138,7 +138,7 @@ Captured from the released build on Chromium at 1440×900; the same pages at 390
 
 ## Install and run in five minutes
 
-Requires Python 3.12+. No Node, no database server, no paid data provider, no API key.
+Requires Python 3.12+. The installed wheel needs no Node, database server, paid data provider or API key.
 
 Target package: `atlas-quant` `0.3.0b2` (not published yet). Latest published package:
 [`atlas-quant` 0.3.0b1](https://pypi.org/project/atlas-quant/0.3.0b1/).
@@ -149,8 +149,13 @@ atlas demo --db-path var/demo.db
 atlas serve --db-path var/demo.db
 ```
 
+These commands are for the installed package; the wheel bundles the built frontend and demo
+fixtures, so it needs no Node.js. In a source checkout, add `--fixtures <repo>/fixtures` to
+`atlas demo`, build the frontend once with `npm --prefix web ci && npm --prefix web run build`,
+then pass `--web-dist web/dist` to `atlas serve`.
+
 Run these inside a Python 3.12+ virtual environment. For a database lifecycle check,
-`atlas --db var/atlas.db init` and `atlas --db var/atlas.db doctor` are available.
+`atlas --db var/demo.db init` and `atlas --db var/demo.db doctor` are available.
 
 `--db` is a global option and must come **before** the subcommand (`atlas --db PATH init`);
 `atlas init --db PATH` is rejected. `demo` and `serve` also accept `--db-path`, which overrides the

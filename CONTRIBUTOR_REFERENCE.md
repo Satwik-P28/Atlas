@@ -72,14 +72,14 @@ The full dependency set mirrors the backend CI environment. Use the smaller `.[d
 To create and inspect a local demo database, from the repository root:
 
 ```bash
-atlas demo --db-path var/demo.db
+atlas demo --db-path var/demo.db --fixtures fixtures
 ```
 
 Open the loopback address printed by the demo. If the demo starts a server, stop it before starting another server on the same port. To run the built terminal against the demo database:
 
 ```bash
 atlas --db var/demo.db doctor
-atlas serve --db-path var/demo.db --port 8000
+atlas serve --db-path var/demo.db --web-dist web/dist --port 8000
 ```
 
 Open `http://127.0.0.1:8000`. Rebuild the frontend with `npm run build` from `web/` after making changes to the bundled UI. See `docs/QUICKSTART.md` for database and CLI details.
