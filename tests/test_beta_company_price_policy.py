@@ -19,7 +19,7 @@ from atlas.evidence.model import EvidenceRecord
 from atlas.market.bars import Bar, BarStore
 from atlas.storage.db import Database
 from atlas.storage.sources import ensure_default_sources
-from atlas.terminal import read_models
+from atlas.terminal import metric_store, read_models
 
 PRICE_DAY = "2020-09-02"
 
@@ -154,5 +154,73 @@ def test_synthetic_demo_issuer_may_use_its_own_synthetic_price(tmp_path):
         assert pe["value"] is not None
         assert "market_cap" not in payload["missing"]
         assert "pe" not in payload["missing"]
+    finally:
+        db.close()
+
+
+def test_price_policy_revision_invalidates_pre_policy_cached_snapshot(tmp_path):
+    import json
+
+    revision = metric_store.PRICE_POLICY_REVISION
+    assert isinstance(revision, str) and revision
+    assert metric_store.MODEL_VERSION == "atlas.materialized_metrics.v4"
+
+    db, issuer = _seed(
+        tmp_path, legal_name="Apple Inc.", cik="0000320193",
+    )
+    try:
+        # Simulate an existing 0.3.0b1 database: a v4 snapshot written before the price
+        # policy, under a generation token that has no price-policy revision.
+        fresh = metric_store.get_issuer_metrics(db, issuer)
+        row = db.query_one(
+            "SELECT generation, payload_json FROM metric_snapshot WHERE issuer_id = ? "
+            "AND model_version = ?",
+            (issuer, metric_store.MODEL_VERSION),
+        )
+        assert row is not None
+        assert revision in row["generation"], row
+        old_generation = row["generation"].replace(f"|{revision}", "")
+        assert old_generation != row["generation"]
+        stale_payload = {
+            "schema": fresh["schema"],
+            "period_end": fresh["period_end"],
+            "metrics": {
+                "market_cap": {
+                    "key": "market_cap", "value": 1477326000000.0,
+                    "status": "derived",
+                },
+                "pe": {
+                    "key": "pe", "value": 15.760497567636767,
+                    "status": "derived",
+                },
+            },
+            "missing": [],
+            "price_as_of": PRICE_DAY,
+            "price_source": "synthetic",
+            "unit_scale_semantics_revision": metric_store.UNIT_SCALE_SEMANTICS_REVISION,
+        }
+        db.execute(
+            "UPDATE metric_snapshot SET generation = ?, payload_json = ? "
+            "WHERE issuer_id = ? AND model_version = ?",
+            (old_generation, json.dumps(stale_payload, sort_keys=True),
+             issuer, metric_store.MODEL_VERSION),
+        )
+
+        warm = metric_store.get_issuer_metrics(db, issuer)
+        assert warm["price_policy"]["status"] == "excluded"
+        assert warm["price_policy"]["reason"] == "synthetic_price_stale"
+        assert warm["metrics"]["market_cap"]["value"] is None
+        assert warm["metrics"]["market_cap"]["status"] == "missing"
+        assert warm["metrics"]["pe"]["value"] is None
+        assert warm["metrics"]["pe"]["status"] == "missing"
+
+        stored = db.query_one(
+            "SELECT generation, payload_json FROM metric_snapshot WHERE issuer_id = ? "
+            "AND model_version = ?",
+            (issuer, metric_store.MODEL_VERSION),
+        )
+        assert stored is not None
+        assert revision in stored["generation"], stored
+        assert json.loads(stored["payload_json"])["price_policy"]["status"] == "excluded"
     finally:
         db.close()

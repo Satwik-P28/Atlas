@@ -16,6 +16,10 @@ from typing import Any
 
 from ..core.temporal import parse_date
 
+#: Revision of this price policy. Part of the metric cache generation token so a policy
+#: change invalidates old snapshots without bumping MODEL_VERSION.
+PRICE_POLICY_REVISION = "atlas.price_policy.v1"
+
 #: A synthetic quote may price a fiscal period only when it is close to that period end.
 SYNTHETIC_PRICE_MAX_GAP_DAYS = 90
 SYNTHETIC_DEMO_ISSUER_IDS = frozenset({"ISS-CIK0001900003"})

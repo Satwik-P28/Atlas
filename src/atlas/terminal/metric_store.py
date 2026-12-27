@@ -25,6 +25,7 @@ from typing import Any
 from ..core.temporal import AsOfMode, iso, iso_date, utcnow
 from ..storage.db import Database
 from . import read_models
+from .price_policy import PRICE_POLICY_REVISION
 
 MODEL_VERSION = "atlas.materialized_metrics.v4"
 #: Independent revision of unit/scale semantics stored in snapshot identity and payload.
@@ -55,7 +56,7 @@ def generation(db: Database, issuer_id: str) -> str:
     )
     return (
         f"{row['seq'] if row else 0}|{row['n'] if row else 0}|{filings}|{bars}|"
-        f"{MODEL_VERSION}|{UNIT_SCALE_SEMANTICS_REVISION}"
+        f"{MODEL_VERSION}|{UNIT_SCALE_SEMANTICS_REVISION}|{PRICE_POLICY_REVISION}"
     )
 
 
