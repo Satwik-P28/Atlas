@@ -58,15 +58,16 @@ _PLACEHOLDER_WORDS = (
 )
 _PERIOD_REFERENCE = (
     r"(?:(?:fiscal|forecast|reporting|valuation|as[- ]of)\s+)?"
-    r"(?:period|date|year|quarter|horizon)(?:\s+label)?"
+    r"(?:period|date|year|quarter|horizon|timeframe)(?:\s+label)?"
 )
 _PERIOD_SEPARATOR = (
     r"[\s:=\-–—,]*(?:(?:is|was|are|were|that|which|of)\b[\s:=\-–—,]*)*"
 )
+_AS_OF_SEPARATOR = r"[\s:=\-–—,;./()\[\]?!]*"
 _UNKNOWN_PERIOD_RE = re.compile(
     rf"\b{_PERIOD_REFERENCE}{_PERIOD_SEPARATOR}{_PLACEHOLDER_WORDS}\b"
     rf"|\b{_PLACEHOLDER_WORDS}\s+{_PERIOD_REFERENCE}\b"
-    rf"|\b(?:for|as[- ]of|at)\s+(?:tbd|tba|n/?a|unknown|unspecified)\b"
+    rf"|\b(?:for|as[- ]of|at){_AS_OF_SEPARATOR}{_PLACEHOLDER_WORDS}\b"
     rf"|\b(?:no|without)\s+(?:(?:an?|any)\s+)?(?:explicit\s+|stated\s+|specified\s+)?"
     rf"(?:(?:fiscal|forecast|valuation)\s+)?(?:period|date|year|quarter|as[- ]of\s+date)"
     rf"(?:\s+label)?\b"
@@ -108,7 +109,12 @@ def _period_scope_diagnostics(period: Any, claim_type: str) -> list[dict[str, An
             "detail": f"{claim_type} claim period.{key} is not an explicit ISO date",
             "field": "period",
         }]
-    if not any(_explicit_date(period.get(key)) for key in _TEMPORAL_SCOPE_KEYS):
+    scope_dates = sorted({
+        period.get(key).strip()
+        for key in _TEMPORAL_SCOPE_KEYS
+        if _explicit_date(period.get(key))
+    })
+    if not scope_dates:
         return [{
             "code": "missing_period_label",
             "detail": (
@@ -116,7 +122,24 @@ def _period_scope_diagnostics(period: Any, claim_type: str) -> list[dict[str, An
             ),
             "field": "period",
         }]
+    if len(scope_dates) > 1:
+        return [{
+            "code": "missing_period_label",
+            "detail": (
+                f"{claim_type} claim period keys disagree: {', '.join(scope_dates)}"
+            ),
+            "field": "period",
+        }]
     return []
+
+
+def _effective_scope_date(period: dict[str, Any]) -> str | None:
+    """Return the single accepted scope date, or None when the period is invalid."""
+    for key in _TEMPORAL_SCOPE_KEYS:
+        value = period.get(key)
+        if _explicit_date(value):
+            return value.strip()
+    return None
 
 
 def _temporal_diagnostics(
@@ -152,10 +175,18 @@ def verify_claim(db: Database, claim: dict[str, Any]) -> dict[str, Any]:
     claim_for_impl = claim
     if claim.get("claim_type") in _impl.FACTUAL_TYPES:
         period = claim.get("period")
-        if not isinstance(period, dict) or _period_scope_diagnostics(period, claim["claim_type"]):
+        period_diags = _period_scope_diagnostics(period, claim["claim_type"])
+        if not isinstance(period, dict) or period_diags:
             # Never pass an invalid period into the underlying verifier; it expects a mapping.
             claim_for_impl = dict(claim)
             claim_for_impl["period"] = {}
+        else:
+            effective = _effective_scope_date(period)
+            if effective is not None:
+                # Bind every accepted scope key to the core evidence and statement checks
+                # through the one date field the underlying verifier reads.
+                claim_for_impl = dict(claim)
+                claim_for_impl["period"] = {**period, "end": effective}
     result = _impl.verify_claim(db, claim_for_impl)
     claim_type = result.get("claim_type")
     if claim_type not in _impl.FACTUAL_TYPES:

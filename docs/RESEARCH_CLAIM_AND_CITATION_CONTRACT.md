@@ -75,22 +75,28 @@ Every factual numeric claim (`observed_fact`, `derived_financial_metric`, `model
 including reported, derived, point-in-time, time-series and model-output claims, must carry
 an explicit temporal scope in its structured `period` object. The object must contain at
 least one real ISO calendar date (`YYYY-MM-DD`) in `end`, `as_of`, or `valuation_date`.
-Reported and derived claims use `end` for the fiscal period or `as_of` for an as-of date;
-model outputs use `end` or `valuation_date` for the valuation date. If `start` is present it
-must also be a valid ISO date (a forecast start, when applicable). An absent or non-object
-`period`, a non-date value, or a placeholder value (for example `unknown`, `TBD`, `N/A`, or
-the sentinel dates `0000-00-00`, `1900-01-01`, `9999-12-31`) produces the
-`missing_period_label` diagnostic and prevents `verified`. Only genuinely atemporal
-mathematical constants and structural metadata are exempt.
+All three keys are accepted for every factual type. If more than one is present, they must
+carry the same date; conflicting accepted keys produce `missing_period_label`. The resolved
+date is bound to the claim's evidence period and statement date: observed and derived claims
+are checked against the stored evidence period and the statement's ISO date, while model
+outputs are checked against any ISO date in the statement (model statements need not repeat
+the date). Thus `period.end`, `period.as_of`, and `period.valuation_date` cannot satisfy
+temporal scope with a date that contradicts the evidence or statement. If `start` is present
+it must also be a valid ISO date (a forecast start, when applicable). An absent or
+non-object `period`, a non-date value, a placeholder value (for example `unknown`, `TBD`,
+`N/A`, or the sentinel dates `0000-00-00`, `1900-01-01`, `9999-12-31`), or conflicting
+accepted keys produces the `missing_period_label` diagnostic and prevents `verified`. Only
+genuinely atemporal mathematical constants and structural metadata are exempt.
 
 A structured period field is not enough when the published statement conflicts with it or
 names an unknown or unspecified period. For every factual type, statements such as
 `unspecified period`, `period not specified`, `date unknown`, `as-of date TBD`, `period: N/A`,
-`no explicit period label`, `forecast period unspecified`, `undated` or `TBD` produce
-`missing_period_label` even when the structured period holds a valid date. In addition, a
-non-empty statement for an observed or derived claim must contain an explicit valid ISO date;
-model-output statements do not have to repeat the date, but they must not name an unknown or
-unspecified period.
+`no explicit period label`, `forecast period unspecified`, `timeframe unknown`, `undated` or
+`TBD` produce `missing_period_label` even when the structured period holds a valid date.
+The same applies to punctuated forms after `as of` or `as-of`, such as `as of: unknown`,
+`as of - unspecified`, `as-of; TBD` and `as-of, N/A`. In addition, a non-empty statement for
+an observed or derived claim must contain an explicit valid ISO date; model-output statements
+do not have to repeat the date, but they must not name an unknown or unspecified period.
 
 Diagnostics are never dropped. A claim that fails verification stays in the memo, appears in
 the unresolved-contradictions section, and is counted by the evidence-integrity dimension.

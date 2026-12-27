@@ -620,7 +620,7 @@ def test_temporal_scope_rejects_non_date_and_placeholder_values(db, claim_key, p
 @pytest.mark.parametrize("claim_key", _FACTUAL_CLAIM_KEYS)
 @pytest.mark.parametrize("date_key", ["end", "as_of", "valuation_date"])
 def test_documented_temporal_scope_keys_still_verify(db, claim_key, date_key):
-    """Positive control: the keys documented in the contract satisfy temporal scope."""
+    """Positive control: accepted keys verify when they match evidence and statement dates."""
     _seed(db)
     claim = json.loads(json.dumps(_by_key(_claims(db), claim_key)))
     claim["period"] = {date_key: "2024-03-31"}
@@ -749,3 +749,85 @@ def test_forged_rendered_export_containing_hash_is_not_memo_verified(db, format_
     assert verdict["memo_hash_present"] is True
     assert verdict["memo_hash_verified"] is False
     assert verdict["memo_hash_verifiable"] is False
+
+
+_PUNCTUATED_AS_OF_AND_TIMEFRAME_VARIANTS = (
+    "as of: unknown",
+    "as of - unspecified",
+    "as of, TBD",
+    "as of; N/A",
+    "as of. unknown",
+    "as of (unknown)",
+    "as of: not specified",
+    "as-of: unknown",
+    "as-of - unspecified",
+    "as-of; TBD",
+    "as-of, N/A",
+    "as-of. unknown",
+    "as-of / TBD",
+    "timeframe unknown",
+    "timeframe unspecified",
+    "timeframe: TBD",
+    "unknown timeframe",
+    "timeframe is not specified",
+)
+
+
+@pytest.mark.parametrize("claim_key", _FACTUAL_CLAIM_KEYS)
+@pytest.mark.parametrize("phrase", _PUNCTUATED_AS_OF_AND_TIMEFRAME_VARIANTS)
+def test_punctuated_as_of_and_timeframe_unknown_statements_are_rejected(
+    db, claim_key, phrase,
+):
+    """Regression control: punctuated as-of and timeframe unknowns cannot verify."""
+    _seed(db)
+    claim = json.loads(json.dumps(_by_key(_claims(db), claim_key)))
+    claim["statement"] = f"{claim['statement']} {phrase}"
+    result = claim_contract.verify_claim(db, claim)
+    assert result["verification"]["outcome"] != "verified", (
+        f"statement variant {phrase!r} on {claim_key} still verified: {result['verification']}"
+    )
+    assert any(
+        item["code"] == "missing_period_label"
+        for item in result["verification"]["diagnostics"]
+    ), f"missing_period_label absent for {claim_key}: {result['verification']['diagnostics']}"
+
+
+@pytest.mark.parametrize("claim_key", _FACTUAL_CLAIM_KEYS)
+@pytest.mark.parametrize("date_key", ["as_of", "valuation_date"])
+def test_accepted_period_keys_cannot_contradict_evidence_and_statement_date(
+    db, claim_key, date_key,
+):
+    """Regression control: as_of and valuation_date are bound to evidence and statement dates."""
+    _seed(db)
+    claim = json.loads(json.dumps(_by_key(_claims(db), claim_key)))
+    claim["period"] = {date_key: "2020-01-01"}
+    if claim_key == "dcf.value_per_share":
+        claim["statement"] = f"{claim['statement']} Valuation date 2024-03-31."
+    result = claim_contract.verify_claim(db, claim)
+    assert result["verification"]["outcome"] != "verified", (
+        f"contradictory period.{date_key} on {claim_key} still verified: {result['verification']}"
+    )
+    assert any(
+        "period" in item["code"]
+        for item in result["verification"]["diagnostics"]
+    ), f"period contradiction was not diagnosed: {result['verification']['diagnostics']}"
+
+
+@pytest.mark.parametrize("claim_key", _FACTUAL_CLAIM_KEYS)
+def test_conflicting_accepted_period_keys_are_rejected(db, claim_key):
+    """Regression control: accepted period keys must agree before they satisfy scope."""
+    _seed(db)
+    claim = json.loads(json.dumps(_by_key(_claims(db), claim_key)))
+    claim["period"] = {
+        "end": "2024-03-31",
+        "as_of": "2024-03-31",
+        "valuation_date": "2020-01-01",
+    }
+    result = claim_contract.verify_claim(db, claim)
+    assert result["verification"]["outcome"] != "verified", (
+        f"conflicting period keys on {claim_key} still verified: {result['verification']}"
+    )
+    assert any(
+        item["code"] == "missing_period_label"
+        for item in result["verification"]["diagnostics"]
+    ), f"missing_period_label absent for {claim_key}: {result['verification']['diagnostics']}"
