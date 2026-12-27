@@ -230,7 +230,7 @@ def test_malformed_tables_parse_deterministically(rows, markup):
 
 def test_rowspan_cannot_displace_every_canonical_data_row():
     """Regression: the seed-24 shape used to leave the generated table with zero body cells."""
-    rows = _with_anchor([["Year", "", "2"]])
+    rows = _with_anchor([[("Year", "", "2"), ("2022", "  2  ", "  2  ")]])
     table = parse_tables(_render_table(rows, "well_formed"))[0]
     cells = extract_cells(_table_payload(table), document=_DOCUMENT)
     assert cells, "the generator must keep at least one body cell"
