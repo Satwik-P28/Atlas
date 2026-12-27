@@ -171,6 +171,16 @@ def test_demo_defaults_to_its_own_database(tmp_path, monkeypatch, capsys):
     assert (tmp_path / "var" / "demo" / "atlas-demo.db").is_file()
 
 
+def test_demo_missing_fixtures_names_the_fixtures_option(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    missing = tmp_path / "missing-fixtures"
+    code = main(["demo", "--db-path", str(tmp_path / "demo.db"), "--fixtures", str(missing)])
+    captured = capsys.readouterr()
+    assert code == 2
+    assert "fixture directory does not exist" in captured.err
+    assert "--fixtures" in captured.err
+
+
 # --------------------------------------------------------------------------- #
 # --db-path must select the database for serve and mcp
 # --------------------------------------------------------------------------- #
