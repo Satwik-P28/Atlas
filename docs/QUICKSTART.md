@@ -2,6 +2,12 @@
 
 Try Atlas locally without an AI API key, paid market data, Node.js or a database server.
 
+> **Experimental beta.** This quickstart targets `v0.3.0-beta.2` (`0.3.0b2`). The beta.2 package is
+> not published yet; `0.3.0b1` is the latest published package until the next release is built and
+> certified. The demo includes clearly labelled **synthetic** data, and a verified certificate
+> proves internal consistency and source identity, not economic correctness. See
+> [known limitations](KNOWN_LIMITATIONS.md).
+
 ## 1. Install Python 3.12 or newer
 
 Check your version with `python --version`. On Windows, use `py -3.12` instead of `python` to create the environment if necessary.
@@ -11,14 +17,14 @@ Check your version with `python --version`. On Windows, use `py -3.12` instead o
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install "atlas-quant[terminal]==0.3.0b1"
+python -m pip install "atlas-quant[terminal]==0.3.0b2"
 ```
 
 **Windows PowerShell**
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install "atlas-quant[terminal]==0.3.0b1"
+.\.venv\Scripts\python.exe -m pip install "atlas-quant[terminal]==0.3.0b2"
 .\.venv\Scripts\Activate.ps1
 ```
 

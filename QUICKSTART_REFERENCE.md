@@ -1,7 +1,10 @@
 # Quickstart
 
-Atlas v0.3.0-beta.1 (`0.3.0b1`). Python 3.12+ on Linux, macOS or Windows. No Node, no database
-server, no paid data provider and no API key are required for the local workflows.
+Atlas v0.3.0-beta.2 (`0.3.0b2`), an experimental beta. Python 3.12+ on Linux, macOS or Windows. No
+Node, no database server, no paid data provider and no API key are required for the local
+workflows. The beta.2 package is not published yet; `0.3.0b1` is the latest published package. The
+demo includes synthetic data, and verification proves internal consistency and source identity, not
+economic correctness.
 
 ## 1. Install
 
@@ -11,13 +14,13 @@ From PyPI (recommended):
 python -m venv .venv
 . .venv/bin/activate            # Windows: .venv\Scripts\activate
 python -m pip install --upgrade pip
-pip install "atlas-quant[terminal]==0.3.0b1"
+pip install "atlas-quant[terminal]==0.3.0b2"
 ```
 
 Or install the wheel attached to the release, after verifying `SHA256SUMS`:
 
 ```bash
-pip install "atlas_quant-0.3.0b1-py3-none-any.whl[terminal]"
+pip install "atlas_quant-0.3.0b2-py3-none-any.whl[terminal]"
 ```
 
 From a source checkout:

@@ -74,7 +74,7 @@ subcommand form takes `--db-path`.) Protocol versions
 into a fresh virtual environment and speaks JSON-RPC over stdio to `atlas mcp`. Recorded in
 `artifacts/phase11_1/mcp_standalone.json`. What it established:
 
-- protocol `2024-11-05`, `serverInfo` `atlas` `0.3.0b1`, **17 tools** discovered via `tools/list`;
+- protocol `2024-11-05`, `serverInfo` `atlas` `0.3.0b2` (recorded at beta.1 as `0.3.0b1`; recertification pending the beta.2 build), **17 tools** discovered via `tools/list`;
 - `run_supported_model` compiled and executed a margin model, returning `margin = 0.3864851441759911`
   with its run id and persisted outputs;
 - `save_research_object` without `--allow-mutations` was refused with

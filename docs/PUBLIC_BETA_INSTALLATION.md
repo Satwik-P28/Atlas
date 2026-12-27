@@ -1,13 +1,16 @@
 # Installing a release build
 
-This page covers the released artifacts. For a source checkout see [QUICKSTART.md](QUICKSTART.md).
+This page covers the release artifacts. For a source checkout see [QUICKSTART.md](QUICKSTART.md).
+
+> **Target release `v0.3.0-beta.2` (`0.3.0b2`) is not published yet.** `v0.3.0-beta.1` /
+> `0.3.0b1` is the latest published release until the next artifacts are built and certified.
 
 ## From the release page
 
 Download the wheel, the source distribution and `SHA256SUMS`, then verify before installing:
 
 ```bash
-pip install "atlas-quant[terminal]==0.3.0b1"     # PyPI
+pip install "atlas-quant[terminal]==0.3.0b2"     # PyPI (target release; use 0.3.0b1 for the latest published)
 
 atlas --db var/atlas.db init
 atlas --db var/atlas.db doctor
@@ -17,7 +20,7 @@ atlas serve --db-path var/atlas.db --port 8000
 
 From the release page instead, download the wheel, the source distribution and `SHA256SUMS`, verify
 with `sha256sum -c SHA256SUMS` (macOS: `shasum -a 256 -c SHA256SUMS`), then
-`pip install "atlas_quant-0.3.0b1-py3-none-any.whl[terminal]"` and run the same commands.
+`pip install "atlas_quant-0.3.0b2-py3-none-any.whl[terminal]"` and run the same commands.
 
 The `terminal` extra installs the local HTTP API and static hosting. The `open-data` extra adds
 DuckDB, PyArrow and Zstandard for the dataset engine and columnar projection; `columnar` adds only
