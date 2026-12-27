@@ -191,8 +191,11 @@ def query_columnar_evidence(context: ToolContext, arguments: dict[str, Any]) -> 
         "concepts": statement["concepts"],
         "evidence": statement["evidence"],
         "contradictions": statement["contradictions"],
+        "supersessions": statement.get("supersessions", []),
         "availability": availability,
         "selection_policy": statement["selection_policy"],
+        "implementation": statement.get("implementation", "columnar"),
+        "parity_policy": statement.get("parity_policy"),
         "scope": statement["scope"],
         "notes": [
             "historical reads exclude observations whose public availability is unknown or "
@@ -252,6 +255,8 @@ def get_company_financials(context: ToolContext, arguments: dict[str, Any]) -> d
     return _bound({
         "schema": f"{SCHEMA_PREFIX}.company_financials.v1",
         "statement": payload,
+        "contradictions": payload.get("contradictions", []),
+        "supersessions": payload.get("supersessions", []),
         "provenance": {
             "policy": "each cell carries an evidence_id, availability time and precision; "
                       "excluded_unknown_availability counts facts Atlas refused to place",

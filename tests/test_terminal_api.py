@@ -155,7 +155,7 @@ def test_health_and_contract(terminal):
     assert health["schema_version"] == LATEST_VERSION
     assert health["issuers"] == 1
     contract = client.get("/api/schema").json()
-    assert contract["selection_policy"] == "atlas.select.point_in_time.v2"
+    assert contract["selection_policy"] == "atlas.select.point_in_time.v3"
     assert contract["terminal_schema"] == "atlas.terminal.v1"
 
 
@@ -205,7 +205,7 @@ def test_statements_carry_evidence_ids(terminal):
     assert revenue["cells"][0]["value"] == "391035000000"
     assert revenue["cells"][0]["evidence_id"].startswith("EV-")
     assert data["completeness"] == "complete_for_query"
-    assert data["policy"] == "atlas.select.point_in_time.v2"
+    assert data["policy"] == "atlas.select.point_in_time.v3"
 
     balance = client.get(f"/api/companies/{ISSUER}/statements?statement=balance&period=FY").json()
     assert any(row["concept"] == "assets" for row in balance["rows"])
@@ -312,7 +312,7 @@ def test_xray_returns_provenance(terminal):
     assert data["record"]["accession_number"]
     assert data["source"]["source_id"] == "sec-edgar"
     assert isinstance(data["narrative"], list) and data["narrative"]
-    assert data["terminal"]["policy"] == "atlas.select.point_in_time.v2"
+    assert data["terminal"]["policy"] == "atlas.select.point_in_time.v3"
 
 
 def test_filings_and_events(terminal):

@@ -12,7 +12,9 @@ response rather than from a template.
 ## The demonstration
 
 Two filings report the same quarter. The original `10-Q` says 100,000,000 USD; a later `10-Q/A`
-says 92,000,000 USD.
+says 92,000,000 USD. The later record carries an **explicit target link** (`supersedes`) to the
+original assertion, so the revision is evidenced rather than inferred from chronology or the `/A`
+suffix.
 
 ```console
 $ atlas --db demo.db --json asof --cik 0009999901 --date 2024-06-03 --concept revenue
@@ -39,9 +41,16 @@ value=92000000 unit=USD
 
 **Nothing was overwritten.** Both rows describe `2024-01-01..2024-03-31`. The difference is when each
 became knowable: the original at `2024-05-01T16:05:12Z`, the amendment at `2024-08-14T16:02:00Z`.
-The amendment is recorded as revision 2 of the lineage and names the fact it superseded
-(`EV-fe5ae56918bc572c901f67f9`); the original keeps its own identifier forever, so a citation made in
-June still resolves in September.
+The amendment is recorded as revision 2 of the lineage and names the fact it superseded through the
+explicit target link (`EV-fe5ae56918bc572c901f67f9`); the original keeps its own identifier forever,
+so a citation made in June still resolves in September. Under selection policy
+`atlas.select.point_in_time.v3`, the result also exposes the applied edge in `supersessions` and
+both values in `superseded_assertions`.
+
+**Without that explicit link the later filing would not supersede.** A `10-Q/A` with a different
+value and no recorded target link is filing-level evidence only. Selection would report
+`reason_code="conflicting"` with `conflict_kind="unresolved_revision"`, list both candidates with
+their accessions and dates, and return no selected value.
 
 **Availability is explicit and separate from the period.** `availability_time` is a first-class field,
 not a filter applied at query time by convention. `availability_basis=synthetic.demo` says how that
@@ -55,8 +64,10 @@ knowable yet" — which is exactly the difference between an empty result and a 
 
 **`revision_kind` and `revision_count` are part of the answer.** `original`, revision 1, then
 `restatement`, revision 2, plus a `multiple_versions` quality flag on the later row. A consumer that
-wants "as originally reported" asks for the earlier instant; a consumer that wants "as restated"
-asks for the later one. Neither request has to know the accession number in advance.
+wants "as originally reported" asks for the earlier instant; a consumer that wants the evidenced
+revision asks for the later one and can inspect both values through `superseded_assertions` and
+`supersessions`. Neither request has to know the accession number in advance, and a claim of
+supersession without an explicit target link is refused rather than guessed.
 
 ## Running it
 
@@ -104,5 +115,7 @@ timestamp; a bare date means midnight UTC. The same selection is available progr
   `availability_is_estimated` where modelled.
 - It does not prove the restatement is the economically correct reading. It proves that Atlas keeps
   both records addressable and reports which one it returned.
+- It does not prove that a form `/A` alone establishes a restatement: the fixture's explicit target
+  link is what supports the supersession, and an unlinked `/A` disagreement is a conflict.
 - Two filings and one concept are not a restatement corpus. Chains longer than two, reclassifications
   without an amendment, and same-day amendments are not exercised by this example.

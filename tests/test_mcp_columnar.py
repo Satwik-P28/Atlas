@@ -57,10 +57,21 @@ def test_columnar_search_and_point_in_time_evidence(tmp_path: Path) -> None:
 
     payload = TOOLS["query_columnar_evidence"].handler(
         context, {"cik": "2", "as_of": "2025-01-01T00:00:00Z"})
-    assert payload["concepts"]["revenue"] == "1800"
+    # Beta's unlinked 10-K/A conflicts with its original value; no numeric revenue is
+    # returned, and both candidates are exposed.
+    assert "revenue" not in payload["concepts"]
+    assert payload["contradictions"]
+    contradiction = payload["contradictions"][0]
+    assert contradiction["reason_code"] == "conflicting"
+    assert contradiction["conflict_kind"] == "unresolved_revision"
+    assert contradiction["selected"] is None
+    assert set(contradiction["values"]) == {"1800", "2000"}
+    assert len(contradiction["candidates"]) == 2
     assert payload["availability"]["excluded_from_history"] == 0
     assert payload["scope"] == "consolidated"
-    assert payload["selection_policy"] == "kernel_parity_v1"
+    assert payload["selection_policy"] == "atlas.select.point_in_time.v3"
+    assert payload["implementation"] == "columnar"
+    assert payload["parity_policy"] == "kernel_parity_v1"
 
 
 def test_columnar_screen_refuses_a_mixed_currency_ranking(tmp_path: Path) -> None:

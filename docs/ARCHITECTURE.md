@@ -146,18 +146,23 @@ record = EvidenceRecord.build(...)          # validates units, period, value, av
 content_hash = sha256(identity tuple)       # idempotency key
 if content_hash exists          -> DUPLICATE (no write)
 if evidence_id exists w/ diff hash -> StorageError (identity collision: a real defect)
-prior = same (entity, concept, unit, period, tier)
-for each prior with availability <= new.availability:
-    if value differs -> SUPERSEDED link (+ reason)
+prior = same lineage key (entity, record_kind, concept, unit, period, tier)
+if revision kind is amendment/restatement/correction and provenance supports it:
+    resolve explicit target link: record.supersedes and/or filing.amends_accession
+    if exactly one predecessor resolves and both availabilities known, new >= old:
+        insert one SUPERSESSION edge old -> new (+ allowed reason)
+    if both link fields disagree: no edge, record ingestion issue
 insert record (ingest_seq = max+1); insert supersession edges
 ```
 
 Key semantics:
 
-* **A changed value supersedes. A re-assertion of the same value does not.** Later
-  filings routinely repeat prior-year comparatives. Marking those "superseded" would
-  misrepresent the source history and inflate revision counts; instead both records are
-  retained and selection reports the earliest evidence of the unchanged value.
+* **Only an explicit evidenced revision supersedes.** Value change, chronology, a
+  different accession, or a form `/A` suffix alone never creates an edge. Form `/A` is
+  filing-level evidence only; a target link is required.
+* **A re-assertion of the same value does not supersede.** Later filings routinely repeat
+  prior-year comparatives. Both records are retained and selection reports the earliest
+  evidence of the unchanged value.
 * **Unknown availability can never supersede** a dated record, because it may be older
   than what Atlas holds.
 * **Basis tier** keeps authority separate: a direct source observation (tier 0) always
@@ -169,7 +174,7 @@ Validation of the graph is part of `atlas validate` (dangling edges, cycles).
 
 ## 4. Point-in-time selection policy
 
-Policy id: `atlas.select.point_in_time.v2`, attached to every result so a future policy
+Policy id: `atlas.select.point_in_time.v3`, attached to every result so a future policy
 change is visible rather than silently rewriting historical answers.
 
 Two implementations exist — Python grouping (`EvidenceKernel`) and SQL window functions
@@ -187,16 +192,20 @@ For a query `(entity, as_of, mode)`:
    counted twice.
 3. Group by `(concept, period_start, period_end, unit)`.
 4. Within a group, keep the lowest basis tier present (source beats derived).
-5. Rank by `(mode column DESC, quality ASC, ingest_seq DESC, evidence_id ASC)`; the first
-   record is the current version. The ordering is stated and tested rather than implicit.
-6. If several records share that instant with **different** values, report a
-   contradiction (values, evidence ids and the selected id) and adjudicate by revision
-   chain tip, then quality, then latest ingestion. Quality alone could otherwise discard a
-   correction that arrived with the same acceptance timestamp as the original.
-7. If the value is unchanged across versions, return the **earliest** evidence of that
-   value, so provenance points at the document that first established it.
-8. Report `excluded_not_yet_available`, `excluded_unknown_availability`, completeness
-   and contradictions alongside the facts.
+5. Apply only valid evidenced supersession edges (explicit target link, supported
+   revision kind, known availability, revision not earlier than target). Compute current
+   tips as eligible records not validly superseded.
+6. If tips assert **different** values, report a conflict with
+   `reason_code="conflicting"`, `conflict_kind` (`same_filing` >
+   `unresolved_revision` > `cross_filing` > `same_instant`), both candidates with full
+   provenance, and `selected=null`. Quality, ingestion order and chronology never choose
+   a winner. Downstream statements/metrics return typed missing entries for conflicted
+   concepts and dependent metrics.
+7. If all tips assert the same value, return the **earliest** evidence of that value, so
+   provenance points at the document that first established it. For a valid evidenced
+   revision the selected fact carries `superseded_versions` and `superseded_assertions`.
+8. Report `excluded_not_yet_available`, `excluded_unknown_availability`, completeness,
+   contradictions and `supersessions` alongside the facts.
 
 `completeness` is deliberately explicit:
 
