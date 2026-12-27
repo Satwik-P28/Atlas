@@ -76,3 +76,13 @@ The Apache-2.0 grant does not extend to third-party data. In particular:
   redistributed. See [docs/DATA_RIGHTS_AND_DISTRIBUTION.md](docs/DATA_RIGHTS_AND_DISTRIBUTION.md).
 
 Per-source rights are inventoried in [docs/DATA_RIGHTS_INVENTORY.json](docs/DATA_RIGHTS_INVENTORY.json).
+
+## Landing page fonts
+
+The static site in `docs/launch/` serves two fonts, both under the SIL Open Font License 1.1. They are
+not part of the wheel. Licence texts sit beside the font files.
+
+| Font | Licence text |
+| --- | --- |
+| Besley | [docs/launch/fonts/OFL-besley.txt](docs/launch/fonts/OFL-besley.txt) |
+| Public Sans | [docs/launch/fonts/OFL-public-sans.txt](docs/launch/fonts/OFL-public-sans.txt) |
