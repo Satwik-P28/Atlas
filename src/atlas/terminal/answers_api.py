@@ -173,7 +173,10 @@ def register_answer_routes(app: Any, get_db: Callable[..., Any]) -> None:
             "row_label": binding.row_label, "column_label": binding.column_label,
             "statement_title": binding.statement_title,
             "statement_family": binding.statement_family,
-            "entity_scope": binding.entity_scope, "period": binding.period,
+            "entity_scope": binding.entity_scope,
+            "title_source": getattr(binding, "title_source", None),
+            "validated": bool(getattr(binding, "evidence_validated", False)),
+            "period": binding.period,
             "currency": binding.currency, "scale": binding.scale, "raw": binding.raw,
             "value": binding.value, "source_table_sha256": binding.source_table_sha256,
             "rights": binding.rights, "rationale": binding.rationale,
@@ -227,6 +230,13 @@ def register_answer_routes(app: Any, get_db: Callable[..., Any]) -> None:
         resolver = ConceptResolver(engine)
         resolution = resolver.resolve(body.issuer_id, body.concept, body.period,
                                       resolved["question"]["as_of"], context=body.scope)
+        if resolution.status != "resolved" or resolution.cell is None:
+            raise HTTPException(status_code=422, detail={
+                "code": "answer_refused",
+                "message": "Atlas could not resolve the concept to exactly one verified cell",
+                "context": {"reason": resolution.reason or resolution.status,
+                            "candidates": resolution.candidates[:5]},
+            })
         binding = bind(resolution, body.issuer_id, body.concept)
         if binding is None:  # pragma: no cover - _resolve already required a resolution
             raise HTTPException(status_code=422, detail={"code": "binding_failed",
