@@ -1,8 +1,8 @@
 cff-version: 1.2.0
 message: "If you use Atlas in research, cite this release. Apache-2.0 licenses Atlas-authored software; it does not license third-party data or dependencies."
 title: "Atlas: The Evidence-First Financial Research Operating System"
-version: "0.3.0-beta.1"
-date-released: "2026-11-26"
+version: "0.3.0-beta.2"
+date-released: "2026-12-27"
 license: Apache-2.0
 url: "https://github.com/Satwik-P28/Atlas"
 repository-code: "https://github.com/Satwik-P28/Atlas"
@@ -26,7 +26,7 @@ authors:
 preferred-citation:
   type: software
   title: "Atlas: The Evidence-First Financial Research Operating System"
-  version: "0.2.0-beta.1"
+  version: "0.3.0-beta.2"
   year: 2026
   license: Apache-2.0
   url: "https://github.com/Satwik-P28/Atlas"

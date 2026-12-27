@@ -10,7 +10,20 @@ name = "atlas-quant"
 # ends up reporting one version and shipping another.
 dynamic = ["version"]
 description = "Atlas: The Evidence-First Financial Research Operating System"
+readme = "README.md"
 requires-python = ">=3.12"
+keywords = ["finance", "sec-edgar", "evidence", "reproducibility", "point-in-time", "mcp"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Financial and Insurance Industry",
+  "Intended Audience :: Science/Research",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3 :: Only",
+  "Topic :: Office/Business :: Financial :: Investment",
+  "Topic :: Scientific/Engineering",
+]
 # Apache-2.0 covers Atlas-authored code, documentation and project-authored synthetic fixtures.
 # It does not relicense third-party data or dependencies; NOTICE and THIRD_PARTY_NOTICES.md state
 # the boundary, and both ship inside the wheel's dist-info.
@@ -34,7 +47,7 @@ dependencies = ["numpy>=2.5,<3", "tzdata>=2024.1"]
 Homepage = "https://github.com/Satwik-P28/Atlas"
 Repository = "https://github.com/Satwik-P28/Atlas"
 Documentation = "https://github.com/Satwik-P28/Atlas/blob/main/docs/QUICKSTART.md"
-Changelog = "https://github.com/Satwik-P28/Atlas/blob/main/RELEASE_NOTES.md"
+Changelog = "https://github.com/Satwik-P28/Atlas/blob/main/CHANGELOG.md"
 Issues = "https://github.com/Satwik-P28/Atlas/issues"
 Security = "https://github.com/Satwik-P28/Atlas/blob/main/SECURITY.md"
 
