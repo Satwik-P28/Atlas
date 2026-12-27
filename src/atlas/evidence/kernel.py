@@ -330,11 +330,20 @@ class EvidenceKernel:
         # Section 3.2 condition 5: a record whose target link does not match a stored
         # record creates no edge, records an ingestion issue, and lets the normal
         # conflict rule apply. The record stays stored. A dangling record.supersedes
-        # value cannot satisfy the foreign key, so store it as NULL after the issue is
-        # recorded; the unresolvable link is not a real provenance edge.
+        # value cannot satisfy the foreign key, so store it as NULL and always record
+        # the ingestion issue; paths that skip _resolve_revision (revision_kind not a
+        # revision, or supersede=False) have not recorded it yet.
         if record.supersedes and self.db.query_one(
             "SELECT evidence_id FROM evidence WHERE evidence_id = ?", (record.supersedes,)
         ) is None:
+            if not any(issue["code"] == "supersession_target_not_found" for issue in issues):
+                issues.append(
+                    self._record_ingestion_issue(
+                        record,
+                        "supersession_target_not_found",
+                        f"record.supersedes={record.supersedes} does not resolve inside this lineage",
+                    )
+                )
             row = list(row)
             row[COLUMNS.index("supersedes")] = None
             row = tuple(row)
