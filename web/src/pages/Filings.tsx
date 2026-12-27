@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { api, type KnowledgeClaim, type KnowledgeSearch, type KnowledgeUnit } from '../api'
 import { Badge, ErrorState, Loading, SectionHeader } from '../components/ui'
 import { fmtDate } from '../format'
@@ -7,8 +8,11 @@ import { useAsync } from '../state'
 /** Standard-mode document research: ask a question, read the passages that were
  * publicly available at the cutoff, open the exact span, and check a claim. */
 export default function Filings() {
+  const [params] = useSearchParams()
+  const linkedIssuer = params.get('issuer')
+  const linkedUnitId = params.get('unit')
   const companies = useAsync(() => api.companies(), [])
-  const [issuer, setIssuer] = useState('')
+  const [issuer, setIssuer] = useState(linkedIssuer ?? '')
   const [query, setQuery] = useState('customer concentration risk')
   const [cutoff, setCutoff] = useState('')
   const [search, setSearch] = useState<KnowledgeSearch | null>(null)
@@ -16,6 +20,30 @@ export default function Filings() {
   const [claim, setClaim] = useState<KnowledgeClaim | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [linkedUnit, setLinkedUnit] = useState<KnowledgeUnit | null>(null)
+
+  useEffect(() => {
+    if (linkedIssuer) setIssuer(linkedIssuer)
+  }, [linkedIssuer])
+
+  useEffect(() => {
+    if (!linkedUnitId) {
+      setLinkedUnit(null)
+      return
+    }
+    let cancelled = false
+    api
+      .knowledgeUnit(linkedUnitId)
+      .then((payload) => {
+        if (!cancelled) setLinkedUnit(payload)
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : 'Passage could not be opened')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [linkedUnitId])
 
   useEffect(() => {
     if (!issuer && companies.data?.items?.length) setIssuer(companies.data.items[0].issuer_id)
@@ -28,14 +56,14 @@ export default function Filings() {
     setClaim(null)
     setUnit(null)
     try {
-      setSearch(
-        await api.knowledgeSearch({
-          query,
-          issuer_id: issuer,
-          cutoff: cutoff ? `${cutoff}T23:59:59Z` : undefined,
-          limit: 8,
-        }),
-      )
+      const request = {
+        query,
+        issuer_id: issuer,
+        cutoff: cutoff ? `${cutoff}T23:59:59Z` : undefined,
+        limit: 8,
+        support_policy: 'strict',
+      } as Parameters<typeof api.knowledgeSearch>[0] & { support_policy: string }
+      setSearch(await api.knowledgeSearch(request))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Retrieval failed')
     } finally {
@@ -108,6 +136,23 @@ export default function Filings() {
         </div>
       </div>
       {error && <div className="banner banner-warn">{error}</div>}
+
+      {linkedUnit && (
+        <div className="card" data-testid="linked-passage">
+          <SectionHeader
+            eyebrow="Source passage"
+            title={`${linkedUnit.form_type} · ${linkedUnit.section_path}`}
+            detail={`${linkedUnit.accession} · available ${fmtDate(linkedUnit.availability_time)} · chars ${linkedUnit.char_start}–${linkedUnit.char_end}`}
+          />
+          <p className="passage-text">{linkedUnit.body}</p>
+          <div className="small muted">
+            Exact span {linkedUnit.char_start}–{linkedUnit.char_end} in {linkedUnit.accession} ·{' '}
+            <a href={linkedUnit.resolve_original} target="_blank" rel="noreferrer">
+              open the original filing
+            </a>
+          </div>
+        </div>
+      )}
 
       {search && (
         <div className="card">
