@@ -4,6 +4,11 @@ Three independent things can be checked without trusting the interface, the auth
 document: the downloaded files, the reproduction of a research answer, and the integrity of an
 exported certificate. Every command below runs offline except where it says otherwise.
 
+> **Target release `v0.3.0-beta.2` (`0.3.0b2`) is not published yet.** The certified hashes and
+> artifact checks below are the published `v0.3.0-beta.1` record; beta.2 hashes are recorded only
+> after the final candidate is rebuilt and certified. Nothing here is a signature or proof of
+> economic accuracy.
+
 ## 1. The downloaded files
 
 ```bash
@@ -40,7 +45,7 @@ three `License-File:` lines.
 
 ```bash
 python -m venv .venv && . .venv/bin/activate
-pip install "atlas-quant[terminal]==0.3.0b1"     # or the release wheel, after sha256sum -c
+pip install "atlas-quant[terminal]==0.3.0b2"     # target release; use 0.3.0b1 for the latest published
 atlas --db var/atlas.db init && atlas --db var/atlas.db doctor
 atlas demo --db-path var/demo.db        # offline, exit 0
 atlas serve --db-path var/atlas.db --port 8000 &

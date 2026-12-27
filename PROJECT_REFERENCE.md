@@ -8,10 +8,12 @@ independent check of that computation — or it refuses with a reason you can ac
 
 Most financial tools give you a number. Atlas gives you a number you can challenge.
 
-> Release: **v0.3.0-beta.1** (`0.3.0b1`), Apache-2.0, an experimental public preview and a
-> prerelease. This is a research system, not an investment product. It does not claim institutional
-> accuracy, broad market coverage, terminal parity with commercial vendors, or hallucination-free
-> answers, and no independent human evaluation or financial QA validation has been performed. Read
+> Release: **v0.3.0-beta.2** (`0.3.0b2`), an experimental beta and a prerelease **in preparation —
+> not built, tagged or published yet**. Apache-2.0. `v0.3.0-beta.1` (`0.3.0b1`) is the latest
+> published release. This is a research system, not an investment product. It does not claim
+> institutional accuracy, broad market coverage, terminal parity with commercial vendors, or
+> hallucination-free answers, and no independent human evaluation or financial QA validation has
+> been performed. The demo includes synthetic data. Read
 > [known limitations](docs/KNOWN_LIMITATIONS.md) before using it for anything that matters.
 
 [![licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue.svg)](LICENSE)
@@ -110,16 +112,17 @@ Captured from the released build on Chromium at 1440×900; the same pages at 390
 
 ## Release status and launch materials
 
-- **Published.** v0.3.0-beta.1 is a GitHub prerelease and `atlas-quant` `0.3.0b1` is published on
-  PyPI through trusted publishing. The wheel and sdist attached to the release are the certified
-  bytes: two independent builds from the release candidate commit were byte-identical, and the
-  release workflow re-verifies their SHA-256 before uploading. The published wheel is
+- **Target release in preparation.** v0.3.0-beta.2 (`0.3.0b2`) is prepared on a branch only and
+  is **not built, certified, tagged or published yet**. The final artifacts are built after
+  correctness PRs #88 and #110 merge.
+- **Latest published.** v0.3.0-beta.1 is a GitHub prerelease and `atlas-quant` `0.3.0b1` is
+  published on PyPI through trusted publishing. The wheel and sdist attached to that release are
+  the certified bytes: the published wheel is
   `d2c9a3bbf71a0cf22557b3e8aa6d856a76751320db191034531bc4aed1bf0ba7` (1,598,747 bytes) and the
   sdist is `fba3f73cdbff5d1d05c4191258dfc7727d00f5e42a7253dd03bc838814a88d69` (1,730,093 bytes);
   PyPI serves those same two hashes. Gate-by-gate evidence is in
   [`docs/RELEASE_GATES.json`](docs/RELEASE_GATES.json) and
-  [`docs/RELEASE_READINESS.md`](docs/RELEASE_READINESS.md); the historical beta.2 records are
-  preserved under versioned filenames.
+  [`docs/RELEASE_READINESS.md`](docs/RELEASE_READINESS.md).
 - **Install guide:** [`docs/QUICKSTART.md`](docs/QUICKSTART.md) · **verify a release**:
   [`docs/RELEASE_VERIFICATION.md`](docs/RELEASE_VERIFICATION.md) · **landing page** (static, no
   server, published through GitHub Pages by `.github/workflows/pages.yml`):
@@ -137,29 +140,29 @@ Captured from the released build on Chromium at 1440×900; the same pages at 390
 
 Requires Python 3.12+. No Node, no database server, no paid data provider, no API key.
 
-Published on PyPI as [`atlas-quant` 0.3.0b1](https://pypi.org/project/atlas-quant/0.3.0b1/).
+Target package: `atlas-quant` `0.3.0b2` (not published yet). Latest published package:
+[`atlas-quant` 0.3.0b1](https://pypi.org/project/atlas-quant/0.3.0b1/).
 
 ```bash
-python -m venv .venv
-. .venv/bin/activate            # Windows: .venv\Scripts\activate
-pip install "atlas-quant[terminal]==0.3.0b1"
-
-atlas --db var/atlas.db init          # create and migrate the database
-atlas --db var/atlas.db doctor        # schema, integrity and foreign-key checks
-atlas demo --db-path var/demo.db      # offline end-to-end demonstration
-atlas serve --db-path var/atlas.db --port 8000
+python -m pip install "atlas-quant[terminal]==0.3.0b2"
+atlas demo --db-path var/demo.db
+atlas serve --db-path var/demo.db
 ```
+
+Run these inside a Python 3.12+ virtual environment. For a database lifecycle check,
+`atlas --db var/atlas.db init` and `atlas --db var/atlas.db doctor` are available.
 
 `--db` is a global option and must come **before** the subcommand (`atlas --db PATH init`);
 `atlas init --db PATH` is rejected. `demo` and `serve` also accept `--db-path`, which overrides the
 global value. To install from the release assets instead of PyPI, download the wheel and
 `SHA256SUMS` from the release page and verify them first
 (`sha256sum -c SHA256SUMS`; macOS: `shasum -a 256 -c SHA256SUMS`), then
-`pip install "atlas_quant-0.3.0b1-py3-none-any.whl[terminal]"`.
+`pip install "atlas_quant-0.3.0b2-py3-none-any.whl[terminal]"` (after the beta.2 assets are built
+and attached).
 
 The open-data and columnar commands need their own extras:
-`pip install "atlas-quant[open-data]==0.3.0b1"` (DuckDB, PyArrow and Zstandard) or
-`pip install "atlas-quant[columnar]==0.3.0b1"` (PyArrow only). The MCP server is part of the base
+`pip install "atlas-quant[open-data]==0.3.0b2"` (DuckDB, PyArrow and Zstandard) or
+`pip install "atlas-quant[columnar]==0.3.0b2"` (PyArrow only). The MCP server is part of the base
 install and needs no extra.
 
 Then open <http://127.0.0.1:8000>. The wheel bundles the built terminal and the small demonstration
