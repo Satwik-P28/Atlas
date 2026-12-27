@@ -326,6 +326,16 @@ def test_the_published_memo_hash_is_recomputable_from_a_real_build(phase9):
     )
 
 
+def test_a_memo_hash_ignores_the_derived_memo_id(db):
+    """Control for attack 5c: the derived memo id must not change the hash."""
+    _seed(db)
+    memo = _memo(db)
+    baseline = memo_hash(memo)
+    memo["memo_id"] = f"RMO-{baseline[:16]}"
+    memo["manifest"]["memo_id"] = memo["memo_id"]
+    assert memo_hash(memo) == baseline
+
+
 # --------------------------------------------------------------- characterisation tests
 def test_export_verification_reports_byte_consistency_for_an_untouched_export(db):
     """Characterisation, not a contract.

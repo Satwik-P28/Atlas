@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from decimal import Decimal, InvalidOperation
 from typing import Any, Iterable
 
@@ -49,6 +50,8 @@ NON_FACTUAL_OUTCOME = "not_applicable"
 
 RELATIVE_TOLERANCE = Decimal("1e-9")
 REDISTRIBUTABLE = frozenset({"public_domain", "project_authored", "permitted"})
+_STATEMENT_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+_STATEMENT_NUMBER = re.compile(r"-?\d[\d,]*(?:\.\d+)?")
 
 FACT_KEYS = (
     "revenue",
@@ -543,13 +546,20 @@ def _verify_inputs(db: Database, inputs: list[dict[str, Any]], issuer_id: str,
                 continue
             stored = _dec(row["value_numeric"])
             if stored is not None and expected is not None and stored == expected:
-                matched = True
                 if period_end and row.get("period_end") and row["period_end"] != period_end:
                     checks.append({
                         "name": f"input {entry['key']} period",
                         "passed": False,
                         "detail": f"stored period {row['period_end']} differs from {period_end}",
                     })
+                    diagnostics.append({
+                        "code": "period_mismatch",
+                        "detail": f"input `{entry['key']}` cites evidence {evidence_id} for period "
+                                  f"{row['period_end']}, not {period_end}",
+                        "evidence_id": evidence_id,
+                    })
+                    continue
+                matched = True
         checks.append({
             "name": f"input {entry['key']} resolves to stored evidence",
             "passed": matched,
@@ -665,6 +675,26 @@ def verify_claim(db: Database, claim: dict[str, Any]) -> dict[str, Any]:
                 })
                 continue
             matched_value = True
+        statement = str(claim.get("statement") or "")
+        statement_numbers = [
+            parsed for token in _STATEMENT_NUMBER.findall(_STATEMENT_DATE.sub(" ", statement))
+            if (parsed := _dec(token.replace(",", ""))) is not None
+        ]
+        statement_consistent = (
+            value is not None
+            and statement_numbers == [value]
+            and (not claim.get("unit") or str(claim["unit"]) in statement)
+        )
+        checks.append({
+            "name": "statement states the verified value and unit",
+            "passed": statement_consistent,
+            "detail": f"value {claim['value']} with unit {claim.get('unit')}",
+        })
+        if not statement_consistent:
+            diagnostics.append({
+                "code": "value_mismatch",
+                "detail": "the claim statement does not state the claim value with its unit",
+            })
         checks.append({
             "name": "claim matches a stored observation exactly",
             "passed": matched_value,

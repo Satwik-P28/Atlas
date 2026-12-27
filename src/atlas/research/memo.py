@@ -63,6 +63,7 @@ def _hashable(memo: dict[str, Any]) -> dict[str, Any]:
     }
     manifest = dict(body.get("manifest") or {})
     manifest.pop("content_hash", None)
+    manifest.pop("memo_id", None)
     body["manifest"] = manifest
     body["claims"] = [
         {key: value for key, value in claim.items() if key != "research_object_id"}

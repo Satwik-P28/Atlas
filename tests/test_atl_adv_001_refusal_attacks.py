@@ -126,6 +126,24 @@ def test_bank_sic_is_still_refused_a_generic_dcf():
     assert eligibility["financial_institution"] is True
 
 
+def test_operating_company_remains_eligible_for_its_contract():
+    """Control for attacks 6 and 7: the refusal must not reject a valid issuer."""
+    contract = build_contract(
+        issuer={"issuer_id": "ISS-AAPL", "cik": "0000320193", "legal_name": "Apple Inc.",
+                "sic": "3571"},
+        metrics={"as_of": "2024-06-30T00:00:00Z"},
+        coverage={"ticker": "AAPL"},
+        available=["revenue", "shares_outstanding", "net_income", "cash_and_equivalents"],
+    )
+    equity_view = _valuation_eligibility(
+        {"sic": "3571"}, [], available=["revenue", "shares_outstanding", "net_income",
+                                        "cash_and_equivalents"],
+    )
+    assert contract["state"] == "methodologically_eligible"
+    assert equity_view["status"] == "eligible"
+    assert equity_view["method"] == contract["method"] == "unlevered_fcff_dcf"
+
+
 def test_missing_valuation_inputs_are_declared_not_invented():
     """Control: absent inputs stop at ``insufficient_data`` instead of estimating them."""
     eligibility = _valuation_eligibility({"sic": "3571"}, ["revenue", "shares_outstanding"])
