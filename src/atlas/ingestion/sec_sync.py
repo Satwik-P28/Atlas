@@ -423,7 +423,7 @@ def load_fixture_payloads(directory: str | Path, cik: str | int) -> tuple[dict[s
     normalized = normalize_cik(cik)
     base = Path(directory)
     if not base.exists():
-        raise ParseError("fixture directory does not exist", directory=str(base))
+        raise ParseError("fixture directory does not exist; pass --fixtures <repo>/fixtures to atlas demo", directory=str(base))
     submissions_path = _locate(base, "submissions", normalized)
     facts_path = _locate(base, "companyfacts", normalized)
     submissions_bytes = submissions_path.read_bytes()
