@@ -139,8 +139,14 @@ _ANCHOR_DATA = [("Revenue", "1", "1"), ("1,000", "1", "1"), ("900", "1", "1")]
 
 def _with_anchor(rows):
     # extract_cells scans only the first three rows for headers. Keep a canonical data row at
-    # index <= 3 so every example has at least one body cell to check.
-    return [_ANCHOR_HEADER, *rows[:2], _ANCHOR_DATA, *rows[2:]]
+    # index <= 3 so every example has at least one body cell to check. A generated rowspan can
+    # push that row's values past the header columns, leaving no body cell at all, so the table
+    # also ends with canonical rows: the longest valid span is three rows, and it can cover at
+    # most the first two of them.
+    return [
+        _ANCHOR_HEADER, *rows[:2], _ANCHOR_DATA, *rows[2:],
+        _ANCHOR_DATA, _ANCHOR_DATA, _ANCHOR_DATA,
+    ]
 
 
 _TABLE_ROWS = _GENERATED_ROWS.map(_with_anchor)
@@ -220,6 +226,28 @@ def test_malformed_tables_parse_deterministically(rows, markup):
                 assert any(
                     cell is raw for grid_row in table.grid for cell in grid_row
                 ), raw
+
+
+def test_rowspan_cannot_displace_every_canonical_data_row():
+    """Regression: the seed-24 shape used to leave the generated table with zero body cells."""
+    rows = _with_anchor([[("Year", "", "2"), ("2022", "  2  ", "  2  ")]])
+    table = parse_tables(_render_table(rows, "well_formed"))[0]
+    cells = extract_cells(_table_payload(table), document=_DOCUMENT)
+    assert cells, "the generator must keep at least one body cell"
+    assert any(cell.row_label == "Revenue" and cell.raw == "1,000" for cell in cells)
+
+
+def test_generated_table_with_several_rows_keeps_body_cells():
+    """Positive control: a normal generated table with several rows still yields cells."""
+    rows = _with_anchor([
+        [("Cost of sales", "1", "1"), ("500", "1", "1"), ("400", "1", "1")],
+        [("Gross profit", "1", "1"), ("500", "1", "1"), ("500", "1", "1")],
+    ])
+    table = parse_tables(_render_table(rows, "well_formed"))[0]
+    cells = extract_cells(_table_payload(table), document=_DOCUMENT)
+    labels = {cell.row_label for cell in cells}
+    assert cells, "a normal multi-row table must yield body cells"
+    assert {"Cost of sales", "Gross profit"} <= labels
 
 
 @settings(max_examples=60, deadline=2000)
