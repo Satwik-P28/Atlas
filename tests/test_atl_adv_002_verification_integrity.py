@@ -825,15 +825,25 @@ def test_d4_t5a_binding_record_modified(db):
     binding_id = claim["binding_ref"]["binding_id"]
     _drop_binding_trigger(db, "update")
     row = db.query_one("SELECT * FROM model_output_binding WHERE binding_id = ?", (binding_id,))
-    payload = json.loads(row["payload_json"])
+    original = json.loads(row["payload_json"])
+    payload = dict(original)
     payload["producer"] = "altered.producer"
     db.connection.execute(
         "UPDATE model_output_binding SET payload_json = ? WHERE binding_id = ?",
         (json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False), binding_id),
     )
     result = claim_contract.verify_claim(db, claim)
-    assert result["verification"]["outcome"] != "verified"
-    assert "binding_modified" in _codes(result)
+    assert result["verification"]["outcome"] == "unsupported"
+    assert _codes(result) == {"binding_modified"}, result["verification"]["diagnostics"]
+    # Altered binding_sha256 column/payload binding also refuses with exactly binding_modified.
+    restored = dict(original)
+    db.connection.execute(
+        "UPDATE model_output_binding SET payload_json = ?, binding_sha256 = ? WHERE binding_id = ?",
+        (json.dumps(restored, sort_keys=True, separators=(",", ":"), ensure_ascii=False),
+         "0" * 64, binding_id))
+    result = claim_contract.verify_claim(db, claim)
+    assert result["verification"]["outcome"] == "unsupported"
+    assert _codes(result) == {"binding_modified"}
 
 
 def test_d4_t5b_in_place_update_or_delete_rejected(db):
@@ -858,33 +868,51 @@ def test_d4_t6a_missing_or_unsupported_schema_refuses(db):
     _drop_binding_trigger(db, "update")
     row = db.query_one("SELECT * FROM model_output_binding WHERE binding_id = ?", (binding_id,))
     original = json.loads(row["payload_json"])
-    missing = dict(original)
-    missing.pop("schema")
-    db.connection.execute(
-        "UPDATE model_output_binding SET payload_json = ? WHERE binding_id = ?",
-        (json.dumps(missing, sort_keys=True, separators=(",", ":"), ensure_ascii=False), binding_id),
-    )
-    result = claim_contract.verify_claim(db, claim)
-    assert result["verification"]["outcome"] == "incompatible_model"
-    assert _codes(result) == {"binding_schema_unsupported"}
+    cases = []
+    missing_schema = dict(original)
+    missing_schema.pop("schema")
+    cases.append(missing_schema)
+    missing_version = dict(original)
+    missing_version.pop("binding_version")
+    cases.append(missing_version)
     unsupported = dict(original)
     unsupported["binding_version"] = 2
-    db.connection.execute(
-        "UPDATE model_output_binding SET payload_json = ? WHERE binding_id = ?",
-        (json.dumps(unsupported, sort_keys=True, separators=(",", ":"), ensure_ascii=False), binding_id),
-    )
-    result = claim_contract.verify_claim(db, claim)
-    assert result["verification"]["outcome"] == "incompatible_model"
-    assert _codes(result) == {"binding_schema_unsupported"}
+    cases.append(unsupported)
+    bool_version = dict(original)
+    bool_version["binding_version"] = True
+    cases.append(bool_version)
+    unknown_schema = dict(original)
+    unknown_schema["schema"] = "atlas.model_output_binding.v9"
+    cases.append(unknown_schema)
+    wrong_type_schema = dict(original)
+    wrong_type_schema["schema"] = 123
+    cases.append(wrong_type_schema)
+    for payload in cases:
+        db.connection.execute(
+            "UPDATE model_output_binding SET payload_json = ? WHERE binding_id = ?",
+            (json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False),
+             binding_id),
+        )
+        result = claim_contract.verify_claim(db, claim)
+        assert result["verification"]["outcome"] == "incompatible_model"
+        assert _codes(result) == {"binding_schema_unsupported"}, result["verification"]["diagnostics"]
 
 
 def test_d4_t6b_model_identity_mismatch(db):
     _open_binding()
-    claim = _model_claim(db)
-    claim["model"]["name"] = "different_model"
-    result = claim_contract.verify_claim(db, claim)
-    assert result["verification"]["outcome"] != "verified"
-    assert _codes(result) == {"binding_model_mismatch"}
+    original = _model_claim(db)
+    for mutate in (
+        lambda c: c["model"].__setitem__("name", "different_model"),
+        lambda c: c["model"].__setitem__("version", "9.9.9"),
+        lambda c: c["model"].__setitem__("compiler_version", None),
+        lambda c: c["model"].__setitem__("ir_version", "atlas.fec.ir.v9"),
+        lambda c: c["model"].__setitem__("operator_versions", {"other": "1"}),
+    ):
+        claim = copy.deepcopy(original)
+        mutate(claim)
+        result = claim_contract.verify_claim(db, claim)
+        assert result["verification"]["outcome"] != "verified"
+        assert _codes(result) == {"binding_model_mismatch"}, result["verification"]["diagnostics"]
 
 
 def test_d4_t7a_ambiguous_active_bindings(db):
@@ -938,8 +966,10 @@ def test_d4_t7b_conflicting_active_bindings(db):
 
 
 def test_d4_t8_audit_failure(db):
-    _open_binding()
+    module = _open_binding()
     from test_phase9_3_research_memo import _seed_binding_fixture
+    from test_atl_adv_002_binding_store import create_test_fixture_binding
+    from datetime import datetime, timezone
     _seed(db)
     _drop_binding_trigger(db, "delete")
     db.connection.execute("DELETE FROM model_output_binding")
@@ -952,11 +982,37 @@ def test_d4_t8_audit_failure(db):
         assumption_ids=["horizon", "wacc"],
         verdict="not_economically_robust", passed=False,
     )
+    # Replace the fixture rows with the approved test-local fixture writer.
+    db.connection.execute("DELETE FROM model_output_binding")
+    audit = db.query_one("SELECT audit_id, run_id FROM model_audit WHERE run_id = 'RUN-FAIL'")
+    fixture = create_test_fixture_binding(
+        db, issuer_id=ISSUER, claim_key="dcf.value_per_share",
+        run_id=audit["run_id"], audit_id=audit["audit_id"],
+        clock=lambda: datetime(2024, 7, 1, tzinfo=timezone.utc))
+    assert fixture["producer"] == "test.atl_adv_002.fixture"
     claim = copy.deepcopy(_by_key(_claims(db), "dcf.value_per_share"))
     claim["model"]["arithmetic_valid"] = True
     result = claim_contract.verify_claim(db, claim)
     assert result["verification"]["outcome"] != "verified"
     assert _codes(result) == {"binding_audit_failed"}
+    # Separate production refusal enters through the authorized equity.py call site.
+    from atlas.research import equity
+    assert hasattr(equity, "create_equity_binding"), (
+        "authorized equity.py binding call site is absent")
+    writer_rows_before = db.query_one(
+        "SELECT COUNT(*) AS n FROM model_output_binding WHERE run_id = 'RUN-FAIL' "
+        "AND producer = ?", (module.PRODUCER,))["n"]
+    with pytest.raises(module.BindingAuthorityError) as refused:
+        equity.create_equity_binding(
+            db, issuer_id=ISSUER, claim_key="dcf.value_per_share",
+            run_id=audit["run_id"], audit_id=audit["audit_id"],
+            clock=lambda: datetime(2024, 7, 2, tzinfo=timezone.utc))
+    assert refused.value.code == "binding_authority_failed"
+    assert refused.value.reason == "audit_not_passing"
+    writer_rows_after = db.query_one(
+        "SELECT COUNT(*) AS n FROM model_output_binding WHERE run_id = 'RUN-FAIL' "
+        "AND producer = ?", (module.PRODUCER,))["n"]
+    assert writer_rows_after == writer_rows_before == 0
 
 
 def test_d4_t9_claim_only_binding_not_authoritative(db):
@@ -999,11 +1055,15 @@ def test_d4_t11a_positive_control(tmp_path_factory):
     assert bank["verification"]["outcome"] == "verified"
     assert dcf["value"] and dcf["unit"] == "USD per share"
     assert bank["value"] and bank["unit"] == "USD per share"
-    for memo, claim in ((memo_dcf, dcf), (memo_bank, bank)):
+    observed = _by_key(memo_dcf["claims"], "revenue")
+    assert observed["verification"]["outcome"] == "verified"
+    for memo, claim, suffix in ((memo_dcf, dcf, "_[model_output, verified]_"),
+                                (memo_bank, bank, "_[model_output, verified]_"),
+                                (memo_dcf, observed, "_[observed_fact, verified]_")):
         lines = [line for line in render_markdown(memo).splitlines()
                  if line.startswith("- ") and claim["statement"] in line]
         assert len(lines) == 1
-        assert lines[0].endswith("_[model_output, verified]_")
+        assert lines[0].endswith(suffix)
 
 
 def test_d4_t11b_model_claims_after_fix(db):
@@ -1063,3 +1123,21 @@ def test_d4_t13_production_integration(tmp_path_factory):
         "SELECT binding_id FROM model_output_binding WHERE producer = ?", (module.PRODUCER,)
     )
     assert rows
+    all_rows = phase9.query("SELECT producer FROM model_output_binding")
+    assert all_rows and {r["producer"] for r in all_rows} == {module.PRODUCER}
+    run = phase9.query_one("SELECT * FROM model_run WHERE run_id = ?",
+                           (claim["model"]["run_id"],))
+    assert run is not None and run["issuer_id"] == claim["issuer_id"]
+    audit = phase9.query_one("SELECT * FROM model_audit WHERE audit_id = ?",
+                             (claim["model"]["audit_id"],))
+    assert audit is not None and audit["issuer_id"] == claim["issuer_id"]
+    assert claim["binding_ref"]["variant"] == "bound"
+
+
+# R8 section 5.2 exact confirmation node names for the existing positive controls.
+def test_d3_t6a_positive_control(db):
+    test_d3_t6a_valid_observed_fact_and_derived_metric_still_verify_and_render(db)
+
+
+def test_d3_t6b_builder_format(db):
+    test_d3_t6b_model_statements_use_exact_canonical_value_and_full_unit(db)
