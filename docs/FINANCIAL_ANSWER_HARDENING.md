@@ -203,6 +203,38 @@ evidence can never be reused across different accessions or versions. Peak memor
 - Filing bodies remain gitignored; byte digests are re-verified before parsing, and ingestion
   fails closed on mismatch.
 
+## 10a. ATL-WO-3 production answer-evidence gate
+
+ATL-WO-3 closes untitled, note-only, schedule-only, wrong-family, unknown-identity and
+conflicting-title table acceptance on the production answer path (`answers_api.py`,
+`mcp/tools.py`, `comparison.py`, and public `FinancialAnswerEngine` producers). It does not
+use `GeometryResolver` as production authority and does not change its evaluation-path note
+fallback.
+
+`statement_scope.resolve_evidence_identity` validates one table before any candidate is
+scored or filtered. A valid table needs an explicit consolidated primary-statement title from
+its caption, an in-table title (first 3 rows/cells), a heading, or an attached preceding title
+block; section headings, unit-only captions, generic `Note`/`Schedule` prefixes, notes,
+segments, conflicting title sources, wrong families and unconsolidated scopes are refused.
+Consolidated scope comes only from the exact markers `consolidated`, `combined`,
+`and subsidiaries` or `and subsidiary` in the title line or in an immediately adjacent
+registrant header.
+
+Evidence refusals return `statement_scope_unresolved` (or `scope_mismatch` for explicit
+non-consolidated scope) with rejected-candidate metadata. Resolver, direct `lookup`, `total`,
+`_require`, `_bound`/`validate_binding` and the certificate route all enforce the same gate,
+while preserving no-match codes (`no_candidate_row`, `metric_not_found`, `missing_input`),
+existing ambiguity/vintage/footnote codes on valid evidence, and `unit_mismatch` on valid
+titled operands. Answered evidence adds `title_source` and `validated: true` to statement
+entries.
+
+Synthetic fixtures live under `fixtures/answer_evidence/` and are exercised through the real
+HTTP, MCP and comparison surfaces by `tests/test_atl_wo_3_answer_evidence.py`. Existing answer
+fixture captions with the non-standard `Consolidated results (in millions)` text were migrated
+to an explicit title; `DOC_AMBIGUOUS` received an explicit consolidated income title so its
+existing `conflicting_row_values` assertion still tests ambiguity rather than untitled refusal;
+the synthetic `_cell` helper gained `statement_title='CONSOLIDATED STATEMENTS OF INCOME'`.
+
 ## 11. Proposed next independent evaluation
 
 `docs/ANSWER_SEMANTICS_COHORT_V2_PROTOCOL.md` specifies a 16-issuer, 20-accession cohort split

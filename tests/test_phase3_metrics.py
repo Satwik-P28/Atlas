@@ -13,31 +13,37 @@ from atlas.storage.migrations import LATEST_VERSION
 from atlas.terminal import metric_store, screener
 
 
-def _fact(kernel, concept, value, *, end, available, accession, entity_id="ISS-CIK0000000200"):
-    kernel.ingest(
-        EvidenceRecord.build(
-            entity_id=entity_id,
-            entity_kind="issuer",
-            concept=concept,
-            source_id="sec-edgar",
-            unit="USD",
-            availability=availability_from_instant(available, "test.acceptance"),
-            period=ReportingPeriod(
-                end=end, start=date(end.year - 1, 12, 31),
-                fiscal_year=end.year, fiscal_period="FY"
-            ),
-            value=Decimal(value),
-            accession_number=accession,
-            form_type="10-K",
-            filed_date=available[:10],
-            observed_at=available,
-            quality="verified",
-            verification="source_primary",
-            source_dataset="sec_companyfacts",
-            taxonomy="us-gaap",
-            source_concept=f"us-gaap:{concept}",
-        )
+def _fact(
+    kernel, concept, value, *, end, available, accession, entity_id="ISS-CIK0000000200",
+    revision_kind="original", form_type="10-K", supersedes=None,
+):
+    record = EvidenceRecord.build(
+        entity_id=entity_id,
+        entity_kind="issuer",
+        concept=concept,
+        source_id="sec-edgar",
+        unit="USD",
+        availability=availability_from_instant(available, "test.acceptance"),
+        period=ReportingPeriod(
+            end=end, start=date(end.year - 1, 12, 31),
+            fiscal_year=end.year, fiscal_period="FY"
+        ),
+        value=Decimal(value),
+        accession_number=accession,
+        form_type=form_type,
+        filed_date=available[:10],
+        observed_at=available,
+        quality="verified",
+        verification="source_primary",
+        source_dataset="sec_companyfacts",
+        taxonomy="us-gaap",
+        source_concept=f"us-gaap:{concept}",
+        revision_kind=revision_kind,
     )
+    if supersedes is not None:
+        record.supersedes = supersedes
+    kernel.ingest(record)
+    return record
 
 
 def _issuer(db):
@@ -87,8 +93,8 @@ def test_historical_key_does_not_use_later_disclosure(db):
 def test_amendment_invalidates_only_affected_issuer(db):
     issuer = _issuer(db)
     kernel = EvidenceKernel(db)
-    _fact(kernel, "revenue", "100", end=date(2023, 12, 31),
-          available="2024-02-01T16:00:00Z", accession="A-2023")
+    original = _fact(kernel, "revenue", "100", end=date(2023, 12, 31),
+                     available="2024-02-01T16:00:00Z", accession="A-2023")
     metric_store.get_issuer_metrics(db, issuer, as_of="2024-06-01T23:59:59Z")
     other = SecurityMaster(db).register_issuer(
         legal_name="Untouched Co", cik="0000000201", source_id="sec-edgar"
@@ -98,7 +104,8 @@ def test_amendment_invalidates_only_affected_issuer(db):
     metric_store.get_issuer_metrics(db, other, as_of="2024-06-01T23:59:59Z")
     before_generation = metric_store.generation(db, issuer)
     _fact(kernel, "revenue", "120", end=date(2023, 12, 31),
-          available="2024-08-01T16:00:00Z", accession="A-2023")
+          available="2024-08-01T16:00:00Z", accession="A-2023-A",
+          revision_kind="amendment", form_type="10-K/A", supersedes=original.evidence_id)
     assert metric_store.generation(db, issuer) != before_generation
     historical = metric_store.get_issuer_metrics(db, issuer, as_of="2024-06-01T23:59:59Z")
     assert historical["metrics"]["revenue"]["value"] == 100.0

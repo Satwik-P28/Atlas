@@ -475,17 +475,45 @@ def statements(
         return 60 <= days <= 120 and (fact.fiscal_period or "").startswith("Q")
 
     facts = [fact for fact in facts if keep(fact)]
-    ends = sorted({fact.period_end for fact in facts if fact.period_end}, reverse=True)[:limit]
+
+    def conflict_keeps(item: dict[str, Any]) -> bool:
+        concept_axis = axis.get(item["concept"])
+        if concept_axis == "instant":
+            return bool(item.get("period_end"))
+        start = item.get("period_start")
+        end = item.get("period_end")
+        if not start or not end:
+            return False
+        try:
+            days = (parse_date(end) - parse_date(start)).days
+        except (ValueError, TypeError):
+            return False
+        if period == "FY":
+            return 330 <= days <= 400
+        return 60 <= days <= 120
+
+    statement_conflicts = [
+        item
+        for item in result.contradictions
+        if item["concept"] in wanted and conflict_keeps(item)
+    ]
+    end_set = {fact.period_end for fact in facts if fact.period_end}
+    end_set.update(item["period_end"] for item in statement_conflicts if item.get("period_end"))
+    ends = sorted(end_set, reverse=True)[:limit]
     included = set(ends)
     columns = []
     for end in ends:
         sample = next(
             (f for f in facts if f.period_end == end and axis.get(f.concept) == "duration"), None
         ) or next((f for f in facts if f.period_end == end), None)
+        conflict_sample = next(
+            (item for item in statement_conflicts if item.get("period_end") == end), None
+        )
+        first_candidate = conflict_sample["candidates"][0] if conflict_sample and conflict_sample.get("candidates") else {}
         columns.append(
             {
                 "period_end": end,
-                "period_start": sample.period_start if sample else None,
+                "period_start": sample.period_start if sample else first_candidate.get("period_start"),
                 "fiscal_year": sample.fiscal_year if sample else None,
                 "fiscal_period": sample.fiscal_period if sample else period,
                 "revision_kind": sample.revision_kind if sample else None,
@@ -499,6 +527,40 @@ def statements(
         present = 0
         for column in columns:
             fact = by_cell.get((row["concept"], column["period_end"]))
+            conflict = next(
+                (
+                    item
+                    for item in statement_conflicts
+                    if item["concept"] == row["concept"]
+                    and (item.get("period_end") or "") == column["period_end"]
+                    and (
+                        not column.get("period_start")
+                        or (item.get("period_start") or "") == column["period_start"]
+                    )
+                ),
+                None,
+            )
+            if conflict is not None:
+                present += 1
+                cells.append(
+                    {
+                        "value": None,
+                        "unit": row["unit"],
+                        "status": "missing",
+                        "missing": True,
+                        "reason_code": "conflicting",
+                        "conflict_kind": conflict["conflict_kind"],
+                        "evidence_id": None,
+                        "evidence_ids": conflict["evidence_ids"],
+                        "candidates": conflict["candidates"],
+                        "flags": ["conflicting_evidence"],
+                        "accession_number": None,
+                        "form_type": None,
+                        "revision_kind": None,
+                        "revision_count": len(conflict["candidates"]),
+                    }
+                )
+                continue
             if fact is None:
                 cells.append({"value": None, "unit": row["unit"], "missing": True})
                 continue
@@ -507,6 +569,8 @@ def statements(
                 {
                     "value": fact.value,
                     "unit": fact.unit,
+                    "status": "selected",
+                    "reason_code": None,
                     "evidence_id": fact.evidence_id,
                     "missing": False,
                     "flags": fact.quality_flags,
@@ -519,6 +583,9 @@ def statements(
                     "quality": fact.quality,
                     "accession_number": fact.accession_number,
                     "form_type": fact.form_type,
+                    "superseded_versions": fact.superseded_versions,
+                    "superseded_assertions": fact.superseded_assertions,
+                    "supersessions": fact.supersessions,
                 }
             )
         if present:
@@ -534,6 +601,7 @@ def statements(
         "excluded_not_yet_available": result.excluded_not_yet_available,
         "excluded_unknown_availability": result.excluded_unknown_availability,
         "contradictions": result.contradictions,
+        "supersessions": result.supersessions,
         "notes": result.notes,
         "columns": columns,
         "rows": table_rows,
@@ -1121,15 +1189,31 @@ def peers(
 
 
 def revisions(db: Database, issuer_identifier: str, *, limit: int = 50) -> dict[str, Any]:
-    """Evidence revisions plus amended filings for one issuer."""
+    """Evidence revisions, conflict sides and amended filings for one issuer."""
     issuer = resolve_company(db, issuer_identifier)
     capped = max(1, min(int(limit), 200))
+    kernel = EvidenceKernel(db)
+    selection = kernel.as_of(issuer["issuer_id"], "9999-12-31T23:59:59Z")
+    conflict_ids = sorted(
+        {
+            evidence_id
+            for contradiction in selection.contradictions
+            for evidence_id in contradiction.get("evidence_ids", [])
+        }
+    )
+    where = "revision_kind != 'original'"
+    params: list[Any] = [issuer["issuer_id"]]
+    if conflict_ids:
+        placeholders = ", ".join("?" for _ in conflict_ids)
+        where = f"(revision_kind != 'original' OR evidence_id IN ({placeholders}))"
+        params.extend(conflict_ids)
+    params.append(capped)
     rows = db.query(
-        "SELECT evidence_id, concept, period_end, revision_kind, supersedes, availability_time, "
-        "value_numeric, value_text, unit, accession_number, form_type FROM evidence "
-        "WHERE entity_id = ? AND revision_kind != 'original' "
-        "ORDER BY availability_time DESC, evidence_id LIMIT ?",
-        (issuer["issuer_id"], capped),
+        "SELECT evidence_id, concept, period_start, period_end, revision_kind, supersedes, "
+        "availability_time, value_numeric, value_text, unit, accession_number, form_type, quality "
+        f"FROM evidence WHERE entity_id = ? AND {where} "
+        "ORDER BY availability_time ASC, evidence_id ASC LIMIT ?",
+        params,
     )
     amendments = db.query(
         "SELECT accession_number, form_type, filed_date, period_of_report, is_amendment, "
@@ -1148,9 +1232,12 @@ def revisions(db: Database, issuer_identifier: str, *, limit: int = 50) -> dict[
         ],
         "amended_filings": [dict(row) for row in amendments],
         "counts": {"evidence_revisions": len(rows), "amended_filings": len(amendments)},
+        "contradictions": selection.contradictions,
+        "supersessions": selection.supersessions,
         "notes": [
             "A revision is retained as a new evidence record; the original is never overwritten.",
             "Amended filings are SEC form amendments, which may or may not change a financial value.",
+            "Both sides of an unresolved conflict are listed, including earlier original records.",
         ],
         "schema": TERMINAL_SCHEMA,
     }
@@ -1608,6 +1695,32 @@ def xray(db: Database, evidence_id: str) -> dict[str, Any]:
     kernel = EvidenceKernel(db)
     report = kernel.provenance(evidence_id)
     payload = report.to_dict()
+    record = report.record
+    selection = kernel.as_of(
+        record.entity_id,
+        "9999-12-31T23:59:59Z",
+        concepts=[record.concept],
+        include_unknown=True,
+    )
+    conflicts = [
+        item
+        for item in selection.contradictions
+        if evidence_id in item.get("evidence_ids", [])
+    ]
+    edges = [
+        item
+        for item in selection.supersessions
+        if evidence_id
+        in {
+            item["predecessor"]["evidence_id"],
+            item["successor"]["evidence_id"],
+        }
+    ]
+    payload["conflicts"] = conflicts
+    payload["supersessions"] = edges
+    payload["conflict_status"] = (
+        "conflicting" if conflicts else ("evidenced_revision" if edges else "no_conflict")
+    )
     payload["terminal"] = {
         "policy": SELECTION_POLICY,
         "schema": TERMINAL_SCHEMA,

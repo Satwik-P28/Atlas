@@ -312,11 +312,23 @@ def cmd_facts(db: Database, args: argparse.Namespace) -> int:
         f"{len(result.facts)} fact(s) as of {result.as_of} under {result.mode}; completeness: {result.completeness}"
     )
     if result.contradictions:
-        payload["summary"] += f"; {len(result.contradictions)} contradiction(s)"
+        payload["summary"] += (
+            f"; {len(result.contradictions)} contradiction(s); no value was selected for conflicting concepts"
+        )
     note_text = ""
     if result.notes:
         note_text = "\n\nnotes:\n  " + "\n  ".join(result.notes)
-    _emit(args, payload, table=table + "\n\n" + payload["summary"] + note_text)
+    conflict_text = ""
+    if result.contradictions:
+        conflict_lines = []
+        for item in result.contradictions:
+            conflict_lines.append(
+                f"{item['concept']} {item.get('period_start') or ''}..{item.get('period_end') or ''} "
+                f"[{item['reason_code']}/{item['conflict_kind']}]: values={item['values']} "
+                f"accessions={item.get('accessions', [])}; selected=None"
+            )
+        conflict_text = "\n\nconflicts (no value selected):\n  " + "\n  ".join(conflict_lines)
+    _emit(args, payload, table=table + conflict_text + "\n\n" + payload["summary"] + note_text)
     return 0
 
 
@@ -328,6 +340,31 @@ def cmd_explain(db: Database, args: argparse.Namespace) -> int:
     kernel = EvidenceKernel(db)
     report = kernel.provenance(args.evidence_id, include_raw_body=False)
     payload = report.to_dict()
+    selection = kernel.as_of(
+        report.record.entity_id,
+        "9999-12-31T23:59:59Z",
+        concepts=[report.record.concept],
+        include_unknown=True,
+    )
+    conflicts = [
+        item
+        for item in selection.contradictions
+        if args.evidence_id in item.get("evidence_ids", [])
+    ]
+    edges = [
+        item
+        for item in selection.supersessions
+        if args.evidence_id
+        in {
+            item["predecessor"]["evidence_id"],
+            item["successor"]["evidence_id"],
+        }
+    ]
+    payload["conflicts"] = conflicts
+    payload["supersessions"] = edges
+    payload["conflict_status"] = (
+        "conflicting" if conflicts else ("evidenced_revision" if edges else "no_conflict")
+    )
     header = [
         {"field": "evidence_id", "value": report.evidence_id},
         {"field": "concept", "value": report.record.concept},
@@ -353,6 +390,27 @@ def cmd_explain(db: Database, args: argparse.Namespace) -> int:
         [("evidence_id", "EVIDENCE"), ("value", "VALUE"), ("revision", "REVISION"),
          ("available", "AVAILABLE"), ("accession", "ACCESSION"), ("superseded_by", "SUPERSEDED BY")],
     )
+    if conflicts:
+        conflict_lines = []
+        for item in conflicts:
+            conflict_lines.append(
+                f"{item['concept']} [{item['reason_code']}/{item['conflict_kind']}] selected=None"
+            )
+            for candidate in item.get("candidates", []):
+                conflict_lines.append(
+                    f"  {candidate['evidence_id']} value={candidate.get('value')} "
+                    f"accession={candidate.get('accession_number')} form={candidate.get('form_type')} "
+                    f"filed={candidate.get('filed_date')} available={candidate.get('availability_time')} "
+                    f"revision={candidate.get('revision_kind')}"
+                )
+        text += "\n\nconflicts (no value selected):\n  " + "\n  ".join(conflict_lines)
+    if edges:
+        edge_lines = [
+            f"{edge['predecessor']['evidence_id']} -> {edge['successor']['evidence_id']} "
+            f"reason={edge['reason']} evidence_kind={edge['evidence_kind']}"
+            for edge in edges
+        ]
+        text += "\n\nsupersession edges:\n  " + "\n  ".join(edge_lines)
     text += "\n\nnarrative:\n  " + "\n  ".join(report.narrative)
     if report.limitations:
         text += "\n\nlimitations:\n  " + "\n  ".join(report.limitations)

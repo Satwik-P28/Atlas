@@ -54,6 +54,7 @@ def add(
     derivation_rule: str | None = None,
     lineage: dict | None = None,
     period_type: str | None = None,
+    supersedes: str | None = None,
 ):
     if period_type is None:
         period_type = PeriodType.DURATION.value if start else PeriodType.INSTANT.value
@@ -86,6 +87,8 @@ def add(
         taxonomy="us-gaap",
         source_concept="Revenues",
     )
+    if supersedes is not None:
+        record.supersedes = supersedes
     return kernel.ingest(record)
 
 
@@ -101,14 +104,23 @@ def summarize(result) -> tuple:
             "availability": fact.availability_time,
             "derivation": fact.derivation_kind,
             "unknown": fact.availability_unknown,
+            "superseded": tuple(fact.superseded_versions),
         }
     contradictions = sorted(
-        (c["concept"], tuple(c["values"]), tuple(c["evidence_ids"]), c["selected"])
+        (c["concept"], tuple(c["values"]), tuple(c["evidence_ids"]), c["selected"],
+         c["reason_code"], c["conflict_kind"],
+         tuple(candidate["evidence_id"] for candidate in c["candidates"]))
         for c in result.contradictions
+    )
+    supersessions = sorted(
+        (edge["reason"], edge["evidence_kind"],
+         edge["predecessor"]["evidence_id"], edge["successor"]["evidence_id"])
+        for edge in result.supersessions
     )
     return (
         facts,
         contradictions,
+        supersessions,
         result.excluded_not_yet_available,
         result.excluded_unknown_availability,
         result.completeness,
@@ -161,16 +173,17 @@ def test_simultaneous_corrections_are_adjudicated_and_reported(kernel):
         accession="0000000001-24-000002",
     )
     result = assert_engines_agree(kernel, "2024-06-01T00:00:00Z")
-    assert len(result.facts) == 1
-    fact = result.facts[0]
-    # The revision chain says which assertion came later; ingestion order breaks the tie.
-    assert fact.value == "90"
+    # A correction kind without an explicit target link does not supersede; the
+    # simultaneous values are a conflict and neither quality nor ingest order wins.
+    assert result.facts == []
     assert len(result.contradictions) == 1
     contradiction = result.contradictions[0]
+    assert contradiction["reason_code"] == "conflicting"
+    assert contradiction["conflict_kind"] == "unresolved_revision"
     assert contradiction["values"] == ["100", "90"]
     assert len(contradiction["evidence_ids"]) == 2
-    assert contradiction["selected"] == fact.evidence_id
-    assert "contradictory_evidence" in fact.quality_flags
+    assert contradiction["selected"] is None
+    assert len(contradiction["candidates"]) == 2
 
 
 def test_backfilled_evidence_does_not_overwrite_newer_knowledge(kernel):
@@ -191,9 +204,14 @@ def test_backfilled_evidence_does_not_overwrite_newer_knowledge(kernel):
     assert [f.value for f in june.facts] == ["150"]
 
     september = assert_engines_agree(kernel, "2024-09-01T00:00:00Z")
-    assert [f.value for f in september.facts] == ["200"]
-    assert september.contradictions == []
-    assert september.facts[0].revision_count == 2
+    # Two original filings with different availability dates conflict: neither
+    # chronology nor ingestion order selects a value.
+    assert september.facts == []
+    assert len(september.contradictions) == 1
+    assert september.contradictions[0]["conflict_kind"] == "cross_filing"
+    assert september.contradictions[0]["values"] == ["150", "200"]
+    assert september.contradictions[0]["selected"] is None
+    assert september.supersessions == []
 
     # No supersession edge was invented for the backfill.
     assert kernel.get(june.facts[0].evidence_id).revision_kind == "original"
@@ -247,9 +265,12 @@ def test_contradiction_without_chain_prefers_best_quality(kernel):
     add(kernel, value="10", availability=instant, quality="suspect")
     add(kernel, value="11", availability=instant, quality="verified")
     result = assert_engines_agree(kernel, "2024-06-01T00:00:00Z")
+    # Quality never adjudicates a contradiction: no value is selected.
+    assert result.facts == []
     assert len(result.contradictions) == 1
-    assert result.facts[0].value == "11"
-    assert result.facts[0].quality == "verified"
+    assert result.contradictions[0]["conflict_kind"] == "same_instant"
+    assert result.contradictions[0]["selected"] is None
+    assert result.contradictions[0]["values"] == ["10", "11"]
 
 
 def test_unchanged_value_reports_earliest_evidence(kernel):

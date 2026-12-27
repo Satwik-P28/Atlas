@@ -14,7 +14,7 @@ Everything below is implemented in Phase 2 unless marked **proposed**.
 |---|---|---|
 | Terminal JSON schema | `atlas.terminal.v1` | additive fields only |
 | Workspace document | `atlas.workspace.v1` | additive; unknown keys rejected |
-| Selection policy | `atlas.select.point_in_time.v2` | new id for semantic change |
+| Selection policy | `atlas.select.point_in_time.v3` | new id for semantic change |
 | SQLite schema | `3` (`schema_migration`) | append-only migrations |
 | Indicator formula | `atlas.indicator.<key>.v1` | new version id for any change |
 | Indicator calculation | hash(version, params, input fingerprint) | reproducible |

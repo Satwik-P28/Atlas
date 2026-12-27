@@ -8,7 +8,9 @@ what does not, see [known limitations](KNOWN_LIMITATIONS.md).
 Three layers, in this order:
 
 1. **Evidence.** Facts are immutable observations with provenance, availability semantics and revision
-   lineage. Nothing is overwritten; a correction is a new record with a supersession link.
+   lineage. Nothing is overwritten; a correction is a new record, and it supersedes an earlier
+   assertion only with an explicit evidenced target link. Unlinked disagreements are reported as
+   conflicts with both values retained.
 2. **Computation.** A computation names its inputs (bound evidence identities), its units and its
    formula. It is compiled through the Financial-Economic Compiler and recomputed by an independent
    exact-arithmetic verifier.
@@ -56,8 +58,10 @@ atlas asof --cik 0000320193 --concept revenue --as-of 2026-11-01 --db var/atlas.
 atlas entity show --cik 0000320193 --db var/atlas.db
 ```
 
-`--as-of` filters by availability, not by fiscal period. A fact restated later resolves to the value
-that was available at the instant you ask about; the revision lineage stays inspectable.
+`--as-of` filters by availability, not by fiscal period. A fact with an evidenced revision resolves
+to the value available at the instant you ask about and retains its predecessors in the lineage;
+when filings disagree without an evidenced supersession, the result reports a typed conflict with
+both candidates and no selected value.
 
 ## Certificates
 
