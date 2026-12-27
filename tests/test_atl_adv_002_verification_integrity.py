@@ -980,7 +980,7 @@ def test_d4_t8_audit_failure(db):
                  "enterprise_value": 3.0, "pv_terminal": 1.5},
         operator_versions={"dcf.model": "1.0.0"},
         assumption_ids=["horizon", "wacc"],
-        verdict="not_economically_robust", passed=False,
+        verdict="not_economically_robust", passed=False, insert_binding=False,
     )
     # Replace the fixture rows with the approved test-local fixture writer.
     db.connection.execute("DELETE FROM model_output_binding")

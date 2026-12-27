@@ -148,6 +148,15 @@ class ExecutionEngine:
         if len(model.order) > self.max_operations:
             raise ValidationError("model exceeds operation limit", limit=self.max_operations,
                                   operations=len(model.order))
+        if issuer_id is not None:
+            if not isinstance(issuer_id, str) or not issuer_id.strip():
+                raise ValidationError("issuer_id must be a non-empty string",
+                                      code="issuer_invalid", issuer_id=issuer_id)
+            if self.db is not None and self.db.query_one(
+                "SELECT issuer_id FROM issuer WHERE issuer_id = ?", (issuer_id,)
+            ) is None:
+                raise ValidationError("issuer_id does not exist in issuer table",
+                                      code="issuer_invalid", issuer_id=issuer_id)
         provided = dict(inputs or {})
         snapshot: dict[str, Any] = {}
         declarations = {item["name"]: item for item in model.spec.get("inputs", [])}

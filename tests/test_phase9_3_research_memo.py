@@ -217,8 +217,9 @@ def _seed_binding_fixture(db, *, branch: str, run_id: str, fingerprint: str,
                           model_name: str, model_version: str, outputs: dict[str, Any],
                           operator_versions: dict[str, str],
                           assumption_ids: list[str],
-                          verdict: str = "arithmetic_pass", passed: bool = True) -> None:
-    """Fixture setup only: seed independent immutable run/audit/binding rows."""
+                          verdict: str = "arithmetic_pass", passed: bool = True,
+                          insert_binding: bool = True) -> None:
+    """Fixture setup only: seed immutable run/audit rows; bindings use equity writer."""
     period = {"start": "2024-01-01", "end": "2024-03-31", "type": "duration",
               "fiscal_period": "Q1"}
     from atlas.research import output_binding
@@ -281,41 +282,17 @@ def _seed_binding_fixture(db, *, branch: str, run_id: str, fingerprint: str,
          canonical_json({"period": period, "cutoff": CUTOFF, "issuer_id": ISSUER}),
          CUTOFF, CUTOFF),
     )
-    for claim_key, (_output_key, output_name, unit) in output_binding.CATALOG.items():
+    if not insert_binding:
+        return
+    from datetime import datetime, timezone
+    from atlas.research import equity
+    clock = lambda: datetime(2024, 6, 30, tzinfo=timezone.utc)
+    for claim_key, (_output_key, output_name, _unit) in output_binding.CATALOG.items():
         if not claim_key.startswith(branch + ".") or output_name not in exact:
             continue
-        obj = audit_outputs[output_name]
-        payload = {
-            "schema": output_binding.BINDING_SCHEMA, "binding_version": 1,
-            "issuer_id": ISSUER, "claim_key": claim_key, "claim_type": "model_output",
-            "output_key": output_name, "output_name": output_name, "security_id": None,
-            "period": period, "as_of": CUTOFF, "value_exact": exact[output_name],
-            "unit": unit, "currency": "USD", "model_name": model_name,
-            "model_version": model_version, "compiler_version": COMPILER_VERSION,
-            "ir_version": ir_version, "operator_versions": operator_versions,
-            "model_fingerprint": fingerprint, "run_id": run_id,
-            "audited_output_ref": f"run:{run_id}:output:{output_name}",
-            "audited_output_digest": output_binding._audit_digest(obj),
-            "inputs_sha256": inputs_sha, "evidence_ids": ["EVD-1"],
-            "assumption_ids": assumption_ids, "audit_id": audit_id,
-            "audit_schema": output_binding.AUDIT_SCHEMA,
-            "audit_version": output_binding.AUDIT_VERSION,
-            "audit_verdict": verdict, "audit_passed": passed,
-            "audit_checks_digest": checks_digest, "audited_at": CUTOFF,
-            "supersedes_binding_id": None, "supersession_reason": None,
-            "created_at": CUTOFF, "producer": "test.atl_adv_002.fixture",
-        }
-        digest = output_binding.sha256_json(payload)
-        payload["binding_sha256"] = digest
-        payload["binding_id"] = "MOB-" + digest[:32]
-        db.execute(
-            "INSERT INTO model_output_binding (binding_id, schema, binding_version, issuer_id, "
-            "claim_key, claim_type, output_key, output_name, run_id, audit_id, security_id, "
-            "binding_sha256, supersedes_binding_id, supersession_reason, created_at, producer, "
-            "payload_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-            (payload["binding_id"], payload["schema"], 1, ISSUER, claim_key,
-             "model_output", output_name, output_name, run_id, audit_id, None, digest,
-             None, None, CUTOFF, "test.atl_adv_002.fixture", canonical_json(payload)),
+        equity.create_equity_binding(
+            db, issuer_id=ISSUER, claim_key=claim_key, run_id=run_id,
+            audit_id=audit_id, clock=clock,
         )
 
 

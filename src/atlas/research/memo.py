@@ -796,6 +796,8 @@ class ResearchMemoService:
         # A PDF is bytes: hash exactly what is shipped so verify_export works for it too.
         payload = content if isinstance(content, bytes) else content.encode("utf-8")
         digest = hashlib.sha256(payload).hexdigest()
+        derived_manifest = self._manifest(memo)
+        stored_manifest = memo.get("manifest") or {}
         manifest = {
             "schema": MANIFEST_SCHEMA,
             "exported_at": iso(utcnow()),
@@ -818,11 +820,12 @@ class ResearchMemoService:
                 "blocked_sources": [],
             },
             "compiler_version": COMPILER_VERSION,
-            "model_output_bindings": memo["manifest"].get("model_output_bindings", []),
-            "model_output_binding_status": memo["manifest"].get(
-                "model_output_binding_status", "not_applicable"),
-            "model_output_binding_digest": memo["manifest"].get(
-                "model_output_binding_digest"),
+            "model_output_bindings": stored_manifest.get(
+                "model_output_bindings", derived_manifest["model_output_bindings"]),
+            "model_output_binding_status": stored_manifest.get(
+                "model_output_binding_status", derived_manifest["model_output_binding_status"]),
+            "model_output_binding_digest": stored_manifest.get(
+                "model_output_binding_digest", derived_manifest["model_output_binding_digest"]),
         }
         identifier = (memo["issuer"].get("ticker") or memo["issuer"]["issuer_id"]).replace("/", "_")
         return {

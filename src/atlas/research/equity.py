@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+from datetime import timedelta
 from decimal import Decimal
 from typing import Any, Iterable
 
@@ -32,8 +33,20 @@ from ..market import evidence as market_evidence
 from . import institutions, output_binding, prices, regulatory
 
 
+def create_equity_binding(db, *, issuer_id: str, claim_key: str, run_id: str,
+                          audit_id: str, supersedes_binding_id: str | None = None,
+                          supersession_reason: str | None = None, clock=None,
+                          **extra: Any) -> dict[str, Any]:
+    """Authorized equity.py call site for the ATL-ADV-002 binding writer."""
+    return output_binding.create_model_output_binding(
+        db, issuer_id=issuer_id, claim_key=claim_key, run_id=run_id, audit_id=audit_id,
+        supersedes_binding_id=supersedes_binding_id,
+        supersession_reason=supersession_reason, clock=clock, **extra,
+    )
+
+
 def _bind_if_missing(db, *, issuer_id: str, claim_key: str, run_id: str,
-                     audit_id: str) -> None:
+                     audit_id: str, clock=None) -> None:
     latest = db.query_one(
         "SELECT b.binding_id, b.run_id, b.audit_id FROM model_output_binding b "
         "WHERE b.issuer_id = ? AND b.claim_key = ? AND b.claim_type = 'model_output' "
@@ -45,15 +58,25 @@ def _bind_if_missing(db, *, issuer_id: str, claim_key: str, run_id: str,
     if latest is not None and latest["run_id"] == run_id and latest["audit_id"] == audit_id:
         return
     if latest is None:
-        output_binding.create_model_output_binding(
-            db, issuer_id=issuer_id, claim_key=claim_key, run_id=run_id, audit_id=audit_id,
+        create_equity_binding(
+            db, issuer_id=issuer_id, claim_key=claim_key, run_id=run_id,
+            audit_id=audit_id, clock=clock,
         )
         return
-    output_binding.create_model_output_binding(
+    create_equity_binding(
         db, issuer_id=issuer_id, claim_key=claim_key, run_id=run_id, audit_id=audit_id,
         supersedes_binding_id=latest["binding_id"],
-        supersession_reason="authoritative execution changed",
+        supersession_reason="authoritative execution changed", clock=clock,
     )
+
+
+def persist_model_bindings(db, *, issuer_id: str, claim_keys: Iterable[str],
+                           run_id: str, audit_id: str, clock=None) -> None:
+    for claim_key in claim_keys:
+        _bind_if_missing(
+            db, issuer_id=issuer_id, claim_key=claim_key, run_id=run_id,
+            audit_id=audit_id, clock=clock,
+        )
 
 
 def _period_dict(metrics: dict[str, Any]) -> dict[str, Any]:
@@ -1067,10 +1090,29 @@ class EquityResearchService:
             contract = model.get("contract") or {}
             value_per_share = (model.get("outputs") or {}).get("value_per_share")
             if model.get("executes"):
-                execution = output_binding.persist_institution_execution(
-                    self.db, issuer_id=issuer["issuer_id"], model=model,
-                    as_of=model_as_of, mode=mode,
-                )
+                if as_of is None:
+                    execution = None
+                    last_conflict = None
+                    for offset in range(0, 8):
+                        candidate = iso(utcnow() + timedelta(seconds=offset))
+                        try:
+                            execution = output_binding.persist_institution_execution(
+                                self.db, issuer_id=issuer["issuer_id"], model=model,
+                                as_of=candidate, mode=mode,
+                            )
+                            model_as_of = candidate
+                            break
+                        except output_binding.BindingAuthorityError as exc:
+                            if exc.reason != "run_conflict":
+                                raise
+                            last_conflict = exc
+                    if execution is None:
+                        raise last_conflict
+                else:
+                    execution = output_binding.persist_institution_execution(
+                        self.db, issuer_id=issuer["issuer_id"], model=model,
+                        as_of=model_as_of, mode=mode,
+                    )
                 model["fingerprint"] = execution["fingerprint"]
                 audit_block = model.get("audit") or {}
                 passing = bool(audit_block.get("passed"))
@@ -1105,19 +1147,23 @@ class EquityResearchService:
                     },
                     audited_at=model_as_of,
                 )
-                if passing:
-                    for claim_key in (
-                        "institution.value_per_share", "institution.equity_value",
-                        "institution.residual_income_value",
-                    ):
-                        output_name = output_binding.CATALOG[claim_key][1]
-                        raw = (model.get("outputs") or {}).get(output_name)
-                        if not isinstance(raw, (int, float)) or isinstance(raw, bool):
-                            continue
-                        _bind_if_missing(
-                            self.db, issuer_id=issuer["issuer_id"], claim_key=claim_key,
-                            run_id=execution["run_id"], audit_id=audit_record["audit_id"],
-                        )
+                claim_keys = []
+                for claim_key in (
+                    "institution.value_per_share", "institution.equity_value",
+                    "institution.residual_income_value",
+                ):
+                    output_name = output_binding.CATALOG[claim_key][1]
+                    raw = (model.get("outputs") or {}).get(output_name)
+                    if isinstance(raw, (int, float)) and not isinstance(raw, bool):
+                        claim_keys.append(claim_key)
+                try:
+                    persist_model_bindings(
+                        self.db, issuer_id=issuer["issuer_id"], claim_keys=claim_keys,
+                        run_id=execution["run_id"], audit_id=audit_record["audit_id"],
+                    )
+                except output_binding.BindingAuthorityError as exc:
+                    if exc.reason != "audit_not_passing":
+                        raise
             return {
                 **base,
                 "status": model["status"],
@@ -1166,8 +1212,6 @@ class EquityResearchService:
             "supported", "supported_with_findings", "arithmetic_pass"
         }
         verdict = audit.get("verdict")
-        if verdict not in output_binding.VERDICTS:
-            verdict = "arithmetic_pass" if passing else "arithmetic_failure"
         audit_record = output_binding.persist_model_audit(
             self.db, run_id=dcf["run_id"], issuer_id=issuer["issuer_id"],
             source_kind="dcf", source_schema="atlas.equity_research.dcf_audit.v1",
@@ -1196,16 +1240,20 @@ class EquityResearchService:
             },
             audited_at=model_as_of,
         )
-        if passing:
-            for claim_key in ("dcf.value_per_share", "dcf.equity_value",
-                              "dcf.enterprise_value", "dcf.pv_terminal"):
-                output_name = output_binding.CATALOG[claim_key][1]
-                if (dcf.get("outputs") or {}).get(output_name) is None:
-                    continue
-                _bind_if_missing(
-                    self.db, issuer_id=issuer["issuer_id"], claim_key=claim_key,
-                    run_id=dcf["run_id"], audit_id=audit_record["audit_id"],
-                )
+        dcf_claim_keys = []
+        for claim_key in ("dcf.value_per_share", "dcf.equity_value",
+                          "dcf.enterprise_value", "dcf.pv_terminal"):
+            output_name = output_binding.CATALOG[claim_key][1]
+            if (dcf.get("outputs") or {}).get(output_name) is not None:
+                dcf_claim_keys.append(claim_key)
+        try:
+            persist_model_bindings(
+                self.db, issuer_id=issuer["issuer_id"], claim_keys=dcf_claim_keys,
+                run_id=dcf["run_id"], audit_id=audit_record["audit_id"],
+            )
+        except output_binding.BindingAuthorityError as exc:
+            if exc.reason != "audit_not_passing":
+                raise
         contract = build_contract(
             issuer=issuer,
             metrics=metrics,

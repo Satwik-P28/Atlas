@@ -8,7 +8,7 @@ import json
 import json
 import re
 import sqlite3
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Any, Callable
 
@@ -99,12 +99,22 @@ def normalize_ts(value: Any) -> str | None:
     if not isinstance(value, str) or not value.strip():
         return None
     text = value.strip()
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+        try:
+            date.fromisoformat(text)
+        except ValueError:
+            return None
+        return text + "T00:00:00Z"
+    if "T" not in text or "." in text:
+        return None
+    if not (text.endswith("Z") or re.search(r"[+-]\d{2}:\d{2}\Z", text)):
+        return None
     try:
         parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
     except ValueError:
         return None
     if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
+        return None
     return parsed.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
@@ -129,7 +139,7 @@ def canonical_decimal(value: Any) -> str | None:
         return None
     if text.lower() in {"nan", "inf", "infinity", "-inf", "-infinity", "+inf", "+infinity"}:
         return None
-    if "e" in text.lower() or text.startswith("+"):
+    if "e" in text.lower():
         return None
     result = format(number, "f")
     if "." in result:
@@ -296,6 +306,14 @@ def create_model_output_binding(
     if not all(_nonempty(value) for value in (issuer_id, run_id, audit_id)):
         raise BindingSchemaError("issuer_id, run_id and audit_id must be non-empty",
                                  field="run_id")
+    if supersedes_binding_id is not None and not _nonempty(supersedes_binding_id):
+        raise BindingSchemaError("supersedes_binding_id must be non-empty",
+                                 field="supersedes_binding_id")
+    if supersession_reason is not None and (
+        not isinstance(supersession_reason, str) or len(supersession_reason) > 1000
+    ):
+        raise BindingSchemaError("supersession_reason is malformed",
+                                 field="supersession_reason")
     run = db.query_one("SELECT * FROM model_run WHERE run_id = ?", (run_id,))
     if run is None:
         raise BindingAuthorityError("model run is missing", reason="run_missing", run_id=run_id)
@@ -352,9 +370,6 @@ def create_model_output_binding(
         raise BindingAuthorityError("run result has no issuer", reason="run_issuer_missing")
     if result.get("issuer_id") != issuer_id:
         raise BindingAuthorityError("run result issuer differs", reason="run_kind_mismatch")
-    if not audit["passed"] or audit["verdict"] not in PASSING:
-        raise BindingAuthorityError("audit did not pass", reason="audit_not_passing",
-                                    audit_id=audit_id)
     try:
         observed = json.loads(audit["observed_inputs_json"])
     except (TypeError, ValueError) as exc:
@@ -366,6 +381,9 @@ def create_model_output_binding(
     as_of = normalize_ts(run["as_of"])
     if not as_of:
         raise BindingSchemaError("run as_of is invalid", field="as_of")
+    if not audit["passed"] or audit["verdict"] not in PASSING:
+        raise BindingAuthorityError("audit did not pass", reason="audit_not_passing",
+                                    audit_id=audit_id)
     now = iso_clock(clock)
     payload: dict[str, Any] = {
         "schema": BINDING_SCHEMA, "binding_version": 1, "issuer_id": issuer_id,
@@ -436,10 +454,12 @@ def create_model_output_binding(
         )
     except sqlite3.IntegrityError as exc:
         message = str(exc)
-        if "binding_id" in message or "binding_sha256" in message:
+        if ("model_output_binding.binding_id" in message
+                or "model_output_binding.binding_sha256" in message):
             raise BindingWriterRejected("identical binding payload already exists",
                                         reason="duplicate_binding_payload") from exc
-        if "supersedes_binding_id" in message or "uq_model_output_binding_supersedes" in message:
+        if ("uq_model_output_binding_supersedes" in message
+                or "model_output_binding.supersedes_binding_id" in message):
             raise BindingWriterRejected("predecessor already has a successor",
                                         reason="duplicate_correction") from exc
         raise
@@ -486,9 +506,7 @@ def persist_institution_execution(
     fingerprint_text = "FP-INST-" + sha256_json({
         "compiler_version": COMPILER_VERSION, "ir_version": ir_version,
         "model_name": model_name, "model_version": model_version,
-        "operator_versions": operator_versions, "inputs": encoded_inputs,
-        "assumptions": model.get("assumptions"),
-        "outputs": model.get("outputs"),
+        "operator_versions": operator_versions,
     })[:32]
     outputs = model.get("outputs") or {}
     if not isinstance(outputs, dict):
@@ -823,14 +841,12 @@ def validate_binding_row(db: Database, row: Any) -> tuple[dict[str, Any] | None,
         out.append(_diag("binding_schema_unsupported", "binding_version is not integer 1",
                          binding_id=binding_id, field="binding_version"))
         return None, out, False
-    missing_output_ref = (
-        "audited_output_ref" not in payload or payload.get("audited_output_ref") in (None, "")
-    )
+    missing_output_ref = "audited_output_ref" not in payload
     if missing_output_ref:
         payload = dict(payload)
         payload["audited_output_ref"] = "__missing_audited_output_ref__"
     reason = _shape_error(payload)
-    if reason is not None and reason != "audited_output_ref is empty or not a string":
+    if reason is not None:
         out.append(_diag("binding_modified", reason, binding_id=binding_id))
         return None, out, False
     if missing_output_ref:
@@ -1028,7 +1044,7 @@ def verify_model_binding(db: Database, claim: dict[str, Any]) -> dict[str, Any]:
         if isinstance(ref, dict) and ref.get("variant") not in {
             "bound", "legacy_unbound", "new_unbound"
         }:
-            diagnostics.append(_diag("binding_schema_unsupported", "binding_ref variant is unknown",
+            diagnostics.append(_diag("binding_modified", "binding_ref variant is invalid",
                                      claim_id=claim.get("claim_id"), field="variant"))
     loaded: list[tuple[dict[str, Any], dict[str, Any]]] = []
     supported_ids: list[str] = []
@@ -1040,29 +1056,80 @@ def verify_model_binding(db: Database, claim: dict[str, Any]) -> dict[str, Any]:
             loaded.append((row, payload))
         if supported:
             supported_ids.append(row["binding_id"])
+    invalid_chain: set[str] = set()
     if loaded:
-        by_id = {payload["binding_id"]: payload for _row, payload in loaded}
+        by_id: dict[str, dict[str, Any]] = {}
         for _row, payload in loaded:
+            identifier = payload["binding_id"]
+            if identifier in by_id:
+                diagnostics.append(_diag("binding_modified", "duplicate binding identifier in rows",
+                                         binding_id=identifier))
+                invalid_chain.add(identifier)
+            else:
+                by_id[identifier] = payload
+        pred_of: dict[str, str | None] = {}
+        for identifier, payload in by_id.items():
             predecessor = payload.get("supersedes_binding_id")
-            if predecessor is not None:
+            pred_of[identifier] = predecessor
+            if predecessor is not None and predecessor == identifier:
+                diagnostics.append(_diag("binding_modified", "binding supersedes itself",
+                                         binding_id=identifier,
+                                         field="supersedes_binding_id"))
+                invalid_chain.add(identifier)
+            elif predecessor is not None:
                 if predecessor not in by_id:
-                    diagnostics.append(_diag("binding_modified", "supersession predecessor is missing",
-                                             binding_id=payload["binding_id"],
+                    diagnostics.append(_diag("binding_modified",
+                                             "supersession predecessor is missing",
+                                             binding_id=identifier,
                                              field="supersedes_binding_id"))
+                    invalid_chain.add(identifier)
                 elif (by_id[predecessor]["issuer_id"], by_id[predecessor]["claim_key"],
                       by_id[predecessor]["claim_type"]) != (
                     payload["issuer_id"], payload["claim_key"], payload["claim_type"]
                 ):
                     diagnostics.append(_diag("binding_conflict", "supersession subject differs",
-                                             binding_id=payload["binding_id"],
+                                             binding_id=identifier,
                                              field="supersedes_binding_id"))
+                    invalid_chain.add(identifier)
+        # Cycle detection: no candidate from a cyclic chain may be selected.
+        for identifier in by_id:
+            seen: list[str] = []
+            cursor: str | None = identifier
+            while cursor in by_id and cursor not in seen:
+                seen.append(cursor)
+                cursor = pred_of.get(cursor)
+            if cursor in seen:
+                for node in seen[seen.index(cursor):]:
+                    diagnostics.append(_diag("binding_modified", "supersession cycle detected",
+                                             binding_id=node, field="supersedes_binding_id"))
+                    invalid_chain.add(node)
+        successors: dict[str, list[str]] = {}
+        for identifier, predecessor in pred_of.items():
+            if predecessor is not None and predecessor in by_id and predecessor != identifier:
+                successors.setdefault(predecessor, []).append(identifier)
+        for predecessor, children in successors.items():
+            if len(children) > 1:
+                diagnostics.append(_diag("binding_conflict", "supersession chain branches",
+                                         binding_id=predecessor,
+                                         field="supersedes_binding_id"))
+                invalid_chain.add(predecessor)
+                invalid_chain.update(children)
+        changed = True
+        while changed:
+            changed = False
+            for identifier, predecessor in pred_of.items():
+                if identifier not in invalid_chain and predecessor in invalid_chain:
+                    invalid_chain.add(identifier)
+                    changed = True
     superseded = {
         payload.get("supersedes_binding_id") for _row, payload in loaded
         if payload.get("supersedes_binding_id")
+        and payload["binding_id"] not in invalid_chain
     }
     active = [
         payload for _row, payload in loaded
         if payload["binding_id"] not in superseded
+        and payload["binding_id"] not in invalid_chain
     ]
     if not rows:
         if has_claim_binding:
@@ -1179,9 +1246,13 @@ def verify_model_binding(db: Database, claim: dict[str, Any]) -> dict[str, Any]:
                     ("binding_id", "binding_id", "binding_conflict"),
                     ("binding_sha256", "binding_sha256", "binding_conflict"),
                     ("model_fingerprint", "model_fingerprint", "binding_conflict"),
-                    ("audited_output_digest", "audited_output_digest", "binding_modified"),
+                    ("audited_output_digest", "audited_output_digest", "binding_conflict"),
                 ):
                     if ref.get(ref_field) != sole[bound_field]:
+                        if (ref_field == "audited_output_digest"
+                                and any(item.get("code") == "binding_modified"
+                                        for item in diagnostics)):
+                            continue
                         diagnostics.append(_diag(code,
                                                  f"binding_ref {ref_field} differs",
                                                  claim_id=claim.get("claim_id"),
