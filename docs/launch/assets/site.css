@@ -135,8 +135,13 @@ button { background: none; border: 0; padding: 0; cursor: pointer; }
 .scroll td button:hover, .scroll td button[aria-pressed=true] { background: var(--line); }
 .scroll .g { margin-right: 6px; width: 7px; height: 7px; }
 .scroll .g.un { background: linear-gradient(var(--warn) 0 2px, transparent 2px 5px, var(--warn) 5px); }
+.scroll .why { display: block; font: 12px/1.3 var(--sans); letter-spacing: 0; color: var(--mute); }
+#ties td { padding-block: 9px; vertical-align: top; }
+#ties tbody th { padding-block: 9px; vertical-align: top; }
+.i-more { padding: 12px 0; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--mute); }
+:disabled { opacity: .5; cursor: default; }
 .hint { font-size: 14px; color: var(--mute); margin-top: 14px; }
-.cap { font-size: 14px; color: var(--mute); margin-top: 14px; }
+.cap { font-size: 14px; color: var(--mute); margin-top: 14px; max-width: 74em; }
 
 .ws-inspect { border-left: 1px solid var(--line); padding: 14px 20px 20px; min-width: 0; overflow-y: auto; max-height: 720px; grid-column: 3; grid-row: 2; }
 .i-head { display: flex; justify-content: space-between; align-items: center; }

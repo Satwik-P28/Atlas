@@ -54,6 +54,9 @@ def main() -> int:
     parser.add_argument("--db", default="var/phase9.db")
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--tickers", default="", help="comma-separated subset (default: all)")
+    parser.add_argument("--report", type=Path,
+                        default=ROOT / "artifacts" / "phase9_coverage_build.json",
+                        help="where to write the coverage report")
     args = parser.parse_args()
     path = (ROOT / args.db).resolve() if not Path(args.db).is_absolute() else Path(args.db)
     if path.exists() and not args.force:
@@ -181,7 +184,7 @@ def main() -> int:
         "source_manifest": str(MANIFEST.relative_to(ROOT)),
         "coverage_note": manifest["coverage_note"],
     }
-    output = ROOT / "artifacts" / "phase9_coverage_build.json"
+    output = args.report
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps({key: payload[key] for key in ("issuers", "filings", "evidence")}, indent=2))

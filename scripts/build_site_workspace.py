@@ -29,7 +29,6 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-COVERAGE_REPORT = ROOT / "artifacts" / "phase9_coverage_build.json"
 OUT = ROOT / "docs" / "launch" / "data" / "workspace.json"
 
 COMPANIES = (
@@ -84,13 +83,10 @@ def build() -> dict[str, Any]:
     companies = []
     with tempfile.TemporaryDirectory() as tmp:
         db = str(Path(tmp) / "site.db")
-        # The builder rewrites this tracked report as a side effect; a subset must not replace it.
-        before = COVERAGE_REPORT.read_bytes()
-        try:
-            _run([str(ROOT / "scripts" / "build_phase9_db.py"), "--db", db,
-                  "--tickers", ",".join(ticker for ticker, _, _ in COMPANIES)], tmp)
-        finally:
-            COVERAGE_REPORT.write_bytes(before)
+        # A subset build must not replace the tracked coverage report, so it gets its own path.
+        _run([str(ROOT / "scripts" / "build_phase9_db.py"), "--db", db,
+              "--report", str(Path(tmp) / "coverage.json"),
+              "--tickers", ",".join(ticker for ticker, _, _ in COMPANIES)], tmp)
         for ticker, cik, name in COMPANIES:
             views: dict[str, Any] = {}
             for cutoff in CUTOFFS:
@@ -98,9 +94,12 @@ def build() -> dict[str, Any]:
                                           "--cik", cik, "--date", cutoff], tmp))
                 if answer["truncated"]:
                     raise SystemExit(f"{ticker} {cutoff}: truncated result")
-                ends = sorted({fact["period_end"] for fact in answer["facts"]
-                               if fact["concept"] == "net_income" and _annual(fact)
-                               and fact["form_type"].startswith("10-K")})[-MAX_YEARS:]
+                # Contradicted years count too, so a conflict can never hide a year.
+                seen = [*answer["facts"], *(item for clash in answer["contradictions"]
+                                            for item in clash["candidates"])]
+                ends = sorted({item["period_end"] for item in seen
+                               if item["concept"] == "net_income" and _annual(item)
+                               and item["form_type"].startswith("10-K")})[-MAX_YEARS:]
                 rows: dict[str, dict[str, Any]] = {concept: {} for concept in CONCEPTS}
 
                 def wanted(item: dict[str, Any], ends: list[str] = ends) -> bool:

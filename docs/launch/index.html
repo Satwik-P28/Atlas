@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Atlas: financial research you can verify</title>
-<meta name="description" content="Atlas traces financial figures to the filings behind them, reports conflicts instead of hiding them, and lets anyone recheck the result. Open source and local.">
+<meta name="description" content="Atlas traces financial figures to the filings behind them, checks the arithmetic, and lets anyone recheck the result. Open source and local.">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#090a0d">
 <link rel="canonical" href="https://satwik-p28.github.io/Atlas/">
@@ -102,7 +102,7 @@
       </aside>
       <p class="sr" id="live" aria-live="polite"></p>
     </div>
-    <p class="cap">Real figures from archived SEC filings, not a live feed. Every state shown is <a href="https://github.com/Satwik-P28/Atlas/blob/main/scripts/build_site_workspace.py">what Atlas returned</a>.</p>
+    <p class="cap">Real figures from archived SEC filings, not a live feed. Every state shown is <a href="https://github.com/Satwik-P28/Atlas/blob/main/scripts/build_site_workspace.py">what Atlas returned</a>, using the unreleased development version. The published beta, 0.3.0b1, picks one value in some cases shown here as unresolved. To match this page, <a href="https://github.com/Satwik-P28/Atlas/blob/main/CONTRIBUTING.md#2-set-up-your-fork">install from source</a>.</p>
     <noscript><p class="cap">The workspace needs JavaScript. The same figures are in <a href="data/workspace.json">the data file</a>.</p></noscript>
   </section>
 
@@ -175,7 +175,7 @@
 <span class="k">atlas</span> serve <span class="f">--db-path</span> var/demo.db</code></pre>
       <p class="hint" id="code-note">Then open http://127.0.0.1:8000. The server has no login, so keep it on your own machine.</p>
     </div>
-    <p class="beta"><strong>Atlas is an experimental beta.</strong> Known correctness and verification defects are open in <a href="https://github.com/Satwik-P28/Atlas/issues/92">issue 92</a>, and no independent evaluation has been done. Read the <a href="https://github.com/Satwik-P28/Atlas/blob/main/docs/KNOWN_LIMITATIONS.md">known limitations</a> before relying on a result.</p>
+    <p class="beta"><strong>Atlas is an experimental beta.</strong> Known correctness and verification defects are open in <a href="https://github.com/Satwik-P28/Atlas/issues/92">issue 92</a>, and no independent evaluation has been done. The commands above install 0.3.0b1, which handles conflicting filings less strictly than the workspace on this page. Read the <a href="https://github.com/Satwik-P28/Atlas/blob/main/docs/KNOWN_LIMITATIONS.md">known limitations</a> before relying on a result.</p>
   </section>
 
   <section class="wrap people rv" id="community">

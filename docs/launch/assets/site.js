@@ -132,11 +132,11 @@
     const r = read(S.metric, S.period), co = D.companies[S.co], n = r.values.length;
     const why = r.s === 'ok' ? ['Verified', 'Atlas selected one value, and it matches the SEC record below. That confirms the source, not your reading of it.']
       : r.s === 'no' ? ['Unsupported', `Atlas has no ${NAMES[S.metric].toLowerCase()} record for ${co.name} in this period, so it returns nothing. It does not estimate one.`]
-      : r.flagged ? ['Unresolved', 'Atlas selected this value but flagged it, because the filing also reports a conflicting one for the same period.']
+      : r.flagged ? ['Unresolved', 'Atlas selected this value but flagged it, because the filing reports conflicting values for this line in at least one period.']
       : ['Unresolved', `Filings report ${n} different values for this period. Atlas lists them and selects none.`];
-    const seen = new Set(), ids = r.ids.filter(i => { const v = D.evidence[i].value; return !seen.has(v) && seen.add(v); });
-    $('#i-body').innerHTML = `<p class="i-sum"><strong><i class="g ${r.s}"></i>${why[0]}</strong>${esc(why[1])}</p>${ids.map((i, k) => record(i, k === 0)).join('')}
-      <div class="repro">Reproduce with a database that holds these filings<code>atlas --json asof --cik ${co.cik} --date ${D.cutoffs[S.cut]} --concept ${S.metric}</code></div>`;
+    const all = r.ids.length, seen = new Set(), ids = r.ids.filter(i => { const v = D.evidence[i].value; return !seen.has(v) && seen.add(v); });
+    $('#i-body').innerHTML = `<p class="i-sum"><strong><i class="g ${r.s}"></i>${why[0]}</strong>${esc(why[1])}</p>${ids.map((i, k) => record(i, k === 0)).join('')}${all > ids.length ? `<p class="i-more">${all} records in total. One is shown for each distinct value.</p>` : ''}
+      <div class="repro">Reproduce from source, after building the database with <span class="mono">scripts/build_phase9_db.py</span><code>atlas --db var/phase9.db --json asof --cik ${co.cik} --date ${D.cutoffs[S.cut]} --concept ${S.metric}</code></div>`;
   }
 
   const cellMark = r => r.s === 'ok' ? '' : `<i class="g ${r.s}"></i>`;
@@ -158,14 +158,15 @@
     const stop = lines.filter(l => l.r.values.length !== 1);
     if (stop.length) return { lines, stop };
     const n = m => BigInt(lines.find(l => l.m === m).r.values[0]), sum = a => a.reduce((x, m) => x + n(m), 0n);
-    return { lines, stop, diff: sum(t.plus) - sum(t.minus) - n(t.total) };
+    return { lines, stop, flagged: lines.filter(l => l.r.s === 'un'), diff: sum(t.plus) - sum(t.minus) - n(t.total) };
   }
   function ties() {
     const ps = view().periods.slice().reverse();
     $('#ties').innerHTML = `<thead><tr><th scope="col"><span class="sr">Check</span></th>${ps.map(p => `<th scope="col">${fy(p)}</th>`).join('')}</tr></thead><tbody>${TIES.map(t => `<tr><th scope="row">${t.name}</th>${ps.map(p => {
       const k = tie(t, p);
-      if (k.stop.length) return `<td title="${esc(k.stop.map(l => NAMES[l.m] + ': ' + STATE[l.r.s].toLowerCase()).join('; '))}"><i class="g ${k.stop.some(l => l.r.s === 'no') ? 'no' : 'un'}"></i>not testable</td>`;
-      return k.diff === 0n ? '<td><i class="g ok"></i>ties</td>' : `<td><i class="g x"></i>off by ${inMillions(k.diff < 0n ? -k.diff : k.diff)}</td>`;
+      if (k.stop.length) return `<td><i class="g ${k.stop.some(l => l.r.s === 'no') ? 'no' : 'un'}"></i>not testable<span class="why">${esc(k.stop.map(l => NAMES[l.m].toLowerCase()).join(', '))}</span></td>`;
+      const flag = k.flagged.length ? `<span class="why">${esc(k.flagged.map(l => NAMES[l.m].toLowerCase()).join(', '))} flagged</span>` : '';
+      return k.diff === 0n ? '<td><i class="g ok"></i>ties' + flag + '</td>' : `<td><i class="g x"></i>off by ${inMillions(k.diff < 0n ? -k.diff : k.diff)}${flag}</td>`;
     }).join('')}</tr>`).join('')}</tbody>`;
   }
 
@@ -184,6 +185,11 @@
     $('#inspector').hidden = !open; ws.dataset.inspect = open ? 'open' : 'closed';
     $('#open').setAttribute('aria-expanded', open); $('#open').textContent = open ? 'Hide evidence' : 'Show evidence';
     if (focus) (open ? $('#close') : $('#open')).focus({ preventScroll: true });
+  }
+  /* On narrow screens the panel sits below the chart, so bring it into view. */
+  function reveal() {
+    const p = $('#inspector');
+    if (!p.hidden && p.getBoundingClientRect().top > innerHeight - 160) p.scrollIntoView({ block: 'nearest', behavior: still.matches ? 'auto' : 'smooth' });
   }
   function hover(b) {
     if (!b) return plot.classList.remove('on');
@@ -214,10 +220,10 @@
     $$('[data-range]').forEach(b => b.addEventListener('click', () => { S.range = +b.dataset.range; $$('[data-range]').forEach(o => o.setAttribute('aria-pressed', o === b)); render(); }));
     tabs($('.views'), t => $$('.view').forEach(v => { const on = v.id === t.getAttribute('aria-controls'); v.hidden = !on; v.classList.toggle('swap', on); }));
     $('#side').addEventListener('click', e => { const open = ws.dataset.side !== 'open'; ws.dataset.side = open ? 'open' : 'closed'; e.currentTarget.setAttribute('aria-expanded', open); e.currentTarget.setAttribute('aria-label', open ? 'Collapse company list' : 'Expand company list'); });
-    $('#open').addEventListener('click', () => panel($('#inspector').hidden));
+    $('#open').addEventListener('click', () => { panel($('#inspector').hidden); reveal(); });
     $('#close').addEventListener('click', () => panel(false, true));
     ws.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#inspector').hidden) panel(false, $('#inspector').contains(document.activeElement)); });
-    cols.addEventListener('click', e => { const b = e.target.closest('.col'); if (b) { selectPeriod(b.dataset.p); panel(true); } });
+    cols.addEventListener('click', e => { const b = e.target.closest('.col'); if (b) { selectPeriod(b.dataset.p); panel(true); reveal(); } });
     cols.addEventListener('keydown', e => {
       const all = $$('.col', cols), i = all.indexOf(document.activeElement), j = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: all.length - 1 }[e.key];
       if (i < 0 || j === undefined) return;
@@ -227,9 +233,9 @@
     cols.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') hover(e.target.closest('.col')); });
     plot.addEventListener('pointerleave', () => hover(null));
     cols.addEventListener('focusout', () => hover(null));
-    $('#table').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const { m, p } = b.dataset; S.metric = m; S.period = p; if (!view().periods.slice(-S.range).includes(p)) { S.range = 99; $$('[data-range]').forEach(o => o.setAttribute('aria-pressed', o.dataset.range === '99')); } render(); panel(true); $(`#table [data-m=${m}][data-p="${p}"]`).focus({ preventScroll: true }); });
+    $('#table').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const { m, p } = b.dataset; S.metric = m; S.period = p; if (!view().periods.slice(-S.range).includes(p)) { S.range = 99; $$('[data-range]').forEach(o => o.setAttribute('aria-pressed', o.dataset.range === '99')); } render(); panel(true); reveal(); $(`#table [data-m=${m}][data-p="${p}"]`).focus({ preventScroll: true }); });
     let small = innerWidth < 700;
-    addEventListener('resize', () => { if (small !== innerWidth < 700) { small = !small; cols.dataset.key = ''; chart(); } });
+    addEventListener('resize', () => { if (small !== innerWidth < 700) { small = !small; $$('.x', cols).forEach(x => { const p = x.parentNode.dataset.p; x.dataset.x = small ? '’' + p.slice(2, 4) : fy(p); }); } });
     render(); cases();
   }
 
@@ -248,7 +254,7 @@
     const stop = [...new Set(k.stop.map(l => NAMES[l.m].toLowerCase()))].join(', ');
     const [glyph, head, val, note] = k.stop.length ? ['un', 'Can’t be tested', '', `Filings disagree on ${stop}, so Atlas selects no value to test.`]
       : k.diff === 0n ? ['ok', 'Ties exactly', '0', 'The lines add up to the dollar as filed.']
-      : ['x', 'Does not tie', inMillions(k.diff < 0n ? -k.diff : k.diff), which ? 'The equity line is tagged StockholdersEquity, which leaves out noncontrolling interests.' : 'The filing reports whole millions, so a gap of 1 is consistent with rounding.'];
+      : ['x', 'Does not tie', inMillions(k.diff < 0n ? -k.diff : k.diff), which ? 'The equity line is tagged StockholdersEquity, which leaves out noncontrolling interests. Atlas marks that figure unresolved, so treat this result as provisional.' : 'The filing reports whole millions, so a gap of 1 is consistent with rounding.'];
     $('#tie').innerHTML = `<p class="quiet" style="margin-bottom:18px;font-size:14.5px">Year ended ${day(period)}, USD millions</p><div class="bars"><div class="row">${line(big)}<div class="track" aria-hidden="true">${bar(big, 'a')}</div></div>
       <div class="row">${line(parts[0])}${line(parts[1])}<div class="track" aria-hidden="true">${bar(parts[0], '')}${bar(parts[1], '')}</div></div></div>
       <div class="gap" role="status"><strong><i class="g ${glyph}"></i>${head}</strong><span class="mono">${val && val !== '0' ? 'gap ' + val : val}</span></div><p class="hint">${note}</p>`;
@@ -256,7 +262,7 @@
   }
 
   fetch('data/workspace.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(start)
-    .catch(() => { $('#fig').textContent = 'Demo data didn’t load'; $('#fig-more').textContent = 'Reload the page to try again.'; });
+    .catch(() => { $('#fig').textContent = 'Demo data didn’t load'; $('#fig-more').textContent = 'Reload the page to try again.'; $$('#ws button, #ws select').forEach(b => { b.disabled = true; }); $('#tie').textContent = 'These examples use the same data, which didn’t load.'; });
 
   /* ------------------------------------------------------- claim to cells */
   const CLAIMS = { total: [['t'], 'Row “Total net sales”, column 2026'], growth: [['t', 'p'], '478,834 ÷ 416,161 − 1 = 15.06%'], foot: [['l', 't'], '254,098 + 37,929 + 27,929 + 35,577 + 123,301 = 478,834'] };
@@ -324,7 +330,7 @@
   const CODE = {
     install: [$('#code code').innerHTML, $('#code-note').textContent],
     ask: [`${k('atlas')} ${f('--db')} var/demo.db ${f('--json')} asof \\\n  ${f('--cik')} 0000320193 ${f('--date')} 2024-12-01 ${f('--concept')} revenue\n\n${note('# from the last record returned')}\n${note('# "value": "391035000000"')}\n${note('# "evidence_id": "EV-da629b4520aa515e99090a1e"')}`, 'Apple’s fiscal 2024 revenue. The workspace on this page shows the same evidence ID.', 'atlas --db var/demo.db --json asof --cik 0000320193 --date 2024-12-01 --concept revenue'],
-    mcp: [`{\n  ${str('"mcpServers"')}: {\n    ${str('"atlas"')}: {\n      ${str('"command"')}: ${str('"atlas"')},\n      ${str('"args"')}: [${str('"mcp"')}, ${str('"--db-path"')}, ${str('"/abs/path/demo.db"')}]\n    }\n  }\n}`, 'Seventeen local tools, read-only by default. Each returns a source or a refusal.']
+    mcp: [`{\n  ${str('"mcpServers"')}: {\n    ${str('"atlas"')}: {\n      ${str('"command"')}: ${str('"atlas"')},\n      ${str('"args"')}: [${str('"mcp"')}, ${str('"--db-path"')}, ${str('"/abs/path/demo.db"')}]\n    }\n  }\n}`, 'Seventeen local tools, read-only by default. Financial values come with their source, or a refusal.']
   };
   let active = 'install';
   tabs($('.code-bar'), t => { active = t.dataset.code; $('#code code').innerHTML = CODE[active][0]; $('#code-note').textContent = CODE[active][1]; $('#code').setAttribute('aria-labelledby', t.id); });
