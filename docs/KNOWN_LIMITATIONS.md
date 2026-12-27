@@ -1,4 +1,8 @@
-# Known limitations — v0.3.0-beta.1
+# Known limitations — v0.3.0-beta.2
+
+**Status:** this page describes the target `v0.3.0-beta.2` metadata (`0.3.0b2`). The beta.2
+artifacts are not built, certified or published yet. `v0.3.0-beta.1` / `0.3.0b1` remains the latest
+published release, and its artifact record is preserved in `docs/RELEASE_GATES.json`.
 
 Every item here is a statement about this release, not about what Atlas is trying to become. Where a
 capability is absent it is named as absent, because a misleading "supported" label is worse than a
@@ -12,16 +16,17 @@ missing feature.
 | One open-data bulk release has never been published or restored | The open-data engine's committed artefacts describe historical measurements of bytes that are not in the tree, so nobody has downloaded a published dataset and rebuilt from it | **Open.** Release pages, assets and the PyPI package for the published betas and this release exist (see below); what is missing is a bulk open-data release and an independent restore |
 | No external human usability evaluation | Claimed usability is author-tested only | **NOT RUN**; package prepared, results absent, and no release claim depends on it |
 
-## Publication state (verified 2026-11-30)
+## Publication state
 
 | Surface | Verified state |
 | --- | --- |
-| GitHub releases | `v0.2.0-beta.1` (2026-11-26), `v0.2.0-beta.2` (2026-11-27) and `v0.3.0-beta.1` (2026-11-30), all prereleases; the current one ships wheel, sdist, sanitized source snapshot, SBOM and `SHA256SUMS` |
-| PyPI | `atlas-quant` 0.3.0b1 published on 2026-11-30 by trusted publishing (run `46509249667`). The wheel and sdist SHA-256 served by the PyPI JSON API equal the GitHub release assets. `0.2.0b2` remains published |
-| Pages site | `https://satwik-p28.github.io/Atlas/` returns HTTP 200 and names `v0.3.0-beta.1` (deploy `46509492165`) |
-| Hosted CI | `46507214192` (candidate `f27baf5`), `46508809489` (certification `1dd88f9`) and `46509494405` (published `main` `f547168`): **14/14 jobs each**. The PyPI run and the Pages deploy also succeeded; no failing workflow remains on `main` |
-| Pull requests | PR #1 (`data/open-data-engine`) is merged as `f27baf5`; no pull request is open |
-| PyPI metadata warning | The upload logs `long_description` / `long_description_content_type` missing, so the PyPI project page has no README body. The upload succeeded and the hashes match; correcting the metadata changes the wheel, so it is deferred to the next release rather than retro-fitted here |
+| `v0.3.0-beta.2` (target) | **Not built, certified, tagged or published.** The source tree carries version `0.3.0b2` / label `v0.3.0-beta.2`. Final artifacts are built after correctness PRs #88 and #110 merge; new hashes are then recorded in `docs/RELEASE_GATES.json` |
+| GitHub releases (latest published) | `v0.2.0-beta.1` (2026-11-26), `v0.2.0-beta.2` (2026-11-27) and `v0.3.0-beta.1` (2026-11-30), all prereleases. The beta.1 release ships wheel, sdist, sanitized source snapshot, SBOM and `SHA256SUMS` |
+| PyPI (latest published) | `atlas-quant` 0.3.0b1 published on 2026-11-30 by trusted publishing (run `46509249667`). The wheel and sdist SHA-256 served by the PyPI JSON API equal the GitHub release assets. `0.2.0b2` remains published; `0.3.0b2` is not uploaded |
+| Pages site | `https://satwik-p28.github.io/Atlas/` returns HTTP 200; the published deploy `46509492165` names `v0.3.0-beta.1`. The source landing page is updated for beta.2 pending the next deploy |
+| Hosted CI (beta.1 record) | `46507214192` (candidate `f27baf5`), `46508809489` (certification `1dd88f9`) and `46509494405` (published `main` `f547168`): **14/14 jobs each** |
+| Pull requests | Correctness work is running in PRs #88 and #110, which touch `claims.py`, `equity.py`, `memo.py`, `_claims_impl.py` and `_equity_impl.py`. This metadata branch does not include them |
+| PyPI metadata warning | Beta.1 upload logs `long_description` / `long_description_content_type` missing, so the beta.1 PyPI page has no README body. `pyproject.toml` now declares `readme = "README.md"`; the warning is resolved on the next built wheel, not retro-fitted to beta.1 |
 
 ## Product gaps
 
@@ -74,7 +79,7 @@ missing feature.
   available; price reconstructions are filtered by session date and reported as `unverified` at the
   cutoff rather than claimed as historically published values.
 
-## Open-data and financial-normalisation limits (v0.3.0-beta.1)
+## Open-data and financial-normalisation limits (carried into v0.3.0-beta.2)
 
 - **No open-data bulk release has been published or restored.** The committed artefacts describe
   measurements of bytes that are not in the tree; nobody has yet downloaded a published dataset and
@@ -104,10 +109,10 @@ missing feature.
 
 ## Engineering limits
 
-- **Windows and macOS are certified by hosted CI, not by the author's environment.** The release
-  wheel installs and runs `init`, `doctor`, `demo`, the health endpoint and the MCP handshake on
+- **Windows and macOS are certified by hosted CI, not by the author's environment.** The beta.1 release
+  wheel installed and ran `init`, `doctor`, `demo`, the health endpoint and the MCP handshake on
   ubuntu-latest, macos-latest and windows-latest in hosted CI runs `46507214192` and `46508809489`
-  (14/14 jobs each). The earlier Windows failure — `atlas.open_data.benchmark` importing the
+  (14/14 jobs each). The beta.2 wheel is not built yet and must be recertified. The earlier Windows failure — `atlas.open_data.benchmark` importing the
   POSIX-only `resource` module at module scope, which broke every `atlas data …` command — was fixed
   before this release by making the import optional, and the hosted Windows job now passes.
   Author-side execution is macOS arm64 (Python 3.12.16); the real-SEC network journey was recorded
