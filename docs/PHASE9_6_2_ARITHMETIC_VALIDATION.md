@@ -25,8 +25,14 @@ reusing `Cell.value`. A mismatch yields `unverified_calculation` rather than an 
 ## Refusal tests
 
 Dash cells, missing metrics, wrong prior period, zero denominators, conflicting units, merged
-headers, duplicate labels and future cutoffs all abstain or stay unresolved. Footnote markers are
-stripped but recorded. A dash is never treated as zero.
+headers, duplicate labels and future cutoffs all abstain or stay unresolved. Recognised trailing
+footnote markers are separated for numeric parsing while the printed evidence keeps them; the
+independent verifier uses the same rule. Missing footnote content, pointer-only notes or a
+scope/unit/period/basis-changing or conflicting duplicate footnote is a controlled abstention
+(`footnote_unresolved`, `footnote_qualification`, `footnote_scope_change`), not an unqualified
+answer. Markers on a row label or column header qualify the cells in that row or column.
+Unrecognised footnote prose also fails closed rather than being assumed immaterial. A dash is
+never treated as zero.
 
 ## Scope of the claim
 

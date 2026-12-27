@@ -198,6 +198,7 @@ class EvidenceRecord:
     accession_number: str | None = None
     form_type: str | None = None
     supersedes: str | None = None
+    amends_accession: str | None = None
     derivation_rule: str | None = None
     transformation_lineage: str | None = None
     limitations: str | None = None
@@ -280,6 +281,8 @@ class EvidenceRecord:
         source_concept: str | None = None,
         accession_number: str | None = None,
         form_type: str | None = None,
+        supersedes: str | None = None,
+        amends_accession: str | None = None,
         accepted_at: Any | None = None,
         filed_date: Any | None = None,
         raw_doc_id: str | None = None,
@@ -359,11 +362,22 @@ class EvidenceRecord:
             "revision_kind": revision_kind_value,
             "derivation_kind": derivation_kind_value,
         }
+        # Debt candidates overlap by design: two different source elements can assert
+        # the same amount for the same filing and period (for example CommercialPaper
+        # and ShortTermBorrowings both equal to 1,000,000,000). They are distinct
+        # candidates until filing/period support resolves them, so the debt source tag
+        # must be part of the evidence identity. Non-debt identities are unchanged.
+        debt_tag_identity = concept in {
+            "long_term_debt", "short_term_debt", "reported_total_debt"
+        } and bool(source_concept)
+        if debt_tag_identity:
+            identity["taxonomy"] = taxonomy or ""
+            identity["source_concept"] = source_concept or ""
         digest = hashlib.sha256(json.dumps(identity, sort_keys=True).encode("utf-8")).hexdigest()
         generated_id = make_evidence_id(
             source_id=source_id,
             entity_id=entity_id,
-            concept=concept,
+            concept=(f"{concept}@{taxonomy}:{source_concept}" if debt_tag_identity else concept),
             accession_number=accession_number,
             period_start=period_start,
             period_end=period_end,
@@ -408,6 +422,8 @@ class EvidenceRecord:
             raw_doc_id=raw_doc_id,
             accession_number=accession_number,
             form_type=form_type,
+            supersedes=supersedes,
+            amends_accession=amends_accession,
             revision_kind=revision_kind_value,
             derivation_kind=derivation_kind_value,
             derivation_rule=derivation_rule,

@@ -1,0 +1,100 @@
+{
+  "_atlas_debt_support": [],
+  "cik": "0000900007",
+  "entityName": "Atlas Debt Fixture ambiguous_short_term",
+  "facts": {
+    "us-gaap": {
+      "CashAndCashEquivalentsAtCarryingValue": {
+        "units": {
+          "USD": [
+            {
+              "accn": "0000900007-24-000001",
+              "end": "2023-12-31",
+              "filed": "2024-02-15",
+              "form": "10-K",
+              "fp": "FY",
+              "fy": 2023,
+              "val": 100
+            }
+          ]
+        }
+      },
+      "CommercialPaper": {
+        "units": {
+          "USD": [
+            {
+              "accn": "0000900007-24-000001",
+              "end": "2023-12-31",
+              "filed": "2024-02-15",
+              "form": "10-K",
+              "fp": "FY",
+              "fy": 2023,
+              "val": 50
+            }
+          ]
+        }
+      },
+      "CommonStockSharesOutstanding": {
+        "units": {
+          "shares": [
+            {
+              "accn": "0000900007-24-000001",
+              "end": "2023-12-31",
+              "filed": "2024-02-15",
+              "form": "10-K",
+              "fp": "FY",
+              "fy": 2023,
+              "val": 100
+            }
+          ]
+        }
+      },
+      "LongTermDebtCurrent": {
+        "units": {
+          "USD": [
+            {
+              "accn": "0000900007-24-000001",
+              "end": "2023-12-31",
+              "filed": "2024-02-15",
+              "form": "10-K",
+              "fp": "FY",
+              "fy": 2023,
+              "val": 100
+            }
+          ]
+        }
+      },
+      "LongTermDebtNoncurrent": {
+        "units": {
+          "USD": [
+            {
+              "accn": "0000900007-24-000001",
+              "end": "2023-12-31",
+              "filed": "2024-02-15",
+              "form": "10-K",
+              "fp": "FY",
+              "fy": 2023,
+              "val": 300
+            }
+          ]
+        }
+      },
+      "Revenues": {
+        "units": {
+          "USD": [
+            {
+              "accn": "0000900007-24-000001",
+              "end": "2023-12-31",
+              "filed": "2024-02-15",
+              "form": "10-K",
+              "fp": "FY",
+              "fy": 2023,
+              "start": "2023-01-01",
+              "val": 500
+            }
+          ]
+        }
+      }
+    }
+  }
+}

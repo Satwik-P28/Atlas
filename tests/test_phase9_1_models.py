@@ -204,7 +204,9 @@ def test_jpm_and_gs_use_residual_income_and_unh_uses_justified_earnings(phase9):
     assert insurer["institution"]["partial"] is True
     assert insurer["contract"]["state"] == ARITHMETICALLY_VERIFIED
 
-    industrial = service.valuation("AAPL")
+    # ATL-WO-1: the archived issuer has no supported total debt, so a DCF equity bridge
+    # requires an explicit caller debt assumption instead of a zero default.
+    industrial = service.valuation("AAPL", assumptions={"debt": 0.0})
     assert industrial["method"] == DCF
     assert industrial["dcf"] is not None
 

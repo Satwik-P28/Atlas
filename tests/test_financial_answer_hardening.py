@@ -184,7 +184,8 @@ def _cell(**overrides) -> Cell:
                 section_path="", table_caption=None, row=1, column=2, row_label="Revenue",
                 column_label="2022", period="2022", currency="USD", unit="USD", scale=6,
                 sign_convention="plain", raw="100", value="100", statement_family="income",
-                entity_scope="consolidated", source_sha256="s")
+                entity_scope="consolidated", source_sha256="s",
+                statement_title="CONSOLIDATED STATEMENTS OF INCOME")
     base.update(overrides)
     return Cell(**base)
 

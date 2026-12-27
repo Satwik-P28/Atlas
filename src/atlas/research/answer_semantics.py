@@ -1,4 +1,4 @@
-"""Held-out evaluation of financial answer semantics (version 10.0.1).
+"""Held-out evaluation of financial answer semantics (version 10.0.3).
 
 The question this module scores is narrow and checkable: *did the system read the filing's
 statement correctly* — the right amount, from the right period column, in the right unit, citing
@@ -27,6 +27,10 @@ Scoring separates the ways of being wrong:
 Numerical accuracy (amount, period, unit), citation accuracy (the cited accession, row and
 raw text) and fully source-correct accuracy (all of them together) are reported separately.
 The headline ``exact_answer_rate`` is the combined criterion.
+
+A cited row label is compared in canonical form, so a printed footnote marker — ``Total
+assets(a)`` against the reviewed ``Total assets`` — is not read as a different row. The
+citation itself keeps the label as printed, which is what a reader checks the filing against.
 """
 
 from __future__ import annotations
@@ -42,13 +46,13 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from .financial_answers import FinancialAnswerEngine
-from .financial_concepts import CONCEPTS, ConceptResolver, _label_score, bind
+from .financial_concepts import CONCEPTS, ConceptResolver, _label_score, bind, canonical_label
 from .financial_verification import VerificationError, evaluate as verify_evaluate, round_half_up
 from .geometry_resolution import GeometryDocument, GeometryResolver, SourceIntegrityError
 from .knowledge import KnowledgeEngine
 from .table_geometry import parse_tables
 
-EVALUATION_VERSION = "10.0.2"
+EVALUATION_VERSION = "10.0.3"
 SCOPES = {"accession", "as_of"}
 ANSWERABLE_CLASSES = {"xbrl_verified"}
 ABSTENTION_CLASSES = {"conflicting_evidence", "structurally_unanswerable"}
@@ -588,6 +592,18 @@ def _source_matches(question: Question, gold: dict[str, Any],
         if question.scope == "accession" else True
 
 
+def _labels_match(got: object, want: object) -> bool:
+    """Compare two row labels for identity, ignoring footnote markers and case.
+
+    A trailing ``(a)`` is provenance, not part of the row's name: JPMorgan prints
+    ``Total assets(a)`` on the consolidated total-assets line, while review recorded the row as
+    ``Total assets``. Comparing the strings literally turned that transcription difference into
+    a citation failure for a faithful citation, so the comparison canonicalises both sides.
+    The citation still reports the printed label, so a reader checks it against the filing.
+    """
+    return canonical_label(str(got or "")) == canonical_label(str(want or ""))
+
+
 def _citation_matches(question: Question, response: dict[str, Any]) -> bool:
     expected = question.expect.get("citations") or []
     citations = response.get("citations") or []
@@ -598,8 +614,8 @@ def _citation_matches(question: Question, response: dict[str, Any]) -> bool:
             return False
         if want.get("accession") and got.get("accession") != want["accession"]:
             return False
-        labels = {str(label).strip().lower() for label in want.get("row_labels", [])}
-        if labels and str(got.get("row_label") or "").strip().lower() not in labels:
+        labels = want.get("row_labels") or []
+        if labels and not any(_labels_match(got.get("row_label"), label) for label in labels):
             return False
     return True
 

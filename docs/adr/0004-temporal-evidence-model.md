@@ -50,25 +50,39 @@ filters on `observed_at`. Both are exposed in the API and the CLI, results carry
 and the policy id, and tests assert they give different answers for the same instant when
 publication and ingestion differ.
 
-### 5. Supersession only on change
+### 5. Supersession only with an explicit revision and target link
 
 A later filing repeating a prior value is a new observation, not a revision. Marking it
-superseded would misstate the source history. Records are linked when the **value
-changes**, with a reason (`later_filing_same_period`, `amendment_of_…`, `restatement`).
+superseded would misstate the source history. A supersession edge is created only when all
+of these hold: the records share the same lineage key; both have non-empty distinct
+accessions; the later record's revision kind is `amendment`, `restatement` or `correction`
+with direct provenance for that kind; exactly one target link resolves inside the lineage
+(`record.supersedes` and/or `filing.amends_accession`); and both records have known public
+availability with the revision not earlier than its target. Form `/A` alone is
+filing-level evidence only and is not a target link. Value change, chronology, different
+accessions or ingestion order never create an edge. A later or same-instant filing that
+does not validly supersede is a competing assertion: differing values are a conflict and
+no value is selected.
 
-### 6. Ingestion order is a first-class tie-break
+### 6. Conflicts are refused, not adjudicated
 
-Two records can share an availability instant (a correction filed with the same
-acceptance second). Quality, then `ingest_seq`, then evidence id provide a deterministic
-order. Without `ingest_seq`, corrected values ordered by hash — a real defect found while
-testing corrections, fixed by adding the column.
+Two records can share an availability instant or differ in availability date and still
+assert different values for the same fact. Quality, verification, `ingest_seq`, ingestion
+order, availability order and accession order are never used to choose a winner. The
+conflict keeps both candidates with full provenance, reports `reason_code="conflicting"`
+and a `conflict_kind` (`same_filing`, `unresolved_revision`, `cross_filing` or
+`same_instant`), and leaves `selected=null`. Deterministic ordering still applies to the
+earliest evidence of an unchanged value and to candidate lists.
 
 ### 7. Selection policy is versioned and explained
 
-`atlas.select.point_in_time.v1` (superseded by v2 — see ADR 0009): lowest basis tier first (source beats derived), then
-latest version at or before the query instant, then earliest evidence of an unchanged
-value, with contradictions reported rather than averaged. Results always carry
-completeness, exclusions and contradictions.
+`atlas.select.point_in_time.v3`: lowest basis tier first (source beats derived); eligible
+candidates at the query instant grouped by lineage; valid evidenced revision edges only;
+conflicts refused with both candidates; earliest evidence of an unchanged value; restated
+or amended values retain their predecessors in `superseded_assertions` and
+`supersessions`. Results always carry completeness, exclusions, contradictions and
+supersessions. Earlier policy ids remain named on historical results (ADR 0009 records
+v2 and the v3 change).
 
 ## Consequences
 

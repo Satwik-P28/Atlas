@@ -351,9 +351,9 @@ _CONCEPTS: tuple[ConceptDef, ...] = (
         "instant",
         [("us-gaap", "LongTermDebtNoncurrent"), ("us-gaap", "LongTermDebt")],
         note=(
-            "LongTermDebtNoncurrent excludes current maturities; LongTermDebt may be total. "
-            "Debt is the least comparable balance-sheet concept across issuers - see "
-            "docs/CONCEPTS.md."
+            "LongTermDebtNoncurrent excludes current maturities; LongTermDebt may include "
+            "current maturities or be a total. Inclusion and total status require filing/period "
+            "support and are never inferred from the tag name - see docs/CONCEPTS.md."
         ),
     ),
     _c(
@@ -368,6 +368,22 @@ _CONCEPTS: tuple[ConceptDef, ...] = (
             ("us-gaap", "ShortTermBorrowings"),
             ("us-gaap", "CommercialPaper"),
         ],
+        note=(
+            "Short-term debt tags can overlap. Candidates are kept distinct by source tag "
+            "and are only summed when filing/period support establishes disjointness."
+        ),
+    ),
+    _c(
+        "reported_total_debt",
+        Statement.BALANCE,
+        "Reported total debt",
+        UnitKind.MONETARY,
+        "instant",
+        [("us-gaap", "DebtLongtermAndShorttermCombinedAmount")],
+        note=(
+            "A combined debt element is only a valid reported total when filing/period "
+            "support identifies it as total debt. The tag name alone never establishes that."
+        ),
     ),
     _c(
         "shares_outstanding",
@@ -487,13 +503,14 @@ DERIVATIONS: dict[str, DerivationDef] = {
         key="total_debt",
         statement=Statement.BALANCE,
         label="Total debt (derived)",
-        rule_id="atlas.derived.total_debt.v1",
+        rule_id="atlas.derived.total_debt.v2",
         requires=("long_term_debt", "short_term_debt"),
         unit_kind=UnitKind.MONETARY,
         period_type="instant",
         description=(
-            "long_term_debt + short_term_debt. Both components must be present at the same "
-            "instant; a partial sum is reported as such rather than as total debt."
+            "Sum of a complete supported set of disjoint debt addends at the same instant and "
+            "unit, with included subsets removed. Missing components are never treated as zero; "
+            "unsupported inclusion or disjointness is ambiguous."
         ),
     ),
     "free_cash_flow": DerivationDef(

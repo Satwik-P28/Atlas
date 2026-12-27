@@ -175,12 +175,22 @@ def _section_historical_reconstruction(context: DemoContext) -> None:
     before = kernel.as_of(issuer_id, "2024-06-01T00:00:00Z", concepts=["revenue"])
     after = kernel.as_of(issuer_id, "2024-09-01T00:00:00Z", concepts=["revenue"])
     before_fact = next(fact for fact in before.facts if fact.unit == "USD")
-    after_fact = next(fact for fact in after.facts if fact.unit == "USD")
+    after_fact = next((fact for fact in after.facts if fact.unit == "USD"), None)
+    after_conflict = next(
+        (item for item in after.contradictions if item["unit"] == "USD"), None
+    )
     context.say()
     context.say(f"as of 2024-06-01 : {before_fact.value:>12} {before_fact.unit}  "
                 f"evidence {before_fact.evidence_id}  accession {before_fact.accession_number}")
-    context.say(f"as of 2024-09-01 : {after_fact.value:>12} {after_fact.unit}  "
-                f"evidence {after_fact.evidence_id}  accession {after_fact.accession_number}")
+    if after_fact is not None:
+        context.say(f"as of 2024-09-01 : {after_fact.value:>12} {after_fact.unit}  "
+                    f"evidence {after_fact.evidence_id}  accession {after_fact.accession_number}")
+    elif after_conflict is not None:
+        context.say(f"as of 2024-09-01 : CONFLICT ({after_conflict['reason_code']}/"
+                    f"{after_conflict['conflict_kind']}); no value selected")
+        for candidate in after_conflict["candidates"]:
+            context.say(f"  candidate {candidate['value']:>12} {candidate['unit']}  "
+                        f"accession {candidate['accession_number']}  form {candidate['form_type']}")
     context.say(f"records withheld because they were not yet public at 2024-06-01: {before.excluded_not_yet_available}")
     leaked = before_fact.value == "90000000"
     context.say(f"no look-ahead leakage: {'PASS' if not leaked else 'FAIL'}")
@@ -193,7 +203,8 @@ def _section_historical_reconstruction(context: DemoContext) -> None:
         context.say(f"  {record.evidence_id}  value={record.value_numeric:>10} {record.unit:>3}  "
                     f"available={record.availability_time}  revision={record.revision_kind}  "
                     f"accession={record.accession_number}")
-    chain = kernel.lineage(after_fact.evidence_id)
+    target = after_fact or (usd_versions[-1] if usd_versions else None)
+    chain = kernel.lineage(target.evidence_id) if target is not None else []
     superseded = [entry for entry in chain if entry["superseded_by"]]
     context.say(f"supersession links: {len(superseded)} "
                 f"({', '.join(entry['evidence_id'] + ' -> ' + ','.join(entry['superseded_by']) for entry in superseded)})")
@@ -209,8 +220,18 @@ def _section_historical_reconstruction(context: DemoContext) -> None:
     context.results["historical_reconstruction"] = {
         "as_of_2024_06_01": {"value": before_fact.value, "evidence_id": before_fact.evidence_id,
                              "accession": before_fact.accession_number},
-        "as_of_2024_09_01": {"value": after_fact.value, "evidence_id": after_fact.evidence_id,
-                             "accession": after_fact.accession_number},
+        "as_of_2024_09_01": (
+            {"value": after_fact.value, "evidence_id": after_fact.evidence_id,
+             "accession": after_fact.accession_number}
+            if after_fact is not None
+            else {
+                "status": "conflicting",
+                "value": None,
+                "evidence_id": None,
+                "accession": None,
+                "conflict_kind": after_conflict["conflict_kind"] if after_conflict else None,
+            }
+        ),
         "look_ahead_leak": leaked,
         "withheld": before.excluded_not_yet_available,
         "versions": len(usd_versions),
@@ -505,9 +526,29 @@ def _section_financial_answer(context: DemoContext) -> None:
         context.results["financial_answer"] = {"status": "binding_failed"}
         return
     answer = resolver.answers.lookup_bound(binding, cutoff)
+    footnote_refs = list(getattr(binding, "footnotes", ()) or ())
+    footnote_content = [dict(entry) for entry in
+                        (getattr(binding, "footnote_content", ()) or ())]
+    if answer.get("outcome") != "answered":
+        context.say(f"answer     : refused ({answer.get('reason')})")
+        context.say(f"outcome    : {answer.get('outcome')}  verification refused")
+        context.results["financial_answer"] = {
+            "status": "refused",
+            "reason": answer.get("reason"),
+            "context": answer.get("context"),
+            "raw": binding.raw,
+            "footnotes": footnote_refs,
+            "footnote_content": footnote_content,
+        }
+        return
     context.say(f"answer     : {answer.get('display') or answer.get('value')} {binding.currency} "
                 f"({binding.row_label}, {binding.period}, {binding.statement_title})")
     context.say(f"outcome    : {answer.get('outcome')}  verification={answer.get('verification')}")
+    if footnote_refs:
+        context.say(f"footnotes  : {', '.join(f'({marker})' for marker in footnote_refs)} "
+                    f"(original value: {binding.raw})")
+        for entry in footnote_content:
+            context.say(f"             ({entry.get('marker')}) {entry.get('text')}")
     context.say(f"source     : {binding.accession} {binding.statement_family} "
                 f"table {binding.table_id} cell {binding.cell_id} row {binding.row} "
                 f"column {binding.column}")
@@ -541,6 +582,9 @@ def _section_financial_answer(context: DemoContext) -> None:
         "concept": DEMO_ANSWER_CONCEPT,
         "period": DEMO_ANSWER_PERIOD,
         "value": str(binding.value),
+        "raw": binding.raw,
+        "footnotes": footnote_refs,
+        "footnote_content": footnote_content,
         "verification": report.get("level"),
         "answer_outcome": answer.get("outcome"),
         "certificate_fingerprint": certificate["certificate_fingerprint"],

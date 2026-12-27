@@ -19,7 +19,7 @@ No later item may be described as specification-conformant until the first gate 
 | Capability | Evidence |
 | --- | --- |
 | Immutable raw documents with hashes | schema `raw_document`; 26,440 evidence rows in the reference DB |
-| Point-in-time selection with stated policy | `atlas.select.point_in_time.v2`; differential Python/SQL test |
+| Point-in-time selection with stated policy | `atlas.select.point_in_time.v3`; differential Python/SQL test |
 | Deterministic identifiers | uuid5 anchors; determinism tests |
 | Market observation identity and revision pinning | `observation_id`, replay tests, browser B2–B6 |
 | Declarative package format with rights enforcement | package contract tests, clean-install reproduction |

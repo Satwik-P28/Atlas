@@ -259,6 +259,103 @@ def test_correct_answer_requires_value_period_unit_and_citation():
     assert result["citation_ok"] and result["header_confirmed"]
 
 
+# ------------------------------------------------------------------ footnote citations
+#: A balance sheet that prints the total-assets row the way JPMorgan's does: with a trailing
+#: footnote marker. Project-authored layout, no filing text.
+FOOTNOTED_ASSETS = """<html><body>
+<p>CONSOLIDATED BALANCE SHEETS</p>
+<p>(in millions)</p>
+<table>
+<tr><td></td><td>December 31, 2022</td><td>December 31, 2021</td></tr>
+<tr><td>Cash and due from banks</td><td>62,719</td><td>58,100</td></tr>
+<tr><td>Total assets(a)</td><td>3,665,743</td><td>3,386,485</td></tr>
+<tr><td>Total liabilities</td><td>3,334,541</td><td>3,096,222</td></tr>
+<tr><td>Total equity</td><td>279,454</td><td>279,341</td></tr>
+</table></body></html>"""
+
+
+def _assets_question() -> semantics.Question:
+    return semantics.Question(
+        id="H-9617-04", question="What were total assets at December 31, 2022?",
+        cik="0000019617", accession="0000019617-23-000231",
+        cutoff="2023-02-23T21:13:55Z", operator="lookup", concept="total_assets",
+        period="2022", xbrl=[],
+        # The reviewed label is "Total assets"; the filing prints "Total assets(a)".
+        expect={"outcome": "answered", "scale": 6, "citations": [
+            {"accession": "0000019617-23-000231", "row_labels": ["Total assets"],
+             "raw": "3,665,743", "scale": 6, "period": "2022"}]},
+        gold_class="xbrl_verified", tags=[], review={})
+
+
+def _assets_gold() -> dict:
+    return {"class": "xbrl_verified", "inputs": [{"accn": "0000019617-23-000231",
+                                                 "value": "3665743000000"}],
+            "value_display": "3665743000000"}
+
+
+def test_printed_footnote_marker_is_not_a_different_row():
+    """A-002: the literal comparison scored a faithful citation of `Total assets(a)` as wrong."""
+    question = _assets_question()
+    gold = _assets_gold()
+    response = {"runner": "geometry", "outcome": "answered",
+                "value_economic": "3665743000000", "value_display": "3665743",
+                "period": "2022", "scale": 6, "currency": "USD",
+                "accession": "0000019617-23-000231",
+                "citations": [{"accession": "0000019617-23-000231",
+                               "row_label": "Total assets(a)", "raw": "3,665,743",
+                               "period": "2022", "scale": 6,
+                               "column_label": "December 31, 2022"}],
+                "elapsed_ms": 1.0}
+
+    result = semantics.score(question, gold, response,
+                             {"0000019617-23-000231": _document(FOOTNOTED_ASSETS,
+                                                                accession="0000019617-23-000231")})
+
+    assert result["numerical_ok"] and result["source_ok"]
+    assert result["citation_ok"] is True
+    assert result["status"] == "correct", result.get("reason")
+
+
+def test_a_footnote_marker_does_not_make_a_different_row_correct():
+    """The relaxation is about provenance, not about accepting any other assets row."""
+    question = _assets_question()
+    gold = _assets_gold()
+    response = {"runner": "geometry", "outcome": "answered",
+                "value_economic": "3665743000000", "value_display": "3665743",
+                "period": "2022", "scale": 6, "currency": "USD",
+                "accession": "0000019617-23-000231",
+                "citations": [{"accession": "0000019617-23-000231",
+                               "row_label": "Total current assets(a)", "raw": "3,665,743",
+                               "period": "2022", "scale": 6,
+                               "column_label": "December 31, 2022"}],
+                "elapsed_ms": 1.0}
+
+    result = semantics.score(question, gold, response,
+                             {"0000019617-23-000231": _document(FOOTNOTED_ASSETS,
+                                                                accession="0000019617-23-000231")})
+
+    assert result["citation_ok"] is False
+    assert result["status"] == "citation_failure"
+
+
+def test_the_citation_keeps_the_label_the_filing_prints():
+    """The answer must cite `Total assets(a)` — canonicalisation is for comparison only."""
+    document = _document(FOOTNOTED_ASSETS, accession="0000019617-23-000231",
+                         cik="0000019617")
+    resolver = GeometryResolver([document])
+    question = _assets_question()
+
+    response = semantics.geometry_response(question, resolver)
+    assert response["outcome"] == "answered", response.get("reason")
+
+    citation = response["citations"][0]
+    assert citation["row_label"] == "Total assets(a)"
+    assert citation["raw"] == "3,665,743"
+    result = semantics.score(question, _assets_gold(), response, {document.accession: document})
+    assert result["status"] == "correct"
+    assert result["citation_ok"] is True
+
+
 def test_wrong_period_is_a_false_answer():
     documents = {"A-1": _document(CONSOLIDATED, accession="A-1")}
     response = _answer(period="2021")

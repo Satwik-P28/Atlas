@@ -103,7 +103,8 @@ def test_official_sdk_initialises_discovers_and_reads_structured_content(tmp_pat
                   "row_label", "column_label", "raw", "value"):
         assert citation.get(field), f"the source-cell citation is missing {field}"
     assert citation["row_label"] == "Gross profit"
-    assert citation["raw"] == "21,690"
+    assert citation["raw"] == "21,690 (a)"
+    assert citation["footnotes"] == ["a"]
     assert answer["reproducibility_fingerprint"]
     assert payload["question"]["issuer_id"] == ISSUER
 

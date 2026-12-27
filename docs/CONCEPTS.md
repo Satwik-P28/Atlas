@@ -75,6 +75,7 @@ Apple reports `NetIncomeLoss`, which maps to `net_income`; Atlas does not substi
 | `inventory` | monetary | instant | `InventoryNet` |
 | `long_term_debt` | monetary | instant | `LongTermDebtNoncurrent`, `LongTermDebt` |
 | `short_term_debt` | monetary | instant | `LongTermDebtCurrent`, `OtherShortTermBorrowings`, `ShortTermBorrowings`, `CommercialPaper` |
+| `reported_total_debt` | monetary | instant | `DebtLongtermAndShorttermCombinedAmount` (valid as a total only with filing/period support) |
 | `shares_outstanding` | shares | instant | `dei:EntityCommonStockSharesOutstanding` |
 
 ### Cash flow statement
@@ -101,19 +102,87 @@ Apple reports `NetIncomeLoss`, which maps to `net_income`; Atlas does not substi
 | Concept | Rule id | Inputs | Definition |
 |---|---|---|---|
 | `gross_profit` | `atlas.derived.gross_profit.v1` | `revenue`, `cost_of_revenue` | `revenue − cost_of_revenue`, same unit and period only |
-| `total_debt` | `atlas.derived.total_debt.v1` | `long_term_debt`, `short_term_debt` | sum at the same instant; a partial sum is never labelled total debt |
+| `derived_total_debt` | `atlas.derived.total_debt.v2` | supported disjoint debt addends | sum of a complete supported set at the same instant and unit; included subsets are excluded and missing components are never zero |
+| `total_debt` | `atlas.derived.total_debt.v2` | `reported_total_debt`, `derived_total_debt` | resolved value with `basis` `reported`, `derived`, or `null`; conflicting bases are missing `conflicting` |
 | `free_cash_flow` | `atlas.derived.free_cash_flow.v1` | `operating_cash_flow`, `capex` | `operating_cash_flow − capex` (simple definition, not universal) |
 
 Derived values carry `derivation_kind = derived_calculation`, the rule id, and the input
 `evidence_id`s. They sit at basis tier 2, so an observed value for the same concept and
 period always outranks them.
 
+### Debt support and typed missing values (ATL-WO-1)
+
+Debt tags overlap differently by filer, so Atlas does not infer inclusion, disjointness,
+or total-debt status from a tag name, its label, or a global tag table. A debt candidate
+is classified for a specific taxonomy element, filing accession (or fixture document),
+and reporting period using support attached to that filing/period:
+
+- `reported_total` — the amount is presented as total debt.
+- `inclusive_of` — the amount includes named component tags; included subsets are not
+  added again to a derived total.
+- `disjoint_from` — the amount excludes named component tags and may be added only in
+  the complete supported set.
+- `inapplicable` — the component or derivation class does not apply; it is **not** zero.
+- `unknown` — no support decides inclusion/disjointness; adding candidates is
+  `ambiguous`.
+
+The production metrics API exposes typed results for `long_term_debt`,
+`short_term_debt`, `reported_total_debt`, `derived_total_debt`, `total_debt`, `ev`, and
+`ev_revenue`. Each result carries `status` (`reported`, `derived`, or `missing`), `value`,
+`unit`, `reason_code` (`null` when present), `evidence_ids`, `inputs`, and `support`.
+A present zero is a real value (`status` reported/derived, `value` 0, real unit, evidence).
+A missing result has `value: null`, `unit: null`, a reason code from `unavailable`,
+`inapplicable`, `incomplete`, `ambiguous`, `conflicting`, or `unit_mismatch`, and
+`missing_inputs` entries of `{key, reason_code}`. EV and EV/revenue consume only a valid
+resolved `total_debt`; when it is missing they are missing and preserve the blocking
+total-debt reason. Valuation defaults return `debt: null` with typed missing metadata and
+the DCF requires an explicit caller `debt` assumption before using the debt bridge.
+
+The materialized-metric model version is `atlas.materialized_metrics.v4`, so snapshots
+from earlier model versions are not served.
+
 > Note: the derivation functions are defined and their rules are recorded, but the
 > Phase 1 SEC pipeline does **not** automatically synthesise derived facts; a derived
 > record is created explicitly (see the provenance test and the API). Automatic
 > derivation belongs to the Phase 2 model layer, where dependency tracking is owned.
 
-## 6. Known semantic caveats (recorded on the concept, surfaced in provenance)
+## 6. Derived metric units and refusal contract
+
+Every terminal derived metric (`gross_margin`, `operating_margin`, `net_margin`,
+`liabilities_to_assets`, `roe`, `free_cash_flow`, `revenue_growth`, `market_cap`, `pe`,
+`ps`, `earnings_yield`, `fcf_yield`, `book_to_market`, `ev_revenue`, and the shared
+unit guard on `total_debt`/`ev`) is computed only from compatible inputs:
+
+* **No conversion and no rescaling.** Currencies are never converted, and a scale
+  suffix never changes a value. `USD` and `USD thousands` are different declared units.
+* **Scale comparison rule.** Normalize by trimming, collapsing whitespace, stripping one
+  leading `$`, and lowercasing. Split at the first space into a 3-letter currency token
+  and an optional suffix from the canonical table: `thousand`, `thousands`, `000` (10^3);
+  `million`, `millions`, `mm` (10^6); `billion`, `billions`, `bn` (10^9); `trillion`,
+  `trillions` (10^12). Equal currency and scale are required; any other suffix is an
+  unknown unit (`000s` is accepted only at a footnote-text boundary, not in general
+  unit parsing). Canonical output is singular: `USD`, `USD thousand`, `USD million`,
+  `USD billion`, or `USD trillion`; source facts keep their reported text.
+* **Typed missing results.** Each derived entry has `status` (`derived` or `missing`),
+  `value` (`null` when missing), `unit` (`null` when missing), `reason_code`,
+  `mismatch_kind` (only for `unit_mismatch`), `missing_inputs`, `mismatch_inputs`,
+  `inputs`, `evidence_ids`, and the existing formula/label/period/price fields.
+* **Reason precedence.** `conflicting` > `ambiguous` > `unit_mismatch` > `incomplete` >
+  `inapplicable` > `unavailable`. For `unit_mismatch`, `mismatch_kind` priority is
+  `unknown_unit` > `dimension` > `currency` > `scale`.
+* **No zero default.** A missing or mismatched input is never turned into zero, one, or
+  an empty list. A reported zero stays valid; a zero denominator is `inapplicable`
+  (and `pe`/`ps` require a positive denominator).
+* **Ambiguous source facts.** Multiple incompatible facts for one required source
+  concept and period become a typed `ambiguous` source result with sorted `candidates`;
+  dependents refuse with `ambiguous` instead of picking by sort order.
+* **Downstream propagation.** Downstream derived metrics consume the typed result, not
+  raw values, and inherit the highest-precedence reason and `mismatch_kind`.
+* **Output currency.** `market_cap` and additive monetary metrics use the selected
+  input/price currency; `liabilities_to_assets` is `fraction` in both the read model
+  and the screener catalog.
+
+## 7. Known semantic caveats (recorded on the concept, surfaced in provenance)
 
 * **Revenue** — gross vs net presentation differs by issuer; four ASC 606 / legacy
   elements are accepted in priority order and the chosen element is always reported.
@@ -123,8 +192,10 @@ period always outranks them.
   includes them. `assets = liabilities + equity` holds only for the matching variant.
 * **Cash** — the fallback element includes restricted cash.
 * **Debt** — the least comparable balance-sheet concept. `LongTermDebtNoncurrent`
-  excludes current maturities; `LongTermDebt` may be total. Short-term components are
-  heterogeneous (`LongTermDebtCurrent`, `OtherShortTermBorrowings`, `CommercialPaper`).
+  excludes current maturities; `LongTermDebt` may include current maturities or be a
+  total only when filing/period support establishes that treatment. Short-term components
+  are heterogeneous (`LongTermDebtCurrent`, `OtherShortTermBorrowings`, `CommercialPaper`)
+  and may overlap; unsupported overlap or inclusion is missing `ambiguous`.
 * **Shares outstanding** — `dei:` cover-page figure dated at the filing date, not a
   balance-sheet share count.
 

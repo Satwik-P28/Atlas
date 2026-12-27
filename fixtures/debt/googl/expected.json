@@ -1,0 +1,94 @@
+{
+  "as_of": "2021-02-04T23:59:59Z",
+  "base_revision_wrong_values": {
+    "ev": 57375200000.0,
+    "market_cap": 67522200000.0,
+    "total_debt": 16318000000.0
+  },
+  "case": "googl",
+  "cik": "0001652044",
+  "market_seed": {
+    "close": "100.00",
+    "currency": "USD",
+    "high": "100.00",
+    "low": "100.00",
+    "mic": "XNAS",
+    "open": "100.00",
+    "source_id": "test-market-seed",
+    "ticker": "GOOGL",
+    "ts_utc": "2021-02-04T20:00:00Z",
+    "volume": "1000000"
+  },
+  "metrics": {
+    "derived_total_debt": {
+      "evidence_present": true,
+      "missing_inputs": [
+        {
+          "key": "short_term_debt",
+          "reason_code": "ambiguous"
+        }
+      ],
+      "reason_code": "ambiguous",
+      "status": "missing",
+      "unit": null,
+      "value": null
+    },
+    "long_term_debt": {
+      "evidence_present": true,
+      "missing_inputs": [],
+      "reason_code": null,
+      "status": "reported",
+      "unit": "USD",
+      "value": 15319000000.0
+    },
+    "reported_total_debt": {
+      "evidence_present": false,
+      "missing_inputs": [
+        {
+          "key": "reported_total_debt",
+          "reason_code": "unavailable"
+        }
+      ],
+      "reason_code": "unavailable",
+      "status": "missing",
+      "unit": null,
+      "value": null
+    },
+    "short_term_debt": {
+      "evidence_present": true,
+      "missing_inputs": [
+        {
+          "key": "short_term_debt",
+          "reason_code": "ambiguous"
+        }
+      ],
+      "reason_code": "ambiguous",
+      "status": "missing",
+      "unit": null,
+      "value": null
+    },
+    "total_debt": {
+      "evidence_present": true,
+      "missing_inputs": [
+        {
+          "key": "short_term_debt",
+          "reason_code": "ambiguous"
+        }
+      ],
+      "reason_code": "ambiguous",
+      "status": "missing",
+      "unit": null,
+      "value": null
+    }
+  },
+  "note": "GOOGL archive has no filing/accounting support classifying LongTermDebt as inclusive or disjoint from LongTermDebtCurrent.",
+  "period_end": "2020-12-31",
+  "source_archive": "fixtures/sec_googl/companyfacts_CIK0001652044.json",
+  "valuations": {
+    "cash_and_equivalents": 26465000000.0,
+    "ev": null,
+    "ev_revenue": null,
+    "market_cap": 67522200000.0,
+    "revenue": 182527000000.0
+  }
+}

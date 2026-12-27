@@ -88,8 +88,11 @@ missing feature.
   readings defensible, and it reports the convention it used rather than guessing. Issuers with
   January/February year-ends and changed year-ends are the common refusal cases.
 - **As-reported versus restated is modelled from filings, not from a vendor revision ledger.**
-  Restatement is established by comparing facts across accession lineages; an amendment's existence
-  alone is not treated as a restatement.
+  A restatement or amendment supersedes an earlier assertion only with an explicit evidenced
+  target link (`record.supersedes` or `filing.amends_accession`), a supported revision kind and
+  evidenced availability. A different value, chronology, or a form `/A` suffix alone is not a
+  supersession: it is reported as a conflict with both values retained, and an amendment's
+  existence alone is not treated as a restatement.
 - **Coverage remains narrow.** The demonstrated corpus spans a small set of U.S. issuers. Broad market
   coverage is neither claimed nor measured, and no institutional-accuracy or independent financial-QA
   validation is claimed.

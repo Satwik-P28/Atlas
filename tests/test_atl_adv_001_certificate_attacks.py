@@ -405,13 +405,21 @@ def test_value_swap_in_the_value_field_is_rejected(db):
 
 
 def test_reordering_two_cited_records_does_not_change_the_verification(db):
-    """Reordering is a no-op. Two real records are cited so the order can differ."""
+    """Reordering is a no-op. Two real records are cited so the order can differ.
+
+    ATL-ADV-002 D3-T4c (tests/test_atl_adv_002_verification_integrity.py) makes two cited
+    rows with different evidence ids an explicit ``filing_identity_ambiguous`` refusal.
+    """
     _seed(db)
     _evidence(db, evidence_id="EVD-1B", concept="revenue", value="100000000")
     revenue = _by_key(_claims(db), "revenue")
     revenue["evidence_ids"] = ["EVD-1", "EVD-1B"]
     forward = claim_contract.verify_claim(db, revenue)
-    assert forward["verification"]["outcome"] == "verified"
+    assert forward["verification"]["outcome"] == "unsupported"
+    assert any(
+        item["code"] == "filing_identity_ambiguous"
+        for item in forward["verification"]["diagnostics"]
+    )
 
     revenue["evidence_ids"] = ["EVD-1B", "EVD-1"]
     assert len(revenue["evidence_ids"]) == 2

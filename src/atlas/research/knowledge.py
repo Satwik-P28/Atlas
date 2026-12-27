@@ -499,13 +499,14 @@ class KnowledgeEngine:
                 if unit["kind"] == "table":
                     rows = unit.get("rows") or []
                     periods = _periods_from_rows(rows)
+                    notes = _footnotes(rows, _adjacent_footnotes(stamped, ordinal))
                     self.db.execute(
                         "INSERT INTO knowledge_table (table_id, document_id, unit_id, section_path, caption, "
                         "periods_json, units, footnotes, rows_json, cell_locator, sha256) "
                         "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                         (f"TAB-{hashlib.sha256(f'{document_id}:{ordinal}'.encode()).hexdigest()[:16]}",
                          document_id, unit_id, unit["section_path"], unit.get("caption"),
-                         json.dumps(periods), None, _footnotes(rows), json.dumps(rows, ensure_ascii=False),
+                         json.dumps(periods), None, notes, json.dumps(rows, ensure_ascii=False),
                          f"paragraph {ordinal}", hashlib.sha256(unit["body"].encode()).hexdigest()),
                     )
         stored = self.document(document_id)
@@ -1115,9 +1116,60 @@ def _periods_from_rows(rows: list[list[str]]) -> list[str]:
     return []
 
 
-def _footnotes(rows: list[list[str]]) -> str | None:
-    notes = [row[0] for row in rows if row and re.match(r"^\s*(\(?\d\)?|note\s)", row[0], re.I)]
-    return " | ".join(notes[:6]) if notes else None
+#: A footnote row prints a marker in its own cell ("(a)", "(1)", "a.", "*") or starts one
+#: cell with a marker followed by explanatory text. The explanatory text is preserved, not
+#: just the marker, so an answer can associate a reference with its actual content.
+_FOOTNOTE_MARKER_CELL = re.compile(
+    r"^\s*(?:\(\s*(?:[a-z]{1,2}|\d{1,2})\s*\)|(?:[a-z]{1,2}|\d{1,2})[.)]|[*\u2020\u2021]+)\s*$",
+    re.IGNORECASE,
+)
+_FOOTNOTE_LEADING = re.compile(
+    r"^\s*(?:note\s+[a-z0-9]{1,2}\b|\(\s*(?:[a-z]{1,2}|\d{1,2})\s*\)|"
+    r"(?:[a-z]{1,2}|\d{1,2})[.)]\s|[*\u2020\u2021]+\s)",
+    re.IGNORECASE,
+)
+
+
+def _footnote_row_text(row: list[str]) -> str | None:
+    cells = [_clean(cell) for cell in row if _clean(cell)]
+    if not cells:
+        return None
+    if len(cells) >= 2 and _FOOTNOTE_MARKER_CELL.fullmatch(cells[0]):
+        content = " ".join(cells[1:])
+        if re.search(r"[A-Za-z]", content):
+            return f"{cells[0]} {content}"
+        return None
+    combined = " ".join(cells)
+    if _FOOTNOTE_LEADING.match(combined) and re.search(r"[A-Za-z]{2,}", combined):
+        # A single cell carrying "(a) text" or a leading "Note 1 ..." line.
+        return combined
+    return None
+
+
+def _adjacent_footnotes(stamped: list[dict[str, Any]], ordinal: int) -> list[str]:
+    """Footnotes printed as paragraphs immediately after the table."""
+    notes: list[str] = []
+    for unit in stamped[ordinal + 1: ordinal + 9]:
+        if unit.get("kind") != "paragraph":
+            break
+        body = _clean(" ".join(str(unit.get("body") or "").split()))
+        if _FOOTNOTE_LEADING.match(body) and re.search(r"[A-Za-z]{2,}", body):
+            notes.append(body)
+            continue
+        break
+    return notes
+
+
+def _footnotes(rows: list[list[str]], extra: list[str] | None = None) -> str | None:
+    notes: list[str] = []
+    for row in rows:
+        text = _footnote_row_text(row)
+        if text and text not in notes:
+            notes.append(text)
+    for text in extra or []:
+        if text and text not in notes:
+            notes.append(text)
+    return " | ".join(notes[:8]) if notes else None
 
 
 __all__ = [

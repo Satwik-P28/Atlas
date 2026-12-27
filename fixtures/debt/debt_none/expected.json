@@ -1,0 +1,94 @@
+{
+  "as_of": "2024-06-01T23:59:59Z",
+  "case": "debt_none",
+  "cik": "0000900014",
+  "metrics": {
+    "derived_total_debt": {
+      "evidence_present": false,
+      "missing_inputs": [
+        {
+          "key": "long_term_debt",
+          "reason_code": "unavailable"
+        },
+        {
+          "key": "short_term_debt",
+          "reason_code": "unavailable"
+        }
+      ],
+      "reason_code": "unavailable",
+      "status": "missing",
+      "unit": null,
+      "value": null
+    },
+    "long_term_debt": {
+      "evidence_present": false,
+      "missing_inputs": [
+        {
+          "key": "long_term_debt",
+          "reason_code": "unavailable"
+        }
+      ],
+      "reason_code": "unavailable",
+      "status": "missing",
+      "unit": null,
+      "value": null
+    },
+    "reported_total_debt": {
+      "evidence_present": false,
+      "missing_inputs": [
+        {
+          "key": "reported_total_debt",
+          "reason_code": "unavailable"
+        }
+      ],
+      "reason_code": "unavailable",
+      "status": "missing",
+      "unit": null,
+      "value": null
+    },
+    "short_term_debt": {
+      "evidence_present": false,
+      "missing_inputs": [
+        {
+          "key": "short_term_debt",
+          "reason_code": "unavailable"
+        }
+      ],
+      "reason_code": "unavailable",
+      "status": "missing",
+      "unit": null,
+      "value": null
+    },
+    "total_debt": {
+      "evidence_present": false,
+      "missing_inputs": [
+        {
+          "key": "reported_total_debt",
+          "reason_code": "unavailable"
+        },
+        {
+          "key": "long_term_debt",
+          "reason_code": "unavailable"
+        },
+        {
+          "key": "short_term_debt",
+          "reason_code": "unavailable"
+        }
+      ],
+      "reason_code": "unavailable",
+      "status": "missing",
+      "unit": null,
+      "value": null
+    }
+  },
+  "note": "common synthetic market set: market cap 1000, cash 100, revenue 500",
+  "period_end": "2023-12-31",
+  "ticker": "FIX14",
+  "valuations": {
+    "cash_and_equivalents": 100.0,
+    "ev": null,
+    "ev_revenue": null,
+    "market_cap": 1000.0,
+    "revenue": 500.0
+  }
+}

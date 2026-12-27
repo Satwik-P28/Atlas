@@ -1,0 +1,68 @@
+{
+  "as_of": "2024-06-01T23:59:59Z",
+  "case": "inapplicable_reported_total",
+  "cik": "0000900010",
+  "metrics": {
+    "derived_total_debt": {
+      "evidence_present": true,
+      "missing_inputs": [
+        {
+          "key": "short_term_debt",
+          "reason_code": "inapplicable"
+        }
+      ],
+      "reason_code": "incomplete",
+      "status": "missing",
+      "unit": null,
+      "value": null
+    },
+    "long_term_debt": {
+      "evidence_present": true,
+      "missing_inputs": [],
+      "reason_code": null,
+      "status": "reported",
+      "unit": "USD",
+      "value": 300.0
+    },
+    "reported_total_debt": {
+      "evidence_present": true,
+      "missing_inputs": [],
+      "reason_code": null,
+      "status": "reported",
+      "unit": "USD",
+      "value": 400.0
+    },
+    "short_term_debt": {
+      "evidence_present": false,
+      "missing_inputs": [
+        {
+          "key": "short_term_debt",
+          "reason_code": "inapplicable"
+        }
+      ],
+      "reason_code": "inapplicable",
+      "status": "missing",
+      "unit": null,
+      "value": null
+    },
+    "total_debt": {
+      "basis": "reported",
+      "evidence_present": true,
+      "missing_inputs": [],
+      "reason_code": null,
+      "status": "reported",
+      "unit": "USD",
+      "value": 400.0
+    }
+  },
+  "note": "common synthetic market set: market cap 1000, cash 100, revenue 500",
+  "period_end": "2023-12-31",
+  "ticker": "FIX10",
+  "valuations": {
+    "cash_and_equivalents": 100.0,
+    "ev": 1300.0,
+    "ev_revenue": 2.6,
+    "market_cap": 1000.0,
+    "revenue": 500.0
+  }
+}

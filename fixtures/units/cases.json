@@ -1,0 +1,313 @@
+{
+  "schema": "atlas.wo4.units.fixtures.v1",
+  "synthetic": true,
+  "description": "Deterministic synthetic facts for ATL-WO-4 derived-metric unit and currency refusal tests. Values are synthetic; units are reported exactly as written. Every expected metric records status, value or null, unit, reason_code, mismatch_kind, missing_inputs, mismatch_inputs and evidence presence.",
+  "common": {
+    "price": {
+      "close": "50",
+      "currency": "USD",
+      "session": "2025-02-03",
+      "source_id": "atlas-synthetic"
+    },
+    "facts": [
+      {"id": "revenue", "concept": "revenue", "value": "1000", "unit": "USD", "period": "fy"},
+      {"id": "gross_profit", "concept": "gross_profit", "value": "400", "unit": "USD", "period": "fy"},
+      {"id": "operating_income", "concept": "operating_income", "value": "200", "unit": "USD", "period": "fy"},
+      {"id": "net_income", "concept": "net_income", "value": "100", "unit": "USD", "period": "fy"},
+      {"id": "operating_cash_flow", "concept": "operating_cash_flow", "value": "150", "unit": "USD", "period": "fy"},
+      {"id": "capex", "concept": "capex", "value": "50", "unit": "USD", "period": "fy"},
+      {"id": "prior_revenue", "concept": "revenue", "value": "800", "unit": "USD", "period": "fy_prior"},
+      {"id": "assets", "concept": "assets", "value": "1000", "unit": "USD", "period": "instant"},
+      {"id": "liabilities", "concept": "liabilities", "value": "400", "unit": "USD", "period": "instant"},
+      {"id": "equity", "concept": "equity", "value": "250", "unit": "USD", "period": "instant"},
+      {"id": "shares_outstanding", "concept": "shares_outstanding", "value": "10", "unit": "shares", "period": "instant"}
+    ]
+  },
+  "cases": {
+    "currency_margin": {
+      "override": {"gross_profit": {"value": "400", "unit": "EUR"}},
+      "expect": {
+        "metrics": {
+          "gross_margin": {"status": "missing", "value": null, "unit": null, "reason_code": "unit_mismatch", "mismatch_kind": "currency", "missing_inputs": ["gross_profit", "revenue"], "mismatch_inputs": ["gross_profit", "revenue"], "evidence": true}
+        },
+        "sources": {"gross_profit": {"value": 400.0, "unit": "EUR"}, "revenue": {"value": 1000.0, "unit": "USD"}},
+        "top_missing": ["gross_margin"]
+      }
+    },
+    "currency_fcf": {
+      "override": {"capex": {"value": "50", "unit": "EUR"}},
+      "expect": {
+        "metrics": {
+          "free_cash_flow": {"status": "missing", "value": null, "unit": null, "reason_code": "unit_mismatch", "mismatch_kind": "currency", "missing_inputs": ["operating_cash_flow", "capex"], "mismatch_inputs": ["operating_cash_flow", "capex"], "evidence": true},
+          "fcf_yield": {"status": "missing", "value": null, "unit": null, "reason_code": "unit_mismatch", "mismatch_kind": "currency", "missing_inputs": ["free_cash_flow"], "mismatch_inputs": null, "evidence": true}
+        },
+        "downstream": ["fcf_yield"],
+        "top_missing": ["free_cash_flow", "fcf_yield"]
+      }
+    },
+    "currency_market_ratio": {
+      "override": {"net_income": {"value": "100", "unit": "EUR"}},
+      "expect": {
+        "metrics": {
+          "pe": {"status": "missing", "value": null, "unit": null, "reason_code": "unit_mismatch", "mismatch_kind": "currency", "missing_inputs": ["market_cap", "net_income"], "mismatch_inputs": ["market_cap", "net_income"], "evidence": true},
+          "earnings_yield": {"status": "missing", "value": null, "unit": null, "reason_code": "unit_mismatch", "mismatch_kind": "currency", "missing_inputs": ["net_income", "market_cap"], "mismatch_inputs": ["net_income", "market_cap"], "evidence": true},
+          "book_to_market": {"status": "derived", "value": 0.5, "unit": "fraction", "reason_code": null, "mismatch_kind": null, "missing_inputs": [], "mismatch_inputs": null, "evidence": true}
+        },
+        "downstream": ["earnings_yield"],
+        "sources": {"net_income": {"value": 100.0, "unit": "EUR"}, "market_cap": {"value": 500.0, "unit": "USD"}},
+        "top_missing": ["pe", "earnings_yield"]
+      }
+    },
+    "multi_currency": {
+      "add": [{"id": "revenue_eur", "concept": "revenue", "value": "900", "unit": "EUR", "period": "fy"}],
+      "expect": {
+        "metrics": {
+          "revenue": {"status": "missing", "value": null, "unit": null, "reason_code": "ambiguous", "mismatch_kind": null, "missing_inputs": ["revenue"], "mismatch_inputs": null, "evidence": true, "kind": "source_observation", "candidates": 2},
+          "gross_margin": {"status": "missing", "value": null, "unit": null, "reason_code": "ambiguous", "mismatch_kind": null, "missing_inputs": ["revenue"], "mismatch_inputs": null, "evidence": true}
+        },
+        "downstream": ["gross_margin"],
+        "top_missing": ["revenue", "gross_margin"]
+      }
+    },
+    "dimension": {
+      "override": {"gross_profit": {"value": "400", "unit": "shares"}},
+      "expect": {
+        "metrics": {
+          "gross_margin": {"status": "missing", "value": null, "unit": null, "reason_code": "unit_mismatch", "mismatch_kind": "dimension", "missing_inputs": ["gross_profit", "revenue"], "mismatch_inputs": ["gross_profit", "revenue"], "evidence": true}
+        },
+        "top_missing": ["gross_margin"]
+      }
+    },
+    "dimension_downstream": {
+      "override": {"capex": {"value": "50", "unit": "USD/shares"}},
+      "expect": {
+        "metrics": {
+          "free_cash_flow": {"status": "missing", "value": null, "unit": null, "reason_code": "unit_mismatch", "mismatch_kind": "dimension", "missing_inputs": ["operating_cash_flow", "capex"], "mismatch_inputs": ["operating_cash_flow", "capex"], "evidence": true},
+          "fcf_yield": {"status": "missing", "value": null, "unit": null, "reason_code": "unit_mismatch", "mismatch_kind": "dimension", "missing_inputs": ["free_cash_flow"], "mismatch_inputs": null, "evidence": true}
+        },
+        "downstream": ["fcf_yield"],
+        "top_missing": ["free_cash_flow", "fcf_yield"]
+      }
+    },
+    "downstream_kind": {
+      "override": {
+        "capex": {"value": "50", "unit": "EUR"},
+        "shares_outstanding": {"value": "10", "unit": "USD"}
+      },
+      "expect": {
+        "metrics": {
+          "free_cash_flow": {"status": "missing", "value": null, "unit": null, "reason_code": "unit_mismatch", "mismatch_kind": "currency", "missing_inputs": ["operating_cash_flow", "capex"], "mismatch_inputs": ["operating_cash_flow", "capex"], "evidence": true},
+          "market_cap": {"status": "missing", "value": null, "unit": null, "reason_code": "unit_mismatch", "mismatch_kind": "dimension", "missing_inputs": ["shares_outstanding", "price"], "mismatch_inputs": ["shares_outstanding", "price"], "evidence": true},
+          "fcf_yield": {"status": "missing", "value": null, "unit": null, "reason_code": "unit_mismatch", "mismatch_kind": "dimension", "missing_inputs": ["free_cash_flow", "market_cap"], "mismatch_inputs": null, "evidence": true}
+        },
+        "downstream": ["fcf_yield"],
+        "top_missing": ["fcf_yield"]
+      }
+    },
+    "scale_thousands": {
+      "override": {"gross_profit": {"value": "400", "unit": "USD thousands"}},
+      "expect": {
+        "metrics": {
+          "gross_margin": {"status": "missing", "value": null, "unit": null, "reason_code": "unit_mismatch", "mismatch_kind": "scale", "missing_inputs": ["gross_profit", "revenue"], "mismatch_inputs": ["gross_profit", "revenue"], "evidence": true}
+        },
+        "top_missing": ["gross_margin"]
+      }
+    },
+    "scale_millions": {
+      "override": {
+        "gross_profit": {"value": "400", "unit": "USD millions"},
+        "revenue": {"value": "1000", "unit": "usd"}
+      },
+      "expect": {
+        "metrics": {
+          "gross_margin": {"status": "missing", "value": null, "unit": null, "reason_code": "unit_mismatch", "mismatch_kind": "scale", "missing_inputs": ["gross_profit", "revenue"], "mismatch_inputs": ["gross_profit", "revenue"], "evidence": true}
+        },
+        "top_missing": ["gross_margin"]
+      }
+    },
+    "unknown": {
+      "override": {"gross_profit": {"value": "400", "unit": null}},
+      "expect": {
+        "metrics": {
+          "gross_margin": {"status": "missing", "value": null, "unit": null, "reason_code": "unit_mismatch", "mismatch_kind": "unknown_unit", "missing_inputs": ["gross_profit", "revenue"], "mismatch_inputs": ["gross_profit", "revenue"], "evidence": true}
+        },
+        "top_missing": ["gross_margin"]
+      }
+    },
+    "double_dollar": {
+      "override": {"gross_profit": {"value": "400", "unit": "$$USD"}},
+      "expect": {
+        "metrics": {
+          "gross_margin": {"status": "missing", "value": null, "unit": null, "reason_code": "unit_mismatch", "mismatch_kind": "unknown_unit", "missing_inputs": ["gross_profit", "revenue"], "mismatch_inputs": ["gross_profit", "revenue"], "evidence": true}
+        },
+        "top_missing": ["gross_margin"]
+      }
+    },
+    "missing": {
+      "remove": ["gross_profit"],
+      "expect": {
+        "metrics": {
+          "gross_margin": {"status": "missing", "value": null, "unit": null, "reason_code": "unavailable", "mismatch_kind": null, "missing_inputs": ["gross_profit"], "mismatch_inputs": null, "evidence": true}
+        },
+        "top_missing": ["gross_margin"]
+      }
+    },
+    "pe_negative": {
+      "override": {"net_income": {"value": "-100", "unit": "USD"}},
+      "expect": {
+        "metrics": {
+          "pe": {"status": "missing", "value": null, "unit": null, "reason_code": "inapplicable", "mismatch_kind": null, "missing_inputs": ["net_income"], "mismatch_inputs": null, "evidence": true},
+          "ps": {"status": "derived", "value": 0.5, "unit": "ratio", "reason_code": null, "mismatch_kind": null, "missing_inputs": [], "mismatch_inputs": null, "evidence": true}
+        },
+        "top_missing": ["pe"]
+      }
+    },
+    "ps_zero": {
+      "override": {"revenue": {"value": "0", "unit": "USD"}},
+      "expect": {
+        "metrics": {
+          "ps": {"status": "missing", "value": null, "unit": null, "reason_code": "inapplicable", "mismatch_kind": null, "missing_inputs": ["revenue"], "mismatch_inputs": null, "evidence": true}
+        },
+        "top_missing": ["ps"]
+      }
+    },
+    "ps_negative": {
+      "override": {"revenue": {"value": "-100", "unit": "USD"}},
+      "expect": {
+        "metrics": {
+          "ps": {"status": "missing", "value": null, "unit": null, "reason_code": "inapplicable", "mismatch_kind": null, "missing_inputs": ["revenue"], "mismatch_inputs": null, "evidence": true}
+        },
+        "top_missing": ["ps"]
+      }
+    },
+    "revenue_growth_currency": {
+      "override": {"prior_revenue": {"value": "800", "unit": "EUR"}},
+      "expect": {
+        "metrics": {
+          "revenue_growth": {"status": "missing", "value": null, "unit": null, "reason_code": "unit_mismatch", "mismatch_kind": "currency", "missing_inputs": ["revenue", "prior_revenue"], "mismatch_inputs": ["revenue", "prior_revenue"], "evidence": true}
+        },
+        "top_missing": ["revenue_growth"]
+      }
+    },
+    "positive_usd": {
+      "expect": {
+        "metrics": {
+          "gross_margin": {"status": "derived", "value": 0.4, "unit": "fraction", "reason_code": null, "mismatch_kind": null, "missing_inputs": [], "mismatch_inputs": null, "evidence": true},
+          "operating_margin": {"status": "derived", "value": 0.2, "unit": "fraction", "reason_code": null, "mismatch_kind": null, "missing_inputs": [], "mismatch_inputs": null, "evidence": true},
+          "net_margin": {"status": "derived", "value": 0.1, "unit": "fraction", "reason_code": null, "mismatch_kind": null, "missing_inputs": [], "mismatch_inputs": null, "evidence": true},
+          "liabilities_to_assets": {"status": "derived", "value": 0.4, "unit": "fraction", "reason_code": null, "mismatch_kind": null, "missing_inputs": [], "mismatch_inputs": null, "evidence": true},
+          "roe": {"status": "derived", "value": 0.4, "unit": "fraction", "reason_code": null, "mismatch_kind": null, "missing_inputs": [], "mismatch_inputs": null, "evidence": true},
+          "free_cash_flow": {"status": "derived", "value": 100.0, "unit": "USD", "reason_code": null, "mismatch_kind": null, "missing_inputs": [], "mismatch_inputs": null, "evidence": true},
+          "market_cap": {"status": "derived", "value": 500.0, "unit": "USD", "reason_code": null, "mismatch_kind": null, "missing_inputs": [], "mismatch_inputs": null, "evidence": true},
+          "pe": {"status": "derived", "value": 5.0, "unit": "ratio", "reason_code": null, "mismatch_kind": null, "missing_inputs": [], "mismatch_inputs": null, "evidence": true},
+          "ps": {"status": "derived", "value": 0.5, "unit": "ratio", "reason_code": null, "mismatch_kind": null, "missing_inputs": [], "mismatch_inputs": null, "evidence": true},
+          "earnings_yield": {"status": "derived", "value": 0.2, "unit": "fraction", "reason_code": null, "mismatch_kind": null, "missing_inputs": [], "mismatch_inputs": null, "evidence": true},
+          "fcf_yield": {"status": "derived", "value": 0.2, "unit": "fraction", "reason_code": null, "mismatch_kind": null, "missing_inputs": [], "mismatch_inputs": null, "evidence": true},
+          "book_to_market": {"status": "derived", "value": 0.5, "unit": "fraction", "reason_code": null, "mismatch_kind": null, "missing_inputs": [], "mismatch_inputs": null, "evidence": true},
+          "revenue_growth": {"status": "derived", "value": 0.25, "unit": "fraction", "reason_code": null, "mismatch_kind": null, "missing_inputs": [], "mismatch_inputs": null, "evidence": true}
+        },
+        "missing_absent_for": ["gross_margin", "operating_margin", "net_margin", "liabilities_to_assets", "roe", "free_cash_flow", "market_cap", "pe", "ps", "earnings_yield", "fcf_yield", "book_to_market", "revenue_growth"]
+      }
+    },
+    "positive_eur": {
+      "price_currency": "EUR",
+      "security_currency": "EUR",
+      "override": {
+        "revenue": {"value": "1000", "unit": "EUR"},
+        "gross_profit": {"value": "400", "unit": "EUR"},
+        "operating_income": {"value": "200", "unit": "EUR"},
+        "net_income": {"value": "100", "unit": "EUR"},
+        "operating_cash_flow": {"value": "150", "unit": "EUR"},
+        "capex": {"value": "50", "unit": "EUR"},
+        "prior_revenue": {"value": "800", "unit": "EUR"},
+        "assets": {"value": "1000", "unit": "EUR"},
+        "liabilities": {"value": "400", "unit": "EUR"},
+        "equity": {"value": "250", "unit": "EUR"}
+      },
+      "expect": {
+        "metrics": {
+          "gross_margin": {"status": "derived", "value": 0.4, "unit": "fraction", "reason_code": null, "mismatch_kind": null, "missing_inputs": [], "mismatch_inputs": null, "evidence": true},
+          "operating_margin": {"status": "derived", "value": 0.2, "unit": "fraction", "reason_code": null, "mismatch_kind": null, "missing_inputs": [], "mismatch_inputs": null, "evidence": true},
+          "net_margin": {"status": "derived", "value": 0.1, "unit": "fraction", "reason_code": null, "mismatch_kind": null, "missing_inputs": [], "mismatch_inputs": null, "evidence": true},
+          "liabilities_to_assets": {"status": "derived", "value": 0.4, "unit": "fraction", "reason_code": null, "mismatch_kind": null, "missing_inputs": [], "mismatch_inputs": null, "evidence": true},
+          "roe": {"status": "derived", "value": 0.4, "unit": "fraction", "reason_code": null, "mismatch_kind": null, "missing_inputs": [], "mismatch_inputs": null, "evidence": true},
+          "free_cash_flow": {"status": "derived", "value": 100.0, "unit": "EUR", "reason_code": null, "mismatch_kind": null, "missing_inputs": [], "mismatch_inputs": null, "evidence": true},
+          "market_cap": {"status": "derived", "value": 500.0, "unit": "EUR", "reason_code": null, "mismatch_kind": null, "missing_inputs": [], "mismatch_inputs": null, "evidence": true},
+          "pe": {"status": "derived", "value": 5.0, "unit": "ratio", "reason_code": null, "mismatch_kind": null, "missing_inputs": [], "mismatch_inputs": null, "evidence": true},
+          "ps": {"status": "derived", "value": 0.5, "unit": "ratio", "reason_code": null, "mismatch_kind": null, "missing_inputs": [], "mismatch_inputs": null, "evidence": true},
+          "earnings_yield": {"status": "derived", "value": 0.2, "unit": "fraction", "reason_code": null, "mismatch_kind": null, "missing_inputs": [], "mismatch_inputs": null, "evidence": true},
+          "fcf_yield": {"status": "derived", "value": 0.2, "unit": "fraction", "reason_code": null, "mismatch_kind": null, "missing_inputs": [], "mismatch_inputs": null, "evidence": true},
+          "book_to_market": {"status": "derived", "value": 0.5, "unit": "fraction", "reason_code": null, "mismatch_kind": null, "missing_inputs": [], "mismatch_inputs": null, "evidence": true},
+          "revenue_growth": {"status": "derived", "value": 0.25, "unit": "fraction", "reason_code": null, "mismatch_kind": null, "missing_inputs": [], "mismatch_inputs": null, "evidence": true}
+        },
+        "missing_absent_for": ["gross_margin", "operating_margin", "net_margin", "liabilities_to_assets", "roe", "free_cash_flow", "market_cap", "pe", "ps", "earnings_yield", "fcf_yield", "book_to_market", "revenue_growth"]
+      }
+    },
+    "scale_case_lower": {
+      "override": {"gross_profit": {"value": "400", "unit": "usd"}},
+      "expect": {
+        "metrics": {
+          "gross_margin": {"status": "derived", "value": 0.4, "unit": "fraction", "reason_code": null, "mismatch_kind": null, "missing_inputs": [], "mismatch_inputs": null, "evidence": true}
+        },
+        "missing_absent_for": ["gross_margin"]
+      }
+    },
+    "scale_case_dollar": {
+      "override": {"gross_profit": {"value": "400", "unit": "$USD"}},
+      "expect": {
+        "metrics": {
+          "gross_margin": {"status": "derived", "value": 0.4, "unit": "fraction", "reason_code": null, "mismatch_kind": null, "missing_inputs": [], "mismatch_inputs": null, "evidence": true}
+        },
+        "missing_absent_for": ["gross_margin"]
+      }
+    },
+    "scale_case_millions": {
+      "override": {
+        "gross_profit": {"value": "400", "unit": "USD millions"},
+        "revenue": {"value": "1000", "unit": "usd million"}
+      },
+      "expect": {
+        "metrics": {
+          "gross_margin": {"status": "derived", "value": 0.4, "unit": "fraction", "reason_code": null, "mismatch_kind": null, "missing_inputs": [], "mismatch_inputs": null, "evidence": true}
+        },
+        "missing_absent_for": ["gross_margin"]
+      }
+    },
+    "screener_fcf": {
+      "override": {"capex": {"value": "50", "unit": "EUR"}},
+      "expect": {
+        "metrics": {
+          "free_cash_flow": {"status": "missing", "value": null, "unit": null, "reason_code": "unit_mismatch", "mismatch_kind": "currency", "missing_inputs": ["operating_cash_flow", "capex"], "mismatch_inputs": ["operating_cash_flow", "capex"], "evidence": true},
+          "fcf_yield": {"status": "missing", "value": null, "unit": null, "reason_code": "unit_mismatch", "mismatch_kind": "currency", "missing_inputs": ["free_cash_flow"], "mismatch_inputs": null, "evidence": true}
+        },
+        "downstream": ["fcf_yield"],
+        "top_missing": ["free_cash_flow", "fcf_yield"],
+        "screen": {"base_matched": 1, "post_matched": 0, "skipped": ["fcf_yield"]}
+      }
+    },
+    "cache_margin": {
+      "override": {"gross_profit": {"value": "400", "unit": "EUR"}},
+      "expect": {
+        "metrics": {
+          "gross_margin": {"status": "missing", "value": null, "unit": null, "reason_code": "unit_mismatch", "mismatch_kind": "currency", "missing_inputs": ["gross_profit", "revenue"], "mismatch_inputs": ["gross_profit", "revenue"], "evidence": true}
+        },
+        "top_missing": ["gross_margin"]
+      }
+    },
+    "wo1_compat": {
+      "add": [
+        {"id": "long_term_debt", "concept": "long_term_debt", "value": "100", "unit": "USD", "period": "instant"},
+        {"id": "short_term_debt", "concept": "short_term_debt", "value": "50", "unit": "EUR", "period": "instant"},
+        {"id": "cash_and_equivalents", "concept": "cash_and_equivalents", "value": "25", "unit": "USD", "period": "instant"}
+      ],
+      "expect": {
+        "metrics": {
+          "total_debt": {"status": "missing", "value": null, "unit": null, "reason_code": "unit_mismatch", "mismatch_kind": "currency", "missing_inputs": ["long_term_debt", "short_term_debt", "reported_total_debt"], "mismatch_inputs": ["long_term_debt", "short_term_debt"], "evidence": true},
+          "ev": {"status": "missing", "value": null, "unit": null, "reason_code": "unit_mismatch", "mismatch_kind": "currency", "missing_inputs": ["long_term_debt", "reported_total_debt", "short_term_debt", "total_debt"], "mismatch_inputs": null, "evidence": true},
+          "ev_revenue": {"status": "missing", "value": null, "unit": null, "reason_code": "unit_mismatch", "mismatch_kind": "currency", "missing_inputs": ["ev", "long_term_debt", "reported_total_debt", "short_term_debt", "total_debt"], "mismatch_inputs": null, "evidence": true}
+        },
+        "downstream": ["ev", "ev_revenue"]
+      }
+    }
+  }
+}

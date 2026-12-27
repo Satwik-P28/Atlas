@@ -68,8 +68,24 @@ instead of rebuilding it.
 atlas serve --db-path var/atlas.db --port 8000
 ```
 
-`serve` (like `demo` and `mcp`) takes `--db-path`, which overrides the global `--db`. Open
-<http://127.0.0.1:8000>. The service is unauthenticated and loopback-only. A non-loopback bind
+`serve` (like `demo` and `mcp`) takes `--db-path` as an alternative to the global `--db`. Passing both
+flags with different paths, repeating either flag with different values, or giving an empty path
+is refused with exit status `2` and a message naming the values. The command-level `--db-path`
+must name an existing Atlas database: it does not create one. Initialize the file first
+(section 2), then serve it:
+
+```bash
+atlas --db var/atlas.db init
+atlas serve --db-path var/atlas.db
+```
+
+A path that does not exist, is not SQLite, or is a SQLite database that Atlas never migrated is
+refused with exit status `2` and a message, so a typo cannot start a server on an empty database.
+The global `--db` keeps its older behaviour: `atlas --db var/new.db serve` creates the database
+when it is absent. The two flags therefore differ for a missing file, and `--db-path` is the
+strict one.
+
+Open <http://127.0.0.1:8000>. The service is unauthenticated and loopback-only. A non-loopback bind
 requires the explicit `--allow-non-loopback` acknowledgement and must sit behind an authenticating
 proxy; Atlas provides no authentication.
 

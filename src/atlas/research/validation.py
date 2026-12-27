@@ -50,6 +50,33 @@ def _check(
     }
 
 
+def _refused(
+    name: str,
+    reason_code: str | None,
+    missing_inputs: Sequence[dict[str, str]] = (),
+    *,
+    evidence_ids: Sequence[str] = (),
+    note: str | None = None,
+) -> dict[str, Any]:
+    """An explicit failed/refused dependency check for a typed missing metric."""
+    return {
+        "name": name,
+        "expected": "valid non-missing inputs",
+        "actual": f"refused: {reason_code or 'unavailable'}",
+        "difference": None,
+        "tolerance": "0",
+        "passed": False,
+        "reason_code": reason_code or "unavailable",
+        "missing_inputs": [dict(item) for item in missing_inputs],
+        "evidence_ids": list(dict.fromkeys(evidence_ids)),
+        "note": note or "required input is missing or invalid; no value was substituted",
+    }
+
+
+def _typed_missing(metric: Any) -> bool:
+    return isinstance(metric, dict) and metric.get("status") == "missing"
+
+
 def validate_ratios(metrics: dict[str, Any]) -> list[dict[str, Any]]:
     checks: list[dict[str, Any]] = []
     m = {
@@ -83,11 +110,40 @@ def validate_ratios(metrics: dict[str, Any]) -> list[dict[str, Any]]:
                              actual=m["roe"]["value"], tolerance=RATIO,
                              evidence_ids=evidence("net_income", "equity")))
 
-    debt_lt, debt_st = value("long_term_debt") or Decimal(0), value("short_term_debt") or Decimal(0)
-    if "total_debt" in m and (debt_lt or debt_st):
-        checks.append(_check("total debt = long-term + short-term", expected=debt_lt + debt_st,
-                             actual=m["total_debt"]["value"], tolerance=EXACT,
-                             evidence_ids=evidence("long_term_debt", "short_term_debt")))
+    debt_lt_metric = metrics.get("long_term_debt")
+    debt_st_metric = metrics.get("short_term_debt")
+    total_debt_metric = metrics.get("total_debt")
+    if _typed_missing(total_debt_metric):
+        checks.append(_refused(
+            "total debt = long-term + short-term",
+            total_debt_metric.get("reason_code"),
+            total_debt_metric.get("missing_inputs") or [],
+            evidence_ids=total_debt_metric.get("evidence_ids") or [],
+        ))
+    elif "total_debt" in m:
+        debt_lt, debt_st = value("long_term_debt"), value("short_term_debt")
+        if debt_lt_metric is None and debt_st_metric is None:
+            # Legacy caller supplied only a total; no component arithmetic is claimed.
+            pass
+        elif debt_lt is None or debt_st is None:
+            blocking = debt_lt_metric if debt_lt is None else debt_st_metric
+            reason = None
+            missing: list[dict[str, str]] = []
+            if isinstance(blocking, dict):
+                reason = blocking.get("reason_code")
+                missing = blocking.get("missing_inputs") or []
+            if not reason:
+                reason = "unavailable"
+                key = "long_term_debt" if debt_lt is None else "short_term_debt"
+                missing = [{"key": key, "reason_code": reason}]
+            checks.append(_refused(
+                "total debt = long-term + short-term", reason, missing,
+                evidence_ids=evidence("long_term_debt", "short_term_debt"),
+            ))
+        else:
+            checks.append(_check("total debt = long-term + short-term", expected=debt_lt + debt_st,
+                                 actual=m["total_debt"]["value"], tolerance=EXACT,
+                                 evidence_ids=evidence("long_term_debt", "short_term_debt")))
 
     ocf, capex = value("operating_cash_flow"), value("capex")
     if ocf is not None and capex is not None and "free_cash_flow" in m:
@@ -128,8 +184,23 @@ def validate_ratios(metrics: dict[str, Any]) -> list[dict[str, Any]]:
             checks.append(_check("P/E x earnings yield = 1", expected=Decimal(1), actual=product,
                                  tolerance=RATIO, evidence_ids=evidence("net_income", "shares_outstanding")))
 
+    ev_metric = metrics.get("ev")
     total_debt, cash = value("total_debt"), value("cash_and_equivalents")
-    if cap is not None and total_debt is not None and cash is not None and "ev" in m:
+    if _typed_missing(ev_metric):
+        checks.append(_refused(
+            "EV = market cap + total debt - cash",
+            ev_metric.get("reason_code"),
+            ev_metric.get("missing_inputs") or [],
+            evidence_ids=ev_metric.get("evidence_ids") or [],
+        ))
+    elif _typed_missing(total_debt_metric):
+        checks.append(_refused(
+            "EV = market cap + total debt - cash",
+            total_debt_metric.get("reason_code"),
+            total_debt_metric.get("missing_inputs") or [],
+            evidence_ids=total_debt_metric.get("evidence_ids") or [],
+        ))
+    elif cap is not None and total_debt is not None and cash is not None and "ev" in m:
         checks.append(_check("EV = market cap + total debt - cash",
                              expected=cap + total_debt - cash, actual=m["ev"]["value"],
                              tolerance=CENT,

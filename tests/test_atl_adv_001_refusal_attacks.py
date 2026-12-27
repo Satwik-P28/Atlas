@@ -68,7 +68,10 @@ def test_missing_sic_must_be_refused_not_valued(phase9):
     issuer = phase9.query_one("SELECT * FROM issuer WHERE cik='0000320193'")
     assert issuer is not None
     baseline = EquityResearchService(phase9).analyse("AAPL")
-    assert baseline["valuation"]["status"] == "supported", "fixture must value AAPL first"
+    assert baseline["valuation"]["eligibility"]["status"] == "eligible", (
+        "fixture must keep AAPL methodologically eligible first; the live base refuses its "
+        "DCF for ambiguous total debt, as docs/CONCEPTS.md specifies for typed debt resolution"
+    )
 
     phase9.execute("UPDATE issuer SET sic=NULL WHERE issuer_id=?", (issuer["issuer_id"],))
     valuation = EquityResearchService(phase9).analyse("AAPL")["valuation"]

@@ -152,9 +152,11 @@ def _issuer(client: TestClient) -> str:
 
 
 def _base_case(client: TestClient, issuer: str) -> dict:
+    # ATL-WO-1: this arithmetic reference fixture has no supported total-debt fact, so
+    # the caller supplies an explicit debt assumption instead of the old zero default.
     response = client.post(
         "/api/valuation/dcf",
-        json={"issuer": issuer, "assumptions": {"revenue_growth": [0.05] * 5}},
+        json={"issuer": issuer, "assumptions": {"revenue_growth": [0.05] * 5, "debt": 0.0}},
     )
     assert response.status_code == 200, response.text
     return response.json()

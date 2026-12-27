@@ -1320,6 +1320,32 @@ CREATE INDEX idx_open_data_integration_member_status
     ON open_data_integration_member (dataset_id, snapshot_id, status);
 """
 
+_MIGRATION_018 = """
+-- Filing/period support for debt classification decisions. Support is attached to a
+-- taxonomy element, filing accession (or fixture document), and reporting period; it
+-- is never inferred from a tag name.
+CREATE TABLE debt_support (
+    support_id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    entity_id            TEXT NOT NULL REFERENCES issuer(issuer_id),
+    taxonomy             TEXT NOT NULL,
+    element              TEXT NOT NULL,
+    accession_number     TEXT,
+    period_start         TEXT,
+    period_end           TEXT NOT NULL,
+    decision             TEXT NOT NULL CHECK (decision IN (
+                             'reported_total', 'inclusive_of', 'disjoint_from', 'inapplicable'
+                         )),
+    components_json      TEXT NOT NULL DEFAULT '[]',
+    accounting_support   TEXT NOT NULL,
+    fixture_document     TEXT,
+    source_id            TEXT,
+    created_at           TEXT NOT NULL
+);
+CREATE INDEX idx_debt_support_lookup
+    ON debt_support (entity_id, period_end, taxonomy, element);
+"""
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(version=1, name="phase1_foundation", sql=_MIGRATION_001),
     Migration(version=2, name="phase1_1_history_and_dependencies", sql=_MIGRATION_002),
@@ -1338,6 +1364,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(version=15, name="phase9_6_1_availability_model", sql=_MIGRATION_015),
     Migration(version=16, name="open_data_supersession_indexes", sql=_MIGRATION_016),
     Migration(version=17, name="open_data_integration_progress", sql=_MIGRATION_017),
+    Migration(version=18, name="debt_support_semantics", sql=_MIGRATION_018),
 )
 
 LATEST_VERSION = max(m.version for m in MIGRATIONS)
