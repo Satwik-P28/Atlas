@@ -11,7 +11,7 @@
     "parent_regulatory": "available"
   },
   "fresh_database": "temporary directory, removed after execution",
-  "fresh_schema": 19,
+  "fresh_schema": 18,
   "migrations": [
     1,
     2,
@@ -30,8 +30,7 @@
     15,
     16,
     17,
-    18,
-    19
+    18
   ],
   "install": {
     "status": "installed",
