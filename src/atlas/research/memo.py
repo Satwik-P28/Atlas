@@ -21,6 +21,7 @@ for _name, _value in vars(_impl).items():
 del _name, _value
 
 _HASH_RE = re.compile(r"^[0-9a-f]{64}$")
+_RENDERED_FORMATS = frozenset({"markdown", "html", "pdf"})
 
 
 def _hashable(memo: dict[str, Any]) -> dict[str, Any]:
@@ -69,7 +70,7 @@ def _verified_memo_hash(memo: dict[str, Any], *, context: str) -> str:
     if isinstance(manifest, dict) and manifest.get("content_hash") is not None:
         if manifest.get("content_hash") != declared:
             raise IntegrityViolation(
-                "declared manifest memo hash does not match the memo content hash",
+                "declared manifest content hash does not match the memo content hash",
                 context=context,
                 declared=manifest.get("content_hash"),
                 expected=declared,
@@ -78,58 +79,66 @@ def _verified_memo_hash(memo: dict[str, Any], *, context: str) -> str:
 
 
 def verify_export(export: dict[str, Any]) -> dict[str, Any]:
-    """Verify export bytes and the declared memo hash, refusing malformed declarations."""
+    """Verify export bytes and the declared memo hash where the format permits it."""
     content = export["content"]
     payload_bytes = content if isinstance(content, bytes) else str(content).encode("utf-8")
     digest = hashlib.sha256(payload_bytes).hexdigest()
-    manifest = export.get("manifest") or {}
-    declared_memo_hash: str | None = None
-    if manifest.get("schema") == MANIFEST_SCHEMA or "memo_content_hash" in manifest:
-        declared_memo_hash = _require_hash(
-            manifest.get("memo_content_hash"), field="memo_content_hash", context="export"
+    manifest = export.get("manifest")
+    if not isinstance(manifest, dict):
+        raise IntegrityViolation(
+            "export manifest is missing or malformed",
+            context="export",
+            field="manifest",
         )
-        text = payload_bytes.decode("utf-8", errors="replace")
-        if manifest.get("format") == "json" or text.lstrip().startswith("{"):
-            try:
-                payload = json.loads(text)
-            except (TypeError, ValueError) as exc:
-                raise IntegrityViolation(
-                    "export content is not valid JSON; declared memo hash cannot be verified",
-                    context="export",
-                    declared=declared_memo_hash,
-                ) from exc
-            memo = payload.get("memo") if isinstance(payload, dict) else None
-            if not isinstance(memo, dict):
-                raise IntegrityViolation(
-                    "export JSON has no memo object to verify the declared memo hash",
-                    context="export",
-                    declared=declared_memo_hash,
-                )
-            computed = memo_hash(memo)
-            if declared_memo_hash != computed:
-                raise IntegrityViolation(
-                    "declared memo hash does not match the exported memo",
-                    context="export",
-                    declared=declared_memo_hash,
-                    computed=computed,
-                )
-            memo_declared = memo.get("content_hash")
-            if memo_declared is not None and memo_declared != computed:
-                raise IntegrityViolation(
-                    "exported memo content hash does not match the memo content",
-                    context="export",
-                    declared=memo_declared,
-                    computed=computed,
-                )
-        elif declared_memo_hash not in text:
+    declared_memo_hash = _require_hash(
+        manifest.get("memo_content_hash"), field="memo_content_hash", context="export"
+    )
+    text = payload_bytes.decode("utf-8", errors="replace")
+    format_name = manifest.get("format")
+    is_json = format_name == "json" or (
+        format_name not in _RENDERED_FORMATS and text.lstrip().startswith("{")
+    )
+    memo_hash_verified = False
+    if is_json:
+        try:
+            payload = json.loads(text)
+        except (TypeError, ValueError) as exc:
             raise IntegrityViolation(
-                "declared memo hash is not present in the export content",
+                "export content is not valid JSON; declared memo hash cannot be verified",
+                context="export",
+                declared=declared_memo_hash,
+            ) from exc
+        memo = payload.get("memo") if isinstance(payload, dict) else None
+        if not isinstance(memo, dict):
+            raise IntegrityViolation(
+                "export JSON has no memo object to verify the declared memo hash",
                 context="export",
                 declared=declared_memo_hash,
             )
+        computed = memo_hash(memo)
+        if declared_memo_hash != computed:
+            raise IntegrityViolation(
+                "declared memo hash does not match the exported memo",
+                context="export",
+                declared=declared_memo_hash,
+                computed=computed,
+            )
+        memo_declared = _require_hash(
+            memo.get("content_hash"), field="memo.content_hash", context="export"
+        )
+        if memo_declared != computed:
+            raise IntegrityViolation(
+                "exported memo content hash does not match the memo content",
+                context="export",
+                declared=memo_declared,
+                computed=computed,
+            )
+        memo_hash_verified = True
     return {
         "content_hash_matches": digest == manifest.get("content_hash"),
         "memo_hash_present": declared_memo_hash is not None,
+        "memo_hash_verified": memo_hash_verified,
+        "memo_hash_verifiable": is_json,
         "schema": manifest.get("schema"),
         "expected": manifest.get("content_hash"),
         "actual": digest,

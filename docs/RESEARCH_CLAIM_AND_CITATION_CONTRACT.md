@@ -71,13 +71,26 @@ compiler sets `incompatible_model`.
 
 ## Temporal scope
 
-Every factual numeric claim (`observed_fact`, `derived_financial_metric`, `model_output`)
-must carry an explicit temporal scope in its structured `period` field. Reported and derived
-claims require a fiscal period or as-of date; model outputs require a valuation date and,
-where applicable, a forecast period. A missing scope produces the `missing_period_label`
-diagnostic and prevents `verified`. Only genuinely atemporal mathematical constants and
-structural metadata are exempt. A structured period field is not enough when the published
-statement conflicts with it or names an unknown period.
+Every factual numeric claim (`observed_fact`, `derived_financial_metric`, `model_output`),
+including reported, derived, point-in-time, time-series and model-output claims, must carry
+an explicit temporal scope in its structured `period` object. The object must contain at
+least one real ISO calendar date (`YYYY-MM-DD`) in `end`, `as_of`, or `valuation_date`.
+Reported and derived claims use `end` for the fiscal period or `as_of` for an as-of date;
+model outputs use `end` or `valuation_date` for the valuation date. If `start` is present it
+must also be a valid ISO date (a forecast start, when applicable). An absent or non-object
+`period`, a non-date value, or a placeholder value (for example `unknown`, `TBD`, `N/A`, or
+the sentinel dates `0000-00-00`, `1900-01-01`, `9999-12-31`) produces the
+`missing_period_label` diagnostic and prevents `verified`. Only genuinely atemporal
+mathematical constants and structural metadata are exempt.
+
+A structured period field is not enough when the published statement conflicts with it or
+names an unknown or unspecified period. For every factual type, statements such as
+`unspecified period`, `period not specified`, `date unknown`, `as-of date TBD`, `period: N/A`,
+`no explicit period label`, `forecast period unspecified`, `undated` or `TBD` produce
+`missing_period_label` even when the structured period holds a valid date. In addition, a
+non-empty statement for an observed or derived claim must contain an explicit valid ISO date;
+model-output statements do not have to repeat the date, but they must not name an unknown or
+unspecified period.
 
 Diagnostics are never dropped. A claim that fails verification stays in the memo, appears in
 the unresolved-contradictions section, and is counted by the evidence-integrity dimension.

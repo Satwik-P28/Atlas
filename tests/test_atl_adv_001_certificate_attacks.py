@@ -57,6 +57,8 @@ LABEL = re.compile(r"_\[(?P<claim_type>[a-z_]+), (?P<outcome>[a-z_]+)\]_$")
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 NUMBER = re.compile(r"-?\d[\d,]*(?:\.\d+)?")
 FAILURE_MARKERS = {"mismatch", "mismatched", "fail", "failed", "invalid", "absent", "missing"}
+_ABSENT = object()
+_FACTUAL_CLAIM_KEYS = ("revenue", "net_margin", "dcf.value_per_share")
 
 
 @pytest.fixture(scope="module")
@@ -541,3 +543,209 @@ def test_load_and_export_refuse_a_mismatched_declared_memo_hash(db):
         service.get(saved["object_id"])
     with pytest.raises(IntegrityViolation):
         service.export(saved["object_id"], format="json")
+
+
+@pytest.mark.parametrize("claim_key", _FACTUAL_CLAIM_KEYS)
+@pytest.mark.parametrize(
+    "period",
+    [
+        pytest.param(_ABSENT, id="absent"),
+        pytest.param(None, id="none"),
+        pytest.param("2024-03-31", id="string"),
+        pytest.param(["2024-03-31"], id="list"),
+        pytest.param(20240331, id="integer"),
+        pytest.param({}, id="empty-object"),
+        pytest.param({"start": "2024-01-01"}, id="start-only"),
+    ],
+)
+def test_temporal_scope_rejects_bad_period_shapes_for_every_factual_claim(db, claim_key, period):
+    """Regression control: absent or non-object period values never crash and never verify."""
+    _seed(db)
+    claim = json.loads(json.dumps(_by_key(_claims(db), claim_key)))
+    if period is _ABSENT:
+        claim.pop("period", None)
+    else:
+        claim["period"] = period
+    result = claim_contract.verify_claim(db, claim)
+    assert result["verification"]["outcome"] != "verified", (
+        f"bad period shape {period!r} on {claim_key} still verified: {result['verification']}"
+    )
+    assert any(
+        item["code"] == "missing_period_label"
+        for item in result["verification"]["diagnostics"]
+    ), f"missing_period_label absent for {claim_key}: {result['verification']['diagnostics']}"
+
+
+@pytest.mark.parametrize(
+    "claim_key,period",
+    [
+        ("revenue", {"end": ""}),
+        ("revenue", {"end": "unknown"}),
+        ("revenue", {"end": "TBD"}),
+        ("revenue", {"end": "N/A"}),
+        ("revenue", {"as_of": "not-a-date"}),
+        ("revenue", {"end": "2024-02-30"}),
+        ("revenue", {"end": "2024-Q1"}),
+        ("net_margin", {"end": "0000-00-00"}),
+        ("net_margin", {"end": "1900-01-01"}),
+        ("net_margin", {"end": "9999-12-31"}),
+        ("net_margin", {"as_of": 20240331}),
+        ("net_margin", {"start": "TBD", "end": "2024-03-31"}),
+        ("net_margin", {"end": ["2024-03-31"]}),
+        ("dcf.value_per_share", {"valuation_date": "not-a-date"}),
+        ("dcf.value_per_share", {"valuation_date": "unknown"}),
+        ("dcf.value_per_share", {"valuation_date": "TBD"}),
+        ("dcf.value_per_share", {"valuation_date": "N/A"}),
+        ("dcf.value_per_share", {"end": "0000-00-00"}),
+        ("dcf.value_per_share", {"end": "2024-99-99"}),
+        ("dcf.value_per_share", {"end": 20240331}),
+        ("dcf.value_per_share", {"start": "unknown", "valuation_date": "2024-03-31"}),
+    ],
+)
+def test_temporal_scope_rejects_non_date_and_placeholder_values(db, claim_key, period):
+    """Regression control: non-date and placeholder period values cannot verify."""
+    _seed(db)
+    claim = json.loads(json.dumps(_by_key(_claims(db), claim_key)))
+    claim["period"] = period
+    result = claim_contract.verify_claim(db, claim)
+    assert result["verification"]["outcome"] != "verified", (
+        f"bad period value {period!r} on {claim_key} still verified: {result['verification']}"
+    )
+    assert any(
+        item["code"] == "missing_period_label"
+        for item in result["verification"]["diagnostics"]
+    ), f"missing_period_label absent for {claim_key}: {result['verification']['diagnostics']}"
+
+
+@pytest.mark.parametrize("claim_key", _FACTUAL_CLAIM_KEYS)
+@pytest.mark.parametrize("date_key", ["end", "as_of", "valuation_date"])
+def test_documented_temporal_scope_keys_still_verify(db, claim_key, date_key):
+    """Positive control: the keys documented in the contract satisfy temporal scope."""
+    _seed(db)
+    claim = json.loads(json.dumps(_by_key(_claims(db), claim_key)))
+    claim["period"] = {date_key: "2024-03-31"}
+    result = claim_contract.verify_claim(db, claim)
+    assert result["verification"]["outcome"] == "verified", (
+        f"documented period key {date_key} did not verify {claim_key}: {result['verification']}"
+    )
+    assert not any(
+        item["code"] == "missing_period_label"
+        for item in result["verification"]["diagnostics"]
+    )
+
+
+_STATEMENT_PERIOD_VARIANTS = (
+    "unspecified period",
+    "unknown period",
+    "period not specified",
+    "period is not specified",
+    "date unknown",
+    "date is unspecified",
+    "as-of date TBD",
+    "valuation date N/A",
+    "period: N/A",
+    "no explicit period label",
+    "forecast period unspecified",
+    "undated",
+    "not dated",
+    "period that is unknown",
+    "period - unspecified",
+    "without any explicit period",
+    "forecast period unavailable",
+    "as-of TBD",
+    "for TBD",
+    "TBD",
+)
+
+
+@pytest.mark.parametrize("claim_key", _FACTUAL_CLAIM_KEYS)
+@pytest.mark.parametrize("phrase", _STATEMENT_PERIOD_VARIANTS)
+def test_unknown_period_statement_variants_are_rejected_for_every_factual_type(
+    db, claim_key, phrase,
+):
+    """Regression control: a structured period cannot mask an unspecified period statement."""
+    _seed(db)
+    claim = json.loads(json.dumps(_by_key(_claims(db), claim_key)))
+    claim["statement"] = f"{claim['statement']} {phrase}"
+    result = claim_contract.verify_claim(db, claim)
+    assert result["verification"]["outcome"] != "verified", (
+        f"statement variant {phrase!r} on {claim_key} still verified: {result['verification']}"
+    )
+    assert any(
+        item["code"] == "missing_period_label"
+        for item in result["verification"]["diagnostics"]
+    ), f"missing_period_label absent for {claim_key}: {result['verification']['diagnostics']}"
+
+
+def test_verify_export_requires_declared_memo_hash_without_schema_or_format(db):
+    """Regression control: memo_content_hash is required even without schema or format."""
+    _seed(db)
+    service = ResearchMemoService(db)
+    saved = service.save(_memo(db))
+    rendered = service.export(saved["object_id"], format="markdown")
+    content = rendered["content"]
+    digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
+    with pytest.raises(IntegrityViolation):
+        verify_export({"content": content, "manifest": {"content_hash": digest}})
+    with pytest.raises(IntegrityViolation):
+        verify_export({"content": content, "manifest": {
+            "content_hash": digest, "memo_content_hash": "not-a-sha256",
+        }})
+    json_export = service.export(saved["object_id"], format="json")
+    stripped = json.loads(json.dumps(json_export))
+    stripped["manifest"].pop("schema", None)
+    stripped["manifest"].pop("format", None)
+    stripped["manifest"]["memo_content_hash"] = "0" * 64
+    with pytest.raises(IntegrityViolation):
+        verify_export(stripped)
+
+
+@pytest.mark.parametrize("format_name", ["markdown", "html", "pdf"])
+def test_rendered_exports_do_not_claim_independent_memo_hash_verification(db, format_name):
+    """Regression control: rendered formats are marked as not memo-hash verifiable."""
+    _seed(db)
+    service = ResearchMemoService(db)
+    saved = service.save(_memo(db))
+    export = service.export(saved["object_id"], format=format_name)
+    verdict = verify_export(export)
+    assert verdict["content_hash_matches"] is True
+    assert verdict["memo_hash_present"] is True
+    assert verdict["memo_hash_verified"] is False
+    assert verdict["memo_hash_verifiable"] is False
+
+
+def test_json_export_recomputes_and_marks_memo_hash_verified(db):
+    """Positive control: JSON is the export format with verified memo hash recomputation."""
+    _seed(db)
+    service = ResearchMemoService(db)
+    saved = service.save(_memo(db))
+    verdict = verify_export(service.export(saved["object_id"], format="json"))
+    assert verdict["content_hash_matches"] is True
+    assert verdict["memo_hash_present"] is True
+    assert verdict["memo_hash_verified"] is True
+    assert verdict["memo_hash_verifiable"] is True
+
+
+@pytest.mark.parametrize("format_name", ["markdown", "html", "pdf"])
+def test_forged_rendered_export_containing_hash_is_not_memo_verified(db, format_name):
+    """Regression control: a hash substring in rendered content is not memo verification."""
+    _seed(db)
+    service = ResearchMemoService(db)
+    saved = service.save(_memo(db))
+    export = service.export(saved["object_id"], format=format_name)
+    declared = export["manifest"]["memo_content_hash"]
+    if isinstance(export["content"], bytes):
+        forged: str | bytes = b"forged " + declared.encode("utf-8")
+        payload = forged
+    else:
+        forged = f"forged {declared}\n"
+        payload = forged.encode("utf-8")
+    tampered = dict(export)
+    tampered["content"] = forged
+    tampered["manifest"] = dict(export["manifest"])
+    tampered["manifest"]["content_hash"] = hashlib.sha256(payload).hexdigest()
+    verdict = verify_export(tampered)
+    assert verdict["content_hash_matches"] is True
+    assert verdict["memo_hash_present"] is True
+    assert verdict["memo_hash_verified"] is False
+    assert verdict["memo_hash_verifiable"] is False

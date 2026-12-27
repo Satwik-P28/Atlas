@@ -52,20 +52,36 @@ Every section is generated from the shared register. There is no second calculat
 | --- | --- | --- |
 | `markdown` | `text/markdown` | Tables and claim register; deterministic, byte-stable. |
 | `html` | `text/html` | Self-contained with inline CSS; every dynamic value escaped with `html.escape(..., quote=True)`. |
+| `pdf` | `application/pdf` | Deterministic in-repo PDF renderer; bytes are covered by the byte digest. |
 | `json` | `application/json` | The manifest plus the full memo, sorted keys. |
 
 Each export carries a manifest with the format, the SHA-256 of the exported bytes, the memo
 content hash, the object id and version, the evidence dependencies, the observation pins, the
 model fingerprints, the integrity outcomes and the rights decision.
-`verify_export()` recomputes the digest, so a tampered manifest is detectable. The
-export manifest's `memo_content_hash` is mandatory: it must be a well-formed SHA-256 value
-equal to `memo_hash()` recomputed from the exported memo. A missing, malformed or
-mismatched declared memo hash raises `IntegrityViolation`. The same check runs when a memo
-is loaded, saved or exported. A matching hash establishes content consistency, not
-cryptographic authenticity or authorship.
+`verify_export()` recomputes the digest and reports `content_hash_matches`, so a tampered
+manifest is detectable. Every export manifest's `memo_content_hash` is mandatory: a missing
+or malformed value raises `IntegrityViolation` unconditionally, regardless of whether
+`schema` or `format` is present.
 
-PDF is **not** offered. A browser print-to-PDF path was not implemented or verified in this
-checkpoint, and shipping an unverified binary renderer would compromise determinism.
+The standalone memo-hash guarantee is narrower for rendered formats:
+
+* **JSON:** `verify_export()` recomputes `memo_hash()` from the exported memo and requires
+  both `manifest.memo_content_hash` and the exported memo's `content_hash` to match it. A
+  mismatch raises `IntegrityViolation`. JSON is the only export that claims independent
+  memo-hash verification; the result sets `memo_hash_verified: true`.
+* **Markdown, HTML and PDF:** the canonical memo hash cannot be recomputed from the rendered
+  text or bytes. `verify_export()` still requires a well-formed declared memo hash and checks
+  the byte digest, but it does **not** treat the hash text appearing in the content as
+  verification. It reports `memo_hash_verified: false` and `memo_hash_verifiable: false`.
+  Export build verifies the stored memo's declared hash before rendering and writes that
+  verified hash into the manifest. These formats do not claim standalone memo-hash
+  verification.
+
+For stored memos, the top-level `content_hash` is mandatory and is verified on load, save and
+export build. If the memo's own `manifest.content_hash` is present it must equal the
+declared `content_hash`; a mismatch raises `IntegrityViolation` (the field is optional and
+is excluded from the canonical hash). A matching hash establishes content consistency, not
+cryptographic authenticity or authorship.
 
 ## Escaping and safety
 

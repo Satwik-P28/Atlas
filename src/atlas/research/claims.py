@@ -2,13 +2,14 @@
 
 The claim implementation is in ``atlas.research._claims_impl``. This module re-exports it
 and adds the temporal-scope requirement for factual numeric claims: every reported, derived
-and model claim must carry an explicit period or as-of date, otherwise it receives the
-``missing_period_label`` diagnostic and cannot be ``verified``.
+and model claim must carry an explicit period or as-of/valuation date, otherwise it receives
+the ``missing_period_label`` diagnostic and cannot be ``verified``.
 """
 
 from __future__ import annotations
 
 import re
+from datetime import date
 from typing import Any
 
 from ..storage.db import Database
@@ -46,6 +47,77 @@ VERIFICATION_DIAGNOSTIC_CODES = (
     "binding_output_missing",
 )
 
+_TEMPORAL_SCOPE_KEYS = ("end", "as_of", "valuation_date")
+_TEMPORAL_DATE_KEYS = ("start", "end", "as_of", "valuation_date")
+_PLACEHOLDER_DATES = frozenset({"0000-00-00", "1900-01-01", "9999-12-31"})
+_PLACEHOLDER_WORDS = (
+    r"(?:unknown|unspecified|unstated|undisclosed|undefined|undetermined|unavailable|"
+    r"unclear|uncertain|missing|absent|pending|tbd|tba|n/?a|none|null|nil|"
+    r"not\s+(?:known|stated|specified|provided|given|available|supplied|included|"
+    r"disclosed|reported|set|determinable))"
+)
+_PERIOD_REFERENCE = (
+    r"(?:(?:fiscal|forecast|reporting|valuation|as[- ]of)\s+)?"
+    r"(?:period|date|year|quarter|horizon)(?:\s+label)?"
+)
+_PERIOD_SEPARATOR = (
+    r"[\s:=\-–—,]*(?:(?:is|was|are|were|that|which|of)\b[\s:=\-–—,]*)*"
+)
+_UNKNOWN_PERIOD_RE = re.compile(
+    rf"\b{_PERIOD_REFERENCE}{_PERIOD_SEPARATOR}{_PLACEHOLDER_WORDS}\b"
+    rf"|\b{_PLACEHOLDER_WORDS}\s+{_PERIOD_REFERENCE}\b"
+    rf"|\b(?:for|as[- ]of|at)\s+(?:tbd|tba|n/?a|unknown|unspecified)\b"
+    rf"|\b(?:no|without)\s+(?:(?:an?|any)\s+)?(?:explicit\s+|stated\s+|specified\s+)?"
+    rf"(?:(?:fiscal|forecast|valuation)\s+)?(?:period|date|year|quarter|as[- ]of\s+date)"
+    rf"(?:\s+label)?\b"
+    rf"|\b(?:undated|dateless|not\s+dated|tbd|tba)\b",
+    re.IGNORECASE,
+)
+
+
+def _explicit_date(value: Any) -> bool:
+    """Return True only for a real ISO calendar date that is not a placeholder sentinel."""
+    if not isinstance(value, str):
+        return False
+    text = value.strip()
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", text) or text in _PLACEHOLDER_DATES:
+        return False
+    try:
+        date.fromisoformat(text)
+    except ValueError:
+        return False
+    return True
+
+
+def _period_scope_diagnostics(period: Any, claim_type: str) -> list[dict[str, Any]]:
+    """Reject an absent, non-object, non-date or placeholder structured period."""
+    if not isinstance(period, dict):
+        return [{
+            "code": "missing_period_label",
+            "detail": f"{claim_type} claim has no structured period object",
+            "field": "period",
+        }]
+    invalid_keys = [
+        key for key in _TEMPORAL_DATE_KEYS
+        if key in period and period.get(key) is not None and not _explicit_date(period.get(key))
+    ]
+    if invalid_keys:
+        key = invalid_keys[0]
+        return [{
+            "code": "missing_period_label",
+            "detail": f"{claim_type} claim period.{key} is not an explicit ISO date",
+            "field": "period",
+        }]
+    if not any(_explicit_date(period.get(key)) for key in _TEMPORAL_SCOPE_KEYS):
+        return [{
+            "code": "missing_period_label",
+            "detail": (
+                f"{claim_type} claim has no explicit fiscal period, as-of date or valuation date"
+            ),
+            "field": "period",
+        }]
+    return []
+
 
 def _temporal_diagnostics(
     claim: dict[str, Any], claim_type: str,
@@ -53,24 +125,20 @@ def _temporal_diagnostics(
     """Require an explicit, unambiguous temporal scope on every factual numeric claim."""
     if claim_type not in _impl.FACTUAL_TYPES:
         return []
-    period = claim.get("period") or {}
-    end = period.get("end") or period.get("as_of") or period.get("valuation_date")
-    if not isinstance(end, str) or not end.strip():
-        return [{
-            "code": "missing_period_label",
-            "detail": f"{claim_type} claim has no explicit fiscal period or as-of date",
-            "field": "period",
-        }]
+    period_diags = _period_scope_diagnostics(claim.get("period"), claim_type)
+    if period_diags:
+        return period_diags
     statement = claim.get("statement")
     if isinstance(statement, str) and statement.strip():
-        if re.search(r"\b(?:period\s+unknown|unknown\s+period)\b", statement, re.IGNORECASE):
+        if _UNKNOWN_PERIOD_RE.search(statement):
             return [{
                 "code": "missing_period_label",
-                "detail": f"{claim_type} statement states an unknown period",
+                "detail": f"{claim_type} statement names an unknown or unspecified period",
                 "field": "statement",
             }]
-        if claim_type in {"observed_fact", "derived_financial_metric"} \
-                and not _impl._ISO_DATE_RE.search(statement):
+        if claim_type in {"observed_fact", "derived_financial_metric"} and not any(
+            _explicit_date(value) for value in _impl._ISO_DATE_RE.findall(statement)
+        ):
             return [{
                 "code": "missing_period_label",
                 "detail": f"{claim_type} statement has no explicit period date",
@@ -81,11 +149,18 @@ def _temporal_diagnostics(
 
 def verify_claim(db: Database, claim: dict[str, Any]) -> dict[str, Any]:
     """Verify one claim and enforce explicit temporal scope on factual numeric claims."""
-    result = _impl.verify_claim(db, claim)
+    claim_for_impl = claim
+    if claim.get("claim_type") in _impl.FACTUAL_TYPES:
+        period = claim.get("period")
+        if not isinstance(period, dict) or _period_scope_diagnostics(period, claim["claim_type"]):
+            # Never pass an invalid period into the underlying verifier; it expects a mapping.
+            claim_for_impl = dict(claim)
+            claim_for_impl["period"] = {}
+    result = _impl.verify_claim(db, claim_for_impl)
     claim_type = result.get("claim_type")
     if claim_type not in _impl.FACTUAL_TYPES:
         return result
-    temporal_diags = _temporal_diagnostics(result, claim_type)
+    temporal_diags = _temporal_diagnostics(claim, claim_type)
     if not temporal_diags:
         return result
     verification = result.setdefault("verification", {})
