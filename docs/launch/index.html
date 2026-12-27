@@ -3,185 +3,539 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Atlas — the evidence-first financial research operating system</title>
-<meta name="description" content="Atlas answers a financial question with the exact source cell, the computation and an independent check — or refuses with a reason. Local-first, inspectable, reproducible.">
+<title>Atlas: financial research tied to its source</title>
+<meta name="description" content="Atlas ties each financial figure to one cell in one filing, rechecks the arithmetic, and refuses when the evidence is not there. Open source, runs on your machine.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Atlas: financial research tied to its source">
+<meta property="og:description" content="Every figure traced to one cell in one filing, rechecked independently, or refused with a reason.">
+<meta property="og:url" content="https://satwik-p28.github.io/Atlas/">
+<meta property="og:image" content="https://satwik-p28.github.io/Atlas/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230d4435'/%3E%3Cpath d='M8 17l6 6L25 8' fill='none' stroke='%23fff' stroke-width='4'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/besley.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/public-sans.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-  :root {
-    --bg: #0b0f14; --panel: #121821; --panel-2: #172029; --line: #22303c;
-    --text: #e8eef3; --muted: #93a4b3; --accent: #58b6e8; --accent-2: #2f8fbf;
-    --warn: #e0b341; --ok: #63c98a; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
-  a { color: var(--accent); text-decoration: none; }
-  a:hover { text-decoration: underline; }
-  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
-  header { border-bottom: 1px solid var(--line); background: linear-gradient(180deg, #0e141b, #0b0f14); }
-  nav { display: flex; align-items: center; gap: 20px; height: 64px; }
-  .brand { font-weight: 650; letter-spacing: .14em; font-size: 13px; text-transform: uppercase; color: var(--text); }
-  .brand span { color: var(--accent); }
-  nav .spacer { flex: 1; }
-  nav a { color: var(--muted); font-size: 14px; }
-  .hero { padding: 72px 0 48px; }
-  .eyebrow { color: var(--accent); text-transform: uppercase; letter-spacing: .16em; font-size: 12px; font-weight: 600; }
-  h1 { font-size: clamp(32px, 5vw, 52px); line-height: 1.08; margin: 14px 0 18px; letter-spacing: -0.02em; }
-  .lede { color: var(--muted); font-size: clamp(17px, 2vw, 20px); max-width: 780px; }
-  .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
-  .button { display: inline-block; padding: 11px 18px; border-radius: 8px; font-weight: 600; font-size: 15px; border: 1px solid var(--line); color: var(--text); background: var(--panel); }
-  .button.primary { background: var(--accent); border-color: var(--accent); color: #06121a; }
-  .button:hover { text-decoration: none; filter: brightness(1.08); }
-  .shot { margin: 40px 0 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #000; box-shadow: 0 24px 60px rgba(0,0,0,.45); }
-  .shot img { display: block; width: 100%; height: auto; }
-  .shot figcaption { padding: 10px 14px; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); background: var(--panel); }
-  section { padding: 56px 0; border-top: 1px solid var(--line); }
-  h2 { font-size: 26px; letter-spacing: -0.01em; margin: 0 0 8px; }
-  .sub { color: var(--muted); margin: 0 0 26px; max-width: 780px; }
-  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
-  .card h3 { margin: 0 0 8px; font-size: 16px; }
-  .card p { margin: 0; color: var(--muted); font-size: 14.5px; }
-  .stages { counter-reset: stage; display: grid; gap: 12px; }
-  .stage { display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: start; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
-  .stage::before { counter-increment: stage; content: counter(stage); font-family: var(--mono); color: var(--accent); font-size: 13px; padding-top: 2px; }
-  .stage strong { display: block; font-size: 15px; }
-  .stage span { color: var(--muted); font-size: 14px; }
-  pre { background: #05080b; border: 1px solid var(--line); border-radius: 10px; padding: 16px; overflow-x: auto; font-family: var(--mono); font-size: 13.5px; line-height: 1.55; }
-  code { font-family: var(--mono); font-size: 13.5px; }
-  .two { display: grid; gap: 24px; grid-template-columns: 1.1fr .9fr; align-items: start; }
-  .honest { border-left: 3px solid var(--warn); padding: 12px 0 12px 16px; color: var(--muted); }
-  .honest strong { color: var(--text); }
-  ul.clean { margin: 0; padding-left: 20px; color: var(--muted); }
-  ul.clean li { margin: 6px 0; }
-  footer { border-top: 1px solid var(--line); padding: 28px 0 48px; color: var(--muted); font-size: 14px; }
-  @media (max-width: 760px) { .two { grid-template-columns: 1fr; } .hero { padding: 44px 0 32px; } }
+@font-face { font-family: Besley; src: url(fonts/besley.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: "Public Sans"; src: url(fonts/public-sans.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+
+:root {
+  --paper: #fff;
+  --bar: #e3f0e4;      /* the pale stripe of ledger printout paper */
+  --field: #0d4435;    /* bottle green */
+  --ink: #14251f;
+  --graphite: #4d6057;
+  --pencil: #c42d28;   /* reviewer's red pencil: used only for marks */
+  --rule: #b9cdbf;
+  --serif: Besley, Georgia, serif;
+  --sans: "Public Sans", "Helvetica Neue", Arial, sans-serif;
+  --code: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --pad: clamp(20px, 5vw, 80px);
+  --row: 50px;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.6 var(--sans); }
+h1, h2, h3, p, dl, dd, figure, table { margin: 0; }
+h1, h2 { font-family: var(--serif); font-weight: 500; letter-spacing: -.018em; text-wrap: balance; }
+h1 { font-size: clamp(36px, 5vw, 70px); line-height: 1.06; }
+h2 { font-size: clamp(30px, 3.6vw, 50px); line-height: 1.12; }
+h3 { font-size: 19px; line-height: 1.35; font-weight: 700; }
+a { color: inherit; text-underline-offset: .2em; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+code { font-family: var(--code); font-size: .88em; }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--pencil); outline-offset: 3px; }
+.num { font-variant-numeric: tabular-nums lining-nums; }
+.quiet { color: var(--graphite); }
+.small { font-size: 15px; line-height: 1.55; }
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 12px; top: 12px; background: var(--paper); padding: 10px 14px; z-index: 9; }
+
+/* top bar */
+.top { display: flex; align-items: baseline; gap: 28px; padding: 22px var(--pad); }
+.mark { font: 700 25px/1 var(--serif); text-decoration: none; margin-right: auto; letter-spacing: -.02em; }
+.top a:not(.mark) { font-size: 16px; text-decoration: none; }
+.top a:not(.mark):hover { text-decoration: underline; }
+
+/* opening */
+.open { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(280px, 1fr); gap: 32px 72px; align-items: end; padding: clamp(28px, 4.5vw, 60px) var(--pad) clamp(32px, 4vw, 52px); }
+.open p { max-width: 44ch; }
+.acts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-top: 22px; }
+.btn { display: inline-block; background: var(--field); color: #fff; border: 0; padding: 13px 20px; font-weight: 650; text-decoration: none; cursor: pointer; border-radius: 3px; }
+.btn:hover { background: #083327; }
+
+/* the tie-out */
+.tie { position: relative; }
+.claim { padding: 0 var(--pad) 30px; font: 500 clamp(21px, 2.15vw, 30px)/1.6 var(--serif); max-width: 1180px; letter-spacing: -.005em; }
+.claim button { all: unset; cursor: pointer; font-weight: 700; border-bottom: 2px solid var(--rule); padding: 0 1px; transition: border-color .2s; }
+.claim button:hover { border-color: var(--ink); }
+.claim button[aria-pressed=true] { border-color: var(--pencil); color: var(--pencil); }
+.claim button:focus-visible { outline: 3px solid var(--pencil); outline-offset: 3px; }
+.sheet { display: grid; grid-template-columns: minmax(0, 1fr) minmax(330px, 27vw); background: repeating-linear-gradient(var(--bar) 0 var(--row), var(--paper) var(--row) calc(2 * var(--row))); border-bottom: 1px solid var(--rule); border-top: 1px solid var(--rule); }
+.sheet table { align-self: start; width: 100%; border-collapse: collapse; font-size: clamp(16px, 1.4vw, 20px); }
+.sheet tr { height: var(--row); }
+.sheet th, .sheet td { padding: 0 clamp(10px, 2.6vw, 44px) 0 0; text-align: right; line-height: 1.15; font-weight: 400; }
+.sheet th:first-child { text-align: left; padding-left: var(--pad); width: 40%; }
+.sheet thead th { font-weight: 700; }
+.sheet tfoot th, .sheet tfoot td { font-weight: 750; }
+.note { background: var(--paper); padding: 14px var(--pad) 14px 28px; border-left: 1px solid var(--rule); font-size: 15px; line-height: 1.45; }
+.note .sum { font: 600 22px/1.3 var(--serif); margin-bottom: 12px; }
+.note dl { display: grid; grid-template-columns: 74px 1fr; gap: 4px 12px; }
+.note dt { color: var(--graphite); }
+.note dd { overflow-wrap: anywhere; }
+.under { padding: 14px var(--pad) 0; max-width: 100ch; }
+#ink { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+#ink path { fill: none; stroke: var(--pencil); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+section { padding: clamp(72px, 9vw, 136px) var(--pad) 0; }
+.lead { max-width: 60ch; margin-top: 18px; }
+
+/* break it */
+.field { background: var(--field); color: #fff; margin-top: clamp(72px, 9vw, 128px); padding-block: clamp(64px, 7vw, 104px); }
+.field .lead { color: #d7e8dc; }
+.field :focus-visible { outline-color: #fff; }
+.bench { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin-top: 40px; background: var(--rule); color: var(--ink); }
+.bench > div { background: var(--paper); padding: clamp(18px, 2.2vw, 32px); min-width: 0; }
+.bench :focus-visible { outline-color: var(--pencil); }
+.bench h3 { margin-bottom: 4px; }
+.mini { width: 100%; border-collapse: collapse; margin-top: 16px; }
+.mini td, .mini th { padding: 0 10px; height: 44px; text-align: right; font-weight: 400; }
+.mini td:first-child, .mini th:first-child { text-align: left; }
+.mini tr:nth-child(odd) { background: var(--bar); }
+.mini thead th { font-weight: 700; }
+.edit { width: 7.2em; text-align: right; font-weight: 700; border: 0; border-bottom: 2px solid var(--ink); background: transparent; padding: 3px 2px; border-radius: 0; }
+.edit.off { color: var(--pencil); border-color: var(--pencil); }
+.says { font: 500 clamp(21px, 2vw, 27px)/1.6 var(--serif); margin-top: 16px; }
+.tries { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.tries button { background: none; border: 1px solid #fff; color: #fff; padding: 10px 16px; border-radius: 3px; cursor: pointer; }
+.tries button:hover { background: #fff; color: var(--field); }
+.bench .wide { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(230px, .8fr) 2.2fr; gap: 28px 48px; }
+.verdict { font: 600 clamp(26px, 2.6vw, 36px)/1.15 var(--serif); }
+.verdict + code { display: block; margin-top: 10px; }
+.bad { color: var(--pencil); }
+.checks { list-style: none; margin: 0; padding: 0; }
+.checks li { display: grid; grid-template-columns: 28px 1fr; gap: 12px; padding: 0 0 18px; }
+.checks li:last-child { padding: 0; }
+.checks svg { width: 26px; height: 26px; margin-top: 1px; }
+.checks path { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 40; }
+.checks .run path { animation: draw .38s ease-out both; }
+.hash { font: 13px/1.5 var(--code); overflow-wrap: anywhere; display: block; color: var(--graphite); }
+.hash b { color: var(--pencil); font-weight: 700; }
+@keyframes draw { from { stroke-dashoffset: 40; } to { stroke-dashoffset: 0; } }
+
+/* as of */
+.asof { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 1.9fr); gap: 40px 72px; margin-top: 44px; align-items: end; }
+.asof output { display: block; font: 600 clamp(32px, 3.6vw, 50px)/1.1 var(--serif); margin: 4px 0 12px; }
+.asof .why { min-height: 6.4em; }
+.plot { position: relative; height: 250px; margin: 0 11px; border-bottom: 1px solid var(--ink); }
+.plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.plot path { fill: none; vector-effect: non-scaling-stroke; stroke-width: 3; }
+.plot span { position: absolute; font-size: 14px; line-height: 1.35; }
+.cut { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px solid var(--field); }
+.veil { position: absolute; top: 0; bottom: 0; right: 0; background: repeating-linear-gradient(135deg, #fff0 0 6px, #14251f1c 6px 7px); }
+input[type=range] { width: 100%; margin: 14px 0 0; accent-color: var(--field); height: 28px; cursor: ew-resize; display: block; }
+.ticks { display: flex; justify-content: space-between; margin: 0 11px; font-size: 14px; color: var(--graphite); }
+
+/* ledgers */
+.ledger { width: 100%; border-collapse: collapse; margin-top: 40px; }
+.ledger th, .ledger td { text-align: left; vertical-align: top; padding: 15px 28px 15px 0; font-weight: 400; }
+.ledger th:first-child, .ledger td:first-child { padding-left: 16px; }
+.ledger thead th { font-weight: 700; padding-block: 8px; }
+.ledger tbody tr:nth-child(odd) { background: var(--bar); }
+.ledger strong { font-weight: 700; }
+
+.desk { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 2.1fr); gap: 40px 64px; margin-top: 44px; }
+.desk img { display: block; width: 100%; height: auto; }
+.desk figcaption { margin-top: 12px; }
+.ways > div + div { margin-top: 26px; }
+.gaps { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 20px 64px; margin-top: 56px; }
+.gaps ul { margin: 0; padding-left: 1.1em; }
+.gaps li + li { margin-top: 10px; }
+
+.start { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 36px 64px; background: var(--bar); margin-top: clamp(72px, 9vw, 136px); padding-block: clamp(56px, 6vw, 92px); }
+.start > div { min-width: 0; }
+.os { display: flex; gap: 22px; margin-bottom: 12px; }
+.os button { all: unset; cursor: pointer; padding: 4px 0; border-bottom: 2px solid transparent; }
+.os button[aria-pressed=true] { border-color: var(--ink); font-weight: 700; }
+.os button:focus-visible { outline: 3px solid var(--pencil); outline-offset: 3px; }
+pre { margin: 0; background: var(--paper); padding: 22px; overflow-x: auto; font: 14.5px/1.85 var(--code); }
+.start .btn { margin-top: 14px; }
+
+footer { padding: 48px var(--pad) 64px; font-size: 15px; }
+footer nav { display: flex; flex-wrap: wrap; gap: 8px 26px; margin-bottom: 20px; }
+footer p { max-width: 92ch; color: var(--graphite); }
+
+@media (max-width: 960px) {
+  .open, .sheet, .asof, .desk, .gaps, .start, .bench .wide { grid-template-columns: minmax(0, 1fr); }
+  .note { border-left: 0; border-top: 1px solid var(--rule); padding: 20px var(--pad); }
+  .asof { align-items: start; }
+}
+@media (max-width: 640px) {
+  .top { gap: 18px; }
+  .top .far { display: none; }
+  .sheet table { font-size: 14px; }
+  .sheet th:first-child { width: 36%; }
+  .sheet th, .sheet td { padding-right: 14px; }
+  .bench { grid-template-columns: minmax(0, 1fr); }
+  .mini td, .mini th { padding: 0 6px; font-size: 15px; }
+  .ledger thead { position: absolute; left: -999px; }
+  .ledger tr, .ledger td { display: block; }
+  .ledger tr { padding: 14px 16px; }
+  .ledger td, .ledger td:first-child { padding: 2px 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
 </style>
 </head>
 <body>
-<header>
-  <div class="wrap">
-    <nav>
-      <div class="brand">ATLAS <span>·</span> evidence-first research</div>
-      <div class="spacer"></div>
-      <a href="#how">How it works</a>
-      <a href="#proof">Proof</a>
-      <a href="#install">Install</a>
-      <a href="#limits">Limits</a>
-    </nav>
-  </div>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <a class="mark" href="#main">Atlas</a>
+  <a class="far" href="#break">Test it</a>
+  <a class="far" href="#asof">Point in time</a>
+  <a class="far" href="#evidence">Evidence</a>
+  <a href="#install">Install</a>
+  <a href="https://github.com/Satwik-P28/Atlas">GitHub</a>
 </header>
 
-<main>
-  <div class="wrap hero">
-    <p class="eyebrow">v0.3.0-beta.1 · experimental public preview</p>
-    <h1>Financial research whose evidence, assumptions, calculations and conclusions can be inspected, challenged, verified and reproduced.</h1>
-    <p class="lede">Atlas takes a financial question and returns one verified source cell, the typed arithmetic that produced the number, and an independent check of that arithmetic — or it refuses, with a code and the evidence it considered. Everything runs on your machine, from filings you can re-download.</p>
-    <div class="cta">
-      <a class="button primary" href="#install">Install and run the offline demo</a>
-      <a class="button" href="#proof">See what was measured</a>
+<main id="main">
+  <div class="open">
+    <h1>Every number in your research, tied to the cell it came from.</h1>
+    <div>
+      <p>Atlas finds the figure in the filing, rechecks the arithmetic, and hands you a certificate anyone can verify. If the evidence is missing, it refuses and tells you why.</p>
+      <div class="acts">
+        <a class="btn" href="#install">Install Atlas</a>
+        <a href="#break">Try to fool the checker</a>
+      </div>
     </div>
-    <figure class="shot">
-      <img src="screenshots/chromium_1440x900_answers.png" alt="Atlas answer certificate page: company, concept, period, resolved value with citation, availability badge">
-      <figcaption>An answer certificate: 21,690 gross profit resolved to one cell of one parsed table, with accession, table and unit ids, raw text, and an availability bound labelled as modelled rather than observed.</figcaption>
-    </figure>
   </div>
 
-  <section id="how">
-    <div class="wrap">
-      <h2>A question, not a chat</h2>
-      <p class="sub">Atlas is built around deterministic resolution rather than text generation: the same question against the same data returns the same cell, the same value and the same fingerprint.</p>
-      <div class="stages">
-        <div class="stage"><div><strong>Resolve</strong><span>A closed vocabulary of financial concepts matches row labels by phrase, refuses segment totals for consolidated questions, and picks a filing whose own period is the requested year.</span></div></div>
-        <div class="stage"><div><strong>Bind</strong><span>The answer is one cell: document, table, unit, row, column, raw text, unit scale and currency. Segment-sensitive concepts are consolidated-scope only.</span></div></div>
-        <div class="stage"><div><strong>Compute</strong><span>Lookups and accepted arithmetic are compiled to an expression and evaluated by an exact-fraction engine; the formula is part of the answer.</span></div></div>
-        <div class="stage"><div><strong>Verify</strong><span>An independent verifier re-reads the pinned document bytes and recomputes the value. A certificate proves internal consistency, not economic interpretation.</span></div></div>
-        <div class="stage"><div><strong>Date</strong><span>Every observation carries a point-in-time availability bound, so moving the cutoff changes what you are allowed to see — without rewriting history.</span></div></div>
-        <div class="stage"><div><strong>Refuse</strong><span>Ambiguity, missing evidence and unavailable periods produce a typed refusal with candidates and reasons. A refusal is a result, not an error state.</span></div></div>
+  <div class="tie" id="tie">
+    <p class="claim num">Apple’s net sales were <button type="button" data-claim="total" aria-pressed="true">$478,834 million</button> in fiscal 2026, <button type="button" data-claim="growth" aria-pressed="false">up 15%</button> on the year, across <button type="button" data-claim="foot" aria-pressed="false">five lines that add to the total</button>.</p>
+
+    <div class="sheet">
+      <table class="num">
+        <thead><tr><th scope="col">Net sales, $ millions</th><th scope="col">2026</th><th scope="col">2025</th><th scope="col">2024</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">iPhone</th><td data-c="l0"><span>254,098</span></td><td><span>209,586</span></td><td><span>201,183</span></td></tr>
+          <tr><th scope="row">Mac</th><td data-c="l1"><span>37,929</span></td><td><span>33,708</span></td><td><span>29,984</span></td></tr>
+          <tr><th scope="row">iPad</th><td data-c="l2"><span>27,929</span></td><td><span>28,023</span></td><td><span>26,694</span></td></tr>
+          <tr><th scope="row">Wearables, Home and Accessories</th><td data-c="l3"><span>35,577</span></td><td><span>35,686</span></td><td><span>37,005</span></td></tr>
+          <tr><th scope="row">Services</th><td data-c="l4"><span>123,301</span></td><td><span>109,158</span></td><td><span>96,169</span></td></tr>
+        </tbody>
+        <tfoot><tr><th scope="row">Total net sales</th><td data-c="t26"><span>478,834</span></td><td data-c="t25"><span>416,161</span></td><td><span>391,035</span></td></tr></tfoot>
+      </table>
+      <div class="note num" aria-live="polite">
+        <p class="sum" id="n-sum">One cell, read as printed</p>
+        <dl>
+          <dt>Work</dt><dd id="n-work">478,834 at row “Total net sales”, column 2026</dd>
+          <dt>Filing</dt><dd>10-K, accession <a href="https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm">0000320193-26-000026</a></dd>
+          <dt>File hash</dt><dd><code>f5480847…6aee7</code></dd>
+          <dt>Checked</dt><dd id="n-chk">Reproduced on a second clean install, same value and same hashes</dd>
+        </dl>
       </div>
     </div>
-  </section>
+    <svg id="ink" aria-hidden="true"></svg>
+  </div>
+  <p class="under small quiet">Select a phrase above to trace it. The table is from Apple’s annual report for the year ended September 26, 2026. Atlas’s <a href="https://github.com/Satwik-P28/Atlas/blob/main/artifacts/release/acceptance_real_filing.json">recorded run on this filing</a> covers the total and the sum of the lines; this page works out the growth rate from the two printed totals.</p>
 
-  <section>
-    <div class="wrap two">
+  <section class="field" id="break">
+    <h2>Go on, change a number.</h2>
+    <p class="lead">Edit the filing or edit the claim. Your browser rehashes the file and redoes the comparison as you type. The company is invented, so there is nothing real to misquote.</p>
+    <div class="tries">
+      <button type="button" data-try="claim">Overstate the claim</button>
+      <button type="button" data-try="source">Doctor the filing</button>
+      <button type="button" data-try="both">Do both, so they agree</button>
+      <button type="button" data-try="reset">Put it back</button>
+    </div>
+    <div class="bench">
       <div>
-        <h2>What the release actually does</h2>
-        <p class="sub">Measured in the release environment, not generalized.</p>
-        <ul class="clean">
-          <li>Ingests a real 10-K (Apple FY2026, 1.65 MB) into 60 parsed tables and 728 text units in <strong>0.2 s</strong> from local bytes; answers total net sales as <strong>478,834</strong> with an independently verified certificate.</li>
-          <li>Reproduces that answer identically on a second, freshly initialised installation: same value, same source-table hash, same document hash.</li>
-          <li>Exports research memos to PDF and JSON with a content hash served alongside the bytes, and re-checks stored claims for change.</li>
-          <li>Serves the same evidence over HTTP, the CLI, and an MCP server that the official <code>mcp</code> Python SDK can discover and call.</li>
-        </ul>
+        <h3>The filing</h3>
+        <p class="small quiet">Synthetic Fixture Co, 10-K, income statement, in millions</p>
+        <table class="mini num">
+          <thead><tr><th scope="col">Year</th><th scope="col">2022</th><th scope="col">2021</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><label for="src">Net sales</label></th><td><input class="edit num" id="src" value="34,229" inputmode="numeric" maxlength="9" autocomplete="off"></td><td>35,355</td></tr>
+            <tr><th scope="row">Cost of sales</th><td>21,000</td><td>21,500</td></tr>
+            <tr><th scope="row">Gross profit</th><td>13,229</td><td>13,855</td></tr>
+          </tbody>
+        </table>
       </div>
       <div>
-        <h2>What it deliberately is not</h2>
-        <p class="sub">Stated on the landing page because it is stated in the product.</p>
-        <ul class="clean">
-          <li>Not a market-data terminal: no vendor prices are bundled, and none are redistributed.</li>
-          <li>Not a forecasting product: valuations are assumption-explicit models, and scenarios are labelled as analyst inputs.</li>
-          <li>Not proof of economic interpretation: a verified certificate says the number is what the filing says, not that your reading of it is right.</li>
-          <li>Not multi-user or hosted: the API is local-only and unauthenticated by design, and must not be exposed publicly.</li>
-        </ul>
+        <h3>The certificate</h3>
+        <p class="small quiet">Answers “What were net sales in 2022?”</p>
+        <p class="says num"><label for="clm">Net sales were</label> <input class="edit num" id="clm" value="34,229" inputmode="numeric" maxlength="9" autocomplete="off"> million, from row “Net sales”, column 2022.</p>
+      </div>
+      <div class="wide">
+        <div aria-live="polite">
+          <p class="verdict" id="verdict">Ties to source</p>
+          <code id="level">SOURCE_VERIFIED</code>
+        </div>
+        <ul class="checks small" id="checks"></ul>
       </div>
     </div>
+    <p class="lead small">This is a short version of the check. The full one is <code>atlas verify-certificate</code>, and the <a href="https://github.com/Satwik-P28/Atlas/blob/main/docs/examples/CERTIFICATE_WALKTHROUGH.md">certificate walkthrough</a> records its output for these same files. It proves the number matches the pinned document. Whether you picked the right number is still your judgement.</p>
   </section>
 
-  <section id="proof">
-    <div class="wrap">
-      <h2>Proof you can re-run</h2>
-      <p class="sub">Each claim below has a command and a committed report in the repository.</p>
-      <figure class="shot">
-        <img src="screenshots/chromium_1440x900_workstation.png" alt="Atlas workstation with statements, metrics, evidence and memos panels">
-        <figcaption>The workstation: statements, metrics, evidence inspector and saved memos in one desk, with the information cutoff visible in the header.</figcaption>
+  <section id="asof">
+    <h2>Ask what was known on the day.</h2>
+    <p class="lead">A company reports quarterly revenue of 100 million in May, then amends it to 92 million in August. A backtest that uses 92 in June is trading on the future. Drag the date and see what Atlas would have told you.</p>
+    <div class="asof">
+      <div>
+        <p class="quiet">Revenue for Q1 2024, as of <strong class="num" id="a-date">June 3, 2024</strong></p>
+        <output class="num" id="a-val" for="when">100,000,000</output>
+        <p class="why small num" id="a-why">From the original 10-Q, public since May 1. One later record exists and is reported as not yet available.</p>
+      </div>
+      <div>
+        <div class="plot num" aria-hidden="true">
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+            <path id="p-hind" stroke="#c42d28" stroke-dasharray="3 6"/>
+            <path id="p-known" stroke="#14251f"/>
+          </svg>
+          <span id="s-a">10-Q says 100 million</span>
+          <span id="s-b">10-Q/A says 92 million</span>
+          <span id="s-c" style="color:var(--pencil)">Latest-only database: 92 all along</span>
+          <div class="veil" id="veil"></div><div class="cut" id="cut"></div>
+        </div>
+        <input type="range" id="when" min="0" max="182" value="63" aria-label="Information cutoff date">
+        <div class="ticks num" aria-hidden="true"><span>April 1, 2024</span><span>September 30, 2024</span></div>
+      </div>
+    </div>
+    <p class="lead small quiet">Invented figures from the <a href="https://github.com/Satwik-P28/Atlas/blob/main/docs/examples/POINT_IN_TIME.md">point-in-time example</a>, where June 3 and September 3 are recorded runs. For real filings the public release time is usually an estimated bound, and Atlas labels it as one.</p>
+  </section>
+
+  <section id="refusals">
+    <h2>When it can’t tie a number, it says so.</h2>
+    <p class="lead">A refusal comes back with a reason code you can act on, instead of a plausible guess.</p>
+    <table class="ledger">
+      <thead><tr><th scope="col">You ask for</th><th scope="col">Atlas returns</th><th scope="col">Because</th></tr></thead>
+      <tbody>
+        <tr><td>Gross profit for 1999, from a company with no 1999 filing loaded</td><td><code>no_candidate_row</code></td><td>No row matches that concept and that year.</td></tr>
+        <tr><td>Apple compared with the synthetic demo company</td><td><code>insufficient_coverage</code></td><td>Fewer than two companies have a verified figure for the period.</td></tr>
+        <tr><td>Revenue where an amended filing disagrees and nothing links it to the original</td><td><code>unresolved_revision</code></td><td>Both values are listed with their filings. Neither is picked for you.</td></tr>
+        <tr><td>A figure from a table with two year headings over three values</td><td><code>period_column_ambiguous</code></td><td>The heading above the number can’t be shown to govern it.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="desk">
+    <h2>One set of evidence, however you work.</h2>
+    <div class="desk">
+      <div class="ways">
+        <div><h3>In the browser</h3><p>Build certificates, compare companies, run a DCF with its assumptions in view, and export memos to PDF.</p></div>
+        <div><h3>On the command line</h3><p>Sync filings from SEC EDGAR, query as of a date, and verify a certificate someone sent you.</p></div>
+        <div><h3>Through an AI assistant</h3><p>A local MCP server gives your assistant 17 tools. It gets the source cell or the refusal, never a bare number. It is read-only unless you say otherwise.</p></div>
+      </div>
+      <figure>
+        <a href="screenshots/chromium_answer_certificate.png"><img src="screenshots/chromium_answer_certificate.png" width="1440" height="900" loading="lazy" alt="The Atlas certificate page: gross profit of 21,690 for 2023, with its filing, table, row, column and raw text listed, and a note that the figure is verified but not proven correct"></a>
+        <figcaption class="small quiet">A certificate for the bundled demo company. The figures are synthetic.</figcaption>
       </figure>
-      <div class="grid" style="margin-top: 24px;">
-        <div class="card"><h3>Offline acceptance</h3><p><code>scripts/accept_phase10_4.py</code> — 30/30 steps on a bundled synthetic 10-K: answer, certificate, verify, valuation, scenarios, comparison, memo, PDF, MCP and reproduction.</p></div>
-        <div class="card"><h3>Real filing acceptance</h3><p><code>scripts/accept_real_filing_phase10_5.py</code> — 45 steps against Apple's live 10-K from SEC EDGAR, including arithmetic recomputed from the parsed table and a justified refusal.</p></div>
-        <div class="card"><h3>MCP interoperability</h3><p><code>tests/test_mcp_sdk_interop.py</code> — the official <code>mcp</code> SDK initialises, discovers 17 tools, reads structured content, and sees a typed refusal rather than a fabricated answer.</p></div>
-        <div class="card"><h3>Browser certification</h3><p><code>web/e2e/phase10_5_certification.mjs</code> — palette, certificate, refusal, comparison, onboarding, keyboard focus and mobile viewports, with screenshots committed.</p></div>
-      </div>
     </div>
   </section>
 
-  <section id="install">
-    <div class="wrap">
-      <h2>Install in one minute</h2>
-      <p class="sub">Python 3.12+. No Node.js, no database server, no API keys, no network for the demo.</p>
-      <pre><code>python -m venv .venv
-. .venv/bin/activate            # Windows: .venv\Scripts\activate
-pip install "atlas-quant[terminal]==0.3.0b1"
-atlas demo                      # builds the offline demonstration database
-atlas serve --db-path var/demo/atlas-demo.db   # then open http://127.0.0.1:8000
-</code></pre>
-      <p class="sub">Then, if you want a real company: <code>atlas sec sync --cik 320193 --user-agent "Your Name you@example.org"</code> followed by <code>atlas serve</code>.</p>
-      <div class="honest"><strong>Local by default.</strong> The server binds to loopback, rejects unrecognised Host headers and requires no account. Do not publish it: it is unauthenticated.</div>
-      <p class="sub">Licensed under the <a href="https://github.com/Satwik-P28/Atlas/blob/main/LICENSE">Apache License 2.0</a> (Copyright 2026 Satwik Peddireddi). The licence covers Atlas's software only: no vendor market data is bundled, and third-party data keeps its own terms. Verify a download with <code>sha256sum -c SHA256SUMS</code> before installing.</p>
-    </div>
-  </section>
-
-  <section id="limits">
-    <div class="wrap">
-      <h2>Known limitations</h2>
-      <p class="sub">The full list is in <code>docs/KNOWN_LIMITATIONS.md</code>. The ones that matter for a first look:</p>
-      <ul class="clean">
-        <li>Parsed table columns can be ambiguous when a filer puts currency symbols in their own columns; citations say so (<code>ambiguous_column_label</code>) instead of guessing.</li>
-        <li>Availability is modelled for filing-level events: it is a bound, not an observed release instant, and every result labels which it is.</li>
-        <li>Independent human evaluation and external usability testing have not been run. Nothing on this page depends on them.</li>
-        <li>No vendor market data is bundled; price-dependent features need data you supply under your own licence.</li>
+  <section id="evidence">
+    <h2>Check our work, too.</h2>
+    <p class="lead">Each result below links to the report or test behind it.</p>
+    <table class="ledger num">
+      <thead><tr><th scope="col">What was run</th><th scope="col">Result</th><th scope="col">Record</th></tr></thead>
+      <tbody>
+        <tr><td>Full research journey on Apple’s 10-K, fetched live from the SEC</td><td><strong>45 of 45</strong> steps passed</td><td><a href="https://github.com/Satwik-P28/Atlas/blob/main/artifacts/release/acceptance_real_filing.json">Real filing report</a></td></tr>
+        <tr><td>The same question on a second, clean installation</td><td><strong>Identical</strong> value, table hash and document hash</td><td><a href="https://github.com/Satwik-P28/Atlas/blob/main/scripts/accept_real_filing_phase10_5.py">Script to rerun it</a></td></tr>
+        <tr><td>Offline demo, from question to PDF</td><td><strong>30 of 30</strong> steps passed</td><td><a href="https://github.com/Satwik-P28/Atlas/blob/main/artifacts/release/acceptance_phase10_4.json">Offline report</a></td></tr>
+        <tr><td>Tampered claim and altered source file</td><td><strong>Both rejected</strong></td><td><a href="https://github.com/Satwik-P28/Atlas/blob/main/fixtures/certificate_walkthrough/walkthrough_report.json">Walkthrough report</a></td></tr>
+        <tr><td>Backend test suite for this release</td><td><strong>1,548</strong> passed, 15 skipped, 0 failed</td><td><a href="https://github.com/Satwik-P28/Atlas/blob/main/docs/RELEASE_READINESS.md">Release readiness</a></td></tr>
+        <tr><td>Certificate workflow in Chromium, Firefox and WebKit</td><td><strong>Passed</strong> in all three</td><td><a href="https://github.com/Satwik-P28/Atlas/blob/main/docs/RELEASE_READINESS.md">Release readiness</a></td></tr>
+      </tbody>
+    </table>
+    <div class="gaps">
+      <h3>What nobody has shown yet</h3>
+      <ul>
+        <li>No independent person has evaluated the answers, and no outside usability test has been run.</li>
+        <li>Coverage is a small set of US companies. Broad market coverage has not been measured.</li>
+        <li>No market prices are included. Features that need them use data you supply.</li>
+        <li>This is a beta. Read the <a href="https://github.com/Satwik-P28/Atlas/blob/main/docs/KNOWN_LIMITATIONS.md">full list of limitations</a> before relying on it.</li>
       </ul>
-      <p class="sub" style="margin-top: 22px;">Atlas is an experimental public preview for research and evaluation. It is not investment advice, not an institutional system, and makes no claim of guaranteed performance or hallucination-free output.</p>
+    </div>
+  </section>
+
+  <section class="start" id="install">
+    <div>
+      <h2>Tie out your first number.</h2>
+      <p class="lead">You need Python 3.12 or newer. The demo works offline, with no account, API key or database server.</p>
+      <p class="lead small">Then open <code>http://127.0.0.1:8000</code>, choose Answer certificates, and ask for Atlas Demonstration Industries, gross profit, 2023.</p>
+      <p class="lead small">Atlas has no login, so keep it on your own machine and don’t expose it to a network.</p>
+    </div>
+    <div>
+      <div class="os" role="group" aria-label="Operating system">
+        <button type="button" data-os="nix" aria-pressed="true">macOS and Linux</button>
+        <button type="button" data-os="win" aria-pressed="false">Windows</button>
+      </div>
+      <pre tabindex="0" aria-label="Install commands"><code id="cmd">python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install "atlas-quant[terminal]==0.3.0b1"
+atlas demo --db-path var/demo.db
+atlas serve --db-path var/demo.db</code></pre>
+      <button class="btn" type="button" id="copy">Copy commands</button>
     </div>
   </section>
 </main>
 
 <footer>
-  <div class="wrap">
-    Atlas: The Evidence-First Financial Research Operating System · v0.3.0-beta.1 · Apache-2.0 ·
-    <a href="https://github.com/Satwik-P28/Atlas">source</a> ·
-    <a href="../QUICKSTART.md">quickstart</a> ·
-    <a href="../RELEASE_VERIFICATION.md">verify a release</a> ·
-    <a href="../KNOWN_LIMITATIONS.md">limitations</a>
-  </div>
+  <nav aria-label="Documentation">
+    <a href="https://github.com/Satwik-P28/Atlas">Source code</a>
+    <a href="https://github.com/Satwik-P28/Atlas/blob/main/docs/QUICKSTART.md">Quickstart</a>
+    <a href="https://github.com/Satwik-P28/Atlas/blob/main/docs/MCP_GUIDE.md">MCP guide</a>
+    <a href="https://github.com/Satwik-P28/Atlas/blob/main/docs/RELEASE_VERIFICATION.md">Verify a download</a>
+    <a href="https://github.com/Satwik-P28/Atlas/blob/main/CONTRIBUTING.md">Contribute</a>
+    <a href="https://github.com/Satwik-P28/Atlas/blob/main/LICENSE">Apache 2.0 license</a>
+  </nav>
+  <p>Atlas v0.3.0-beta.1, copyright 2026 Satwik Peddireddi. An experimental public preview for research, not investment advice. A verified certificate shows that a figure matches its source, not that an interpretation is right. The license covers the Atlas software; third-party data keeps its own terms. Apple is used as an example and has no connection with this project.</p>
 </footer>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const NS = 'http://www.w3.org/2000/svg';
+  const fmt = n => n.toLocaleString('en-US');
+
+  /* ---------- Tie-out: draw from the selected phrase to its cells ---------- */
+  const tie = $('#tie'), ink = $('#ink'), cell = k => $(`[data-c=${k}] span`);
+  const lines = [0, 1, 2, 3, 4].map(i => 'l' + i);
+  const CLAIMS = {
+    total:  { sum: 'One cell, read as printed', work: '478,834 at row “Total net sales”, column 2026', chk: 'Reproduced on a second clean install, same value and same hashes' },
+    growth: { sum: 'Two cells and one division', work: '478,834 ÷ 416,161 − 1 = 15.06%', chk: 'The filing prints 15% in its own change column' },
+    foot:   { sum: 'Five cells, summed', work: '254,098 + 37,929 + 27,929 + 35,577 + 123,301 = 478,834', chk: 'The lines add to the printed total exactly' }
+  };
+  let current = 'total', job = 0;
+
+  const box = el => { const a = el.getBoundingClientRect(), b = tie.getBoundingClientRect(); return { l: a.left - b.left, r: a.right - b.left, t: a.top - b.top, b: a.bottom - b.top, x: (a.left + a.right) / 2 - b.left, y: (a.top + a.bottom) / 2 - b.top }; };
+  function stroke(d, delay, ms, animate) {
+    const p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', d); ink.append(p);
+    if (animate && !still) {
+      const n = p.getTotalLength();
+      p.style.strokeDasharray = n + 1;
+      p.animate([{ strokeDashoffset: n + 1 }, { strokeDashoffset: 0 }], { duration: ms, delay, fill: 'backwards', easing: 'cubic-bezier(.45,.05,.3,1)' });
+    }
+  }
+  // a slightly open loop, the way a pencil goes round a number
+  const ring = c => { const w = (c.r - c.l) / 2 + 11, h = 17; return `M${c.x - w} ${c.y + 3} C${c.x - w} ${c.y - h - 3} ${c.x + w} ${c.y - h - 4} ${c.x + w} ${c.y} C${c.x + w} ${c.y + h + 3} ${c.x - w + 4} ${c.y + h + 4} ${c.x - w - 1} ${c.y - 3}`; };
+  const tick = c => `M${innerWidth > 640 ? c.r + 7 : c.l - 21} ${c.y + 1} l4 6 l8 -15`;
+  function lead(from, c) {
+    const x = c.l - 24, y0 = from.b + 3, turn = box($('.sheet')).t - 4;
+    return `M${from.x} ${y0} C${from.x} ${turn + 14} ${x} ${turn - 22} ${x} ${turn + 26} L${x} ${c.y - 14} Q${x} ${c.y} ${c.l - 12} ${c.y}`;
+  }
+  function draw(animate) {
+    const id = ++job, btn = $(`[data-claim=${current}]`), rects = btn.getClientRects(), b = tie.getBoundingClientRect(), last = rects[rects.length - 1];
+    const from = { x: (last.left + last.right) / 2 - b.left, b: box($('.sheet')).t - 32 };
+    ink.replaceChildren();
+    const work = $('#n-work');
+    if (current === 'foot') {
+      let run = 0;
+      lines.forEach((k, i) => stroke(tick(box(cell(k))), i * 260, 200, animate));
+      const c = box(cell('t26'));
+      stroke(ring(c), 1450, 420, animate);
+      if (animate && !still) {
+        lines.forEach((k, i) => setTimeout(() => { if (id !== job) return; run += +cell(k).textContent.replace(/,/g, ''); work.textContent = `Running sum: ${fmt(run)}`; }, i * 260 + 120));
+        setTimeout(() => { if (id === job) work.textContent = CLAIMS.foot.work; }, 1750);
+      }
+    } else {
+      const c = box(cell('t26'));
+      stroke(lead(from, c), 0, 800, animate); stroke(ring(c), 760, 420, animate);
+      if (current === 'growth') { const d = box(cell('t25')); stroke(lead(from, d), 200, 800, animate); stroke(ring(d), 960, 420, animate); }
+    }
+  }
+  function pick(k) {
+    current = k;
+    $$('[data-claim]').forEach(b => b.setAttribute('aria-pressed', b.dataset.claim === k));
+    $('#n-sum').textContent = CLAIMS[k].sum; $('#n-work').textContent = CLAIMS[k].work; $('#n-chk').textContent = CLAIMS[k].chk;
+    draw(true);
+  }
+  $$('[data-claim]').forEach(b => b.addEventListener('click', () => pick(b.dataset.claim)));
+  const ready = document.fonts ? document.fonts.ready : Promise.resolve();
+  ready.then(() => { setTimeout(() => { draw(true); let w = innerWidth; new ResizeObserver(() => { if (innerWidth !== w) { w = innerWidth; draw(false); } }).observe(tie); }, still ? 0 : 450); });
+
+  /* ---------- Checker: the real fixture bytes, hashed here ---------- */
+  const PIN = 'f42bebc428eea3bd06e0e5d5319ff6ca244df20e1a4cd74784127036654cc5ae', BOUND = '34,229';
+  const page = v => `<html><body>
+<p>Item 8. Financial Statements</p>
+<p>CONSOLIDATED STATEMENTS OF INCOME</p>
+<p>(In millions)</p>
+<table>
+<tr><td>Year</td><td>2022</td><td>2021</td></tr>
+<tr><td>Net sales</td><td>${v}</td><td>35,355</td></tr>
+<tr><td>Cost of sales</td><td>21,000</td><td>21,500</td></tr>
+<tr><td>Gross profit</td><td>13,229</td><td>13,855</td></tr>
+</table></body></html>`;
+  const src = $('#src'), clm = $('#clm'), list = $('#checks');
+  const esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+  const value = s => /^\d{1,3}(,\d{3})*$|^\d+$/.test(s.trim()) ? BigInt(s.replace(/,/g, '')) : null;
+  let seen = [], turn = 0;
+  async function check() {
+    const id = ++turn, s = src.value, c = clm.value;
+    let hash = null;
+    try { hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(page(s))))].map(b => b.toString(16).padStart(2, '0')).join(''); } catch (e) {}
+    if (id !== turn) return;
+    const okHash = hash === PIN, okCell = s === BOUND, okSum = value(c) === value(BOUND);
+    const show = hash ? [...hash].map((ch, i) => ch === PIN[i] ? ch : `<b>${ch}</b>`).join('') : '';
+    const rows = [
+      [okHash, okHash ? 'The file is the one that was pinned.' : hash ? 'The file has changed since it was pinned.' : 'This browser can’t compute the hash on this page.', `<span class="hash">pinned ${PIN}</span><span class="hash">this file ${show || 'unavailable'}</span>`],
+      [okCell, okCell ? 'The cell still reads 34,229.' : `The pinned cell read 34,229. It now reads ${esc(s) || 'nothing'}.`, ''],
+      [okSum, okSum ? 'The claim matches the value recomputed from its source.' : `The certificate claims ${esc(c) || 'nothing'}. Recomputing from its source gives 34,229.`, '']
+    ];
+    list.innerHTML = rows.map(([ok, t, x], i) => `<li class="${seen[i] === ok ? '' : 'run'}"><svg viewBox="0 0 26 26" class="${ok ? '' : 'bad'}" role="img" aria-label="${ok ? 'Pass' : 'Fail'}"><path d="${ok ? 'M4 14l6 7L22 5' : 'M5 5l16 16M21 5L5 21'}"/></svg><div>${t}${x}</div></li>`).join('');
+    seen = rows.map(r => r[0]);
+    const all = okHash && okCell && okSum, v = $('#verdict');
+    v.textContent = all ? 'Ties to source' : 'Does not tie'; v.classList.toggle('bad', !all);
+    $('#level').textContent = all ? 'SOURCE_VERIFIED' : 'INVALID';
+    src.classList.toggle('off', !okCell); clm.classList.toggle('off', !okSum);
+  }
+  src.addEventListener('input', check); clm.addEventListener('input', check);
+  $$('[data-try]').forEach(b => b.addEventListener('click', () => {
+    const t = b.dataset.try;
+    src.value = t === 'source' || t === 'both' ? '34,999' : BOUND;
+    clm.value = t === 'claim' || t === 'both' ? '34,999' : BOUND;
+    check();
+  }));
+  check();
+
+  /* ---------- Point in time ---------- */
+  const DAY = 864e5, T0 = Date.UTC(2024, 3, 1), SPAN = 182;
+  const A = (Date.parse('2024-05-01T16:05:12Z') - T0) / DAY, B = (Date.parse('2024-08-14T16:02:00Z') - T0) / DAY;
+  const pc = d => d / SPAN * 100, HI = 26, LO = 68, when = $('#when');
+  $('#p-known').setAttribute('d', `M${pc(A)} 100 V${HI} H${pc(B)} V${LO} H100`);
+  $('#p-hind').setAttribute('d', `M0 ${LO} H${pc(B)}`);
+  Object.assign($('#s-a').style, { left: `calc(${pc(A)}% + 8px)`, top: `calc(${HI}% - 26px)` });
+  Object.assign($('#s-b').style, { right: '0', top: `calc(${LO}% + 8px)`, textAlign: 'right', width: '24%' });
+  Object.assign($('#s-c').style, { left: `calc(${pc(A)}% + 8px)`, top: `calc(${LO}% + 8px)`, maxWidth: '46%' });
+  function asof() {
+    const d = +when.value, date = new Date(T0 + d * DAY).toLocaleDateString('en-US', { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric' });
+    $('#a-date').textContent = date; when.setAttribute('aria-valuetext', date);
+    $('#cut').style.left = pc(d) + '%'; $('#veil').style.left = pc(d) + '%';
+    const [v, why] = d < A ? ['No answer', 'Nothing had been filed for the quarter. The latest-only database already shows 92 million.']
+      : d < B ? ['100,000,000', 'From the original 10-Q, public since May 1. One later record exists and is reported as not yet available.']
+      : ['92,000,000', 'From the 10-Q/A, public since August 14, which is linked to the filing it corrects. The original stays on record, so a June citation still resolves.'];
+    $('#a-val').textContent = v; $('#a-why').textContent = why;
+  }
+  when.addEventListener('input', asof); asof();
+
+  /* ---------- Install ---------- */
+  const tail = `python -m pip install "atlas-quant[terminal]==0.3.0b1"\natlas demo --db-path var/demo.db\natlas serve --db-path var/demo.db`;
+  const CMD = { nix: `python3 -m venv .venv\nsource .venv/bin/activate\n${tail}`, win: `py -3.12 -m venv .venv\n.\\.venv\\Scripts\\Activate.ps1\n${tail}` };
+  $$('[data-os]').forEach(b => b.addEventListener('click', () => {
+    $$('[data-os]').forEach(o => o.setAttribute('aria-pressed', o === b)); $('#cmd').textContent = CMD[b.dataset.os];
+  }));
+  $('#copy').addEventListener('click', async e => {
+    const btn = e.currentTarget;
+    try { await navigator.clipboard.writeText($('#cmd').textContent); btn.textContent = 'Copied'; }
+    catch (_) { getSelection().selectAllChildren($('#cmd')); btn.textContent = 'Selected, press Ctrl+C or ⌘C'; }
+    setTimeout(() => btn.textContent = 'Copy commands', 2200);
+  });
+})();
+</script>
 </body>
 </html>
