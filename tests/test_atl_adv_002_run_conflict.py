@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from atlas.fec.ir import canonical_json
-from atlas.research import regulatory
+from atlas.research import output_binding, regulatory
 from atlas.research.equity import EquityResearchService
 from atlas.research.output_binding import BindingAuthorityError
 from atlas.storage.db import Database
@@ -21,11 +21,17 @@ ROOT = Path(__file__).resolve().parents[1]
 @pytest.fixture(scope="module")
 def live(tmp_path_factory):
     path = tmp_path_factory.mktemp("adv002-run-conflict") / "phase9.db"
-    subprocess.run(
-        [sys.executable, str(ROOT / "scripts" / "build_phase9_db.py"),
-         "--db", str(path), "--tickers", "JPM,GS,UNH"],
-        check=True, capture_output=True,
-    )
+    artifact = ROOT / "artifacts" / "phase9_coverage_build.json"
+    original = artifact.read_bytes() if artifact.exists() else None
+    try:
+        subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "build_phase9_db.py"),
+             "--db", str(path), "--tickers", "JPM,GS,UNH"],
+            check=True, capture_output=True,
+        )
+    finally:
+        if original is not None:
+            artifact.write_bytes(original)
     db = Database(path, create=False)
     db.migrate()
     regulatory.seed_entities(db)
@@ -59,3 +65,13 @@ def test_identical_run_conflict_re_raises_and_does_not_create_new_run(live):
         svc.valuation("JPM", as_of="2025-07-01")
     assert caught.value.reason == "run_conflict"
     assert db.scalar("SELECT COUNT(*) FROM model_run") == after_create
+
+
+def test_direct_persist_call_outside_equity_is_rejected(live):
+    # atlas.research.equity is imported above. A direct call from this test module
+    # must still fail the output_binding caller-authorization check.
+    with pytest.raises(BindingAuthorityError) as caught:
+        output_binding.persist_institution_execution(
+            live, issuer_id="ISS-DIRECT", model={}, as_of="2025-07-01T00:00:00Z",
+        )
+    assert caught.value.reason == "caller_not_allowed"
