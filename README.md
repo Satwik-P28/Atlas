@@ -13,7 +13,7 @@ arithmetic with a separate exact-fraction implementation.**
 row, period or scale, and sound confident. A hash alone cannot catch that: it shows a file is
 unchanged, not that the number is right. Atlas pairs a source-pinned answer certificate with an
 independent verifier. The verifier returns `SOURCE_VERIFIED` only when the pinned filing bytes,
-table hash, printed cell, period, scale and arithmetic all pass the verifier's consistency checks. It returns `INVALID` otherwise.
+table hash, printed cell, period, scale and arithmetic all pass the verifier's consistency checks. A missing required check makes the result `INVALID`. When source evidence is absent, the report can be `ARITHMETIC_VERIFIED` instead. When pinned source bytes are unavailable, or only legacy trusted sources exist, the report can be `SOURCE_UNVERIFIED` (`no_source_bytes`, `legacy_trusted_sources_insufficient`). `--strict` makes the CLI exit nonzero unless the level is `SOURCE_VERIFIED`, while the report level can still read `SOURCE_UNVERIFIED`.
 The certificate fingerprint is an unsigned SHA-256, **not a signature**.
 
 **Try it** with the published package (Python 3.12+, no AI API key, no paid data provider):
@@ -116,8 +116,7 @@ those limits.
 ## Worked example: one certificate, three results
 
 The fixture in `fixtures/certificate_walkthrough/` is a synthetic 10-K for Synthetic Fixture Co.
-The manifest pins the document digest, table hash and the printed cell `34,229` (net sales, 2022,
-USD millions). All commands below were run from the repository root after the source install.
+The manifest pins the document digest, table hash and the printed cell `34,229` (net sales, 2022, in millions; the fixture declares no currency). All commands below were run from the repository root after the source install.
 
 **1. Pinned source verifies.**
 
@@ -189,9 +188,9 @@ Full walkthrough: [docs/examples/CERTIFICATE_WALKTHROUGH.md](docs/examples/CERTI
 
 ## What is verified and what is not
 
-`src/atlas/research/certificate_verify.py` runs two passes that do not share code with the
-answer engine. It parses printed cell text with its own code and computes with
-`fractions.Fraction`.
+`src/atlas/research/certificate_verify.py` has its own printed-number parser and computes with
+`fractions.Fraction`, so the certificate arithmetic is recomputed independently of the answer
+engine. It reuses the repository's table, unit, knowledge and statement helpers.
 
 | Level | Meaning |
 | --- | --- |
@@ -199,6 +198,8 @@ answer engine. It parses printed cell text with its own code and computes with
 | `SOURCE_VERIFIED` | The manifest, pinned document bytes, table hash, printed cell, metadata and arithmetic all agree. |
 | `SOURCE_UNVERIFIED` | Arithmetic holds, but trusted source evidence was unavailable. This is reported explicitly, not as an error. |
 | `INVALID` | A required check failed; `reasons` names the failures. |
+
+The source-period check and the entity-scope check run only when the pinned snapshot makes them determinable. When they are not determinable, the verifier records a limitation and can still return `SOURCE_VERIFIED`. A `SOURCE_VERIFIED` result therefore does not always mean the source header confirmed the period.
 
 **Verified:** certificate schema and canonical fingerprint; binding count and operator; exact
 arithmetic from raw printed text and display rounding; agreement of issuer, CIK, accession,
