@@ -199,7 +199,7 @@ engine. It reuses the repository's table, unit, knowledge and statement helpers.
 | `SOURCE_UNVERIFIED` | Arithmetic holds, but trusted source evidence was unavailable. This is reported explicitly, not as an error. |
 | `INVALID` | A required check failed; `reasons` names the failures. |
 
-`SOURCE_VERIFIED` requires independent confirmation of source period and entity scope for every binding. When the source period or the entity scope cannot be reconstructed, the certificate records a binding limitation and the reason `source_period_indeterminate` or `source_entity_scope_indeterminate`, and the level does not rise above `SOURCE_UNVERIFIED` when all other checks pass.
+`SOURCE_VERIFIED` requires independent confirmation of source period and entity scope for every binding. When the source period or the entity scope cannot be reconstructed, the verification report records a binding limitation and the reason `source_period_indeterminate` or `source_entity_scope_indeterminate`, and the level does not rise above `SOURCE_UNVERIFIED` when all other checks pass.
 
 **Verified:** certificate schema and canonical fingerprint; binding count and operator; exact
 arithmetic from raw printed text and display rounding; agreement of issuer, CIK, accession,
