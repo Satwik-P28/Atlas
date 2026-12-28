@@ -57,6 +57,55 @@ HTML = """<html><body>
 </table></body></html>"""
 HTML_BYTES = HTML.encode("utf-8")
 
+#: The table header repeats the year outside the value column, so the ingestion path can still
+#: assign a period while independent snapshot reconstruction cannot confirm it.
+HTML_PERIOD_INDETERMINATE = """<html><body>
+<p>Item 8. Financial Statements</p>
+<p>CONSOLIDATED STATEMENTS OF INCOME</p>
+<p>(In millions)</p>
+<table>
+<tr><td>Year Ended December 31, 2023</td><td>Amount</td><td>2023</td></tr>
+<tr><td>Net sales</td><td>34,229</td><td></td></tr>
+<tr><td>Gross profit</td><td>13,229</td><td></td></tr>
+</table></body></html>""".encode("utf-8")
+
+#: Consolidated scope comes from the adjacent registrant header during ingestion, while the
+#: snapshot scope classifier sees only the untitled income statement line.
+HTML_SCOPE_INDETERMINATE = """<html><body>
+<p>Item 8. Financial Statements</p>
+<p>CONSOLIDATED FINANCIAL STATEMENTS</p>
+<p>STATEMENTS OF INCOME</p>
+<p>(In millions)</p>
+<table>
+<tr><td>Year</td><td>2022</td><td>2021</td></tr>
+<tr><td>Net sales</td><td>34,229</td><td>35,355</td></tr>
+<tr><td>Gross profit</td><td>13,229</td><td>13,855</td></tr>
+</table></body></html>""".encode("utf-8")
+
+HTML_BOTH_INDETERMINATE = """<html><body>
+<p>Item 8. Financial Statements</p>
+<p>CONSOLIDATED FINANCIAL STATEMENTS</p>
+<p>STATEMENTS OF INCOME</p>
+<p>(In millions)</p>
+<table>
+<tr><td>Year Ended December 31, 2023</td><td>Amount</td><td>2023</td></tr>
+<tr><td>Net sales</td><td>34,229</td><td></td></tr>
+<tr><td>Gross profit</td><td>13,229</td><td></td></tr>
+</table></body></html>""".encode("utf-8")
+
+#: Two value columns on one statement: the first period is indeterminate and the second is
+#: printed directly in its column header.
+HTML_TWO_PERIODS = """<html><body>
+<p>Item 8. Financial Statements</p>
+<p>CONSOLIDATED STATEMENTS OF INCOME</p>
+<p>(In millions)</p>
+<table>
+<tr><td>Year Ended December 31, 2023</td><td>Amount</td><td>2023</td><td>2022</td></tr>
+<tr><td>Net sales</td><td>34,229</td><td></td><td>35,355</td></tr>
+<tr><td>Cost of sales</td><td>21,000</td><td></td><td>21,500</td></tr>
+<tr><td>Gross profit</td><td>13,229</td><td></td><td>13,855</td></tr>
+</table></body></html>""".encode("utf-8")
+
 
 def _database(html: bytes = HTML_BYTES, accession: str = ACCESSION) -> Database:
     database = Database(":memory:")
@@ -112,6 +161,42 @@ def _resign(payload: dict) -> dict:
     return payload
 
 
+def _certificate_fixture_from_html(html: bytes, concepts: list[tuple[str, str]]) -> dict:
+    db = _database(html)
+    knowledge = KnowledgeEngine(db)
+    answers = FinancialAnswerEngine(knowledge)
+    resolver = ConceptResolver(knowledge)
+    bindings = []
+    for concept, period in concepts:
+        resolution = resolver.resolve(ISSUER, concept, period, CUTOFF)
+        assert resolution.cell is not None, (concept, period, resolution.as_dict())
+        bound = bind(resolution, ISSUER, concept)
+        assert bound is not None, (concept, period)
+        bindings.append(bound)
+    if len(bindings) == 1:
+        answer = answers.lookup_bound(bindings[0], CUTOFF)
+    else:
+        answer = answers.percentage_change_bound(
+            bindings[0], bindings[1], CUTOFF, metric="net sales")
+    assert answer["outcome"] == "answered", answer
+    document = db.query_one(
+        "SELECT sha256, primary_document_url, form_type FROM knowledge_document"
+        " WHERE document_id = ?", (bindings[0].document_id,))
+    documents = {bound.document_id: dict(document) for bound in bindings}
+    certificate = build_certificate(
+        research_question="Indeterminate source fixture",
+        answer=answer,
+        bindings=bindings,
+        cutoff=CUTOFF,
+        source_documents=documents,
+        issuer_identity={"cik": "0000000031", "issuer_name": ISSUER_NAME},
+    )
+    manifest = build_source_manifest(db, bindings, generated_at="2024-01-01T00:00:00Z")
+    evidence = TrustedEvidence(manifest=manifest, snapshots={ACCESSION: html})
+    return {"certificate": certificate, "manifest": manifest, "evidence": evidence,
+            "html": html, "bindings": bindings}
+
+
 # ------------------------------------------------------------------ arithmetic
 def test_verifier_arithmetic_is_a_third_implementation():
     """The verifier must agree with the answer engine's independent verifier on known vectors."""
@@ -137,6 +222,72 @@ def test_unmodified_certificate_is_source_verified(fixture):
     assert report["status"] == "valid"
     assert report["source_route"] == "snapshot"
     assert all(check["passed"] for check in report["checks"])
+
+
+def test_determinate_certificate_remains_source_verified(fixture):
+    report = verify_payload(fixture["certificate"], evidence=fixture["evidence"])
+    assert report["level"] == VerificationLevel.SOURCE_VERIFIED.value, report["reasons"]
+    assert "source_period_indeterminate" not in report["reasons"]
+    assert "source_entity_scope_indeterminate" not in report["reasons"]
+    passed = {check["check"] for check in report["checks"] if check["passed"]}
+    assert {"source_period_0", "source_entity_scope_0"} <= passed
+
+
+def test_indeterminate_source_period_caps_at_source_unverified():
+    fixture = _certificate_fixture_from_html(
+        HTML_PERIOD_INDETERMINATE, [("revenue", "2023")])
+    report = verify_payload(fixture["certificate"], evidence=fixture["evidence"])
+    assert report["level"] == VerificationLevel.SOURCE_UNVERIFIED.value, report["reasons"]
+    assert report["reasons"] == ["source_period_indeterminate"]
+    assert all(check["passed"] for check in report["checks"])
+    assert any("binding 0" in item and "not independently confirmed" in item
+               for item in report["limitations"])
+
+
+def test_indeterminate_entity_scope_caps_at_source_unverified():
+    fixture = _certificate_fixture_from_html(
+        HTML_SCOPE_INDETERMINATE, [("revenue", "2022")])
+    report = verify_payload(fixture["certificate"], evidence=fixture["evidence"])
+    assert report["level"] == VerificationLevel.SOURCE_UNVERIFIED.value, report["reasons"]
+    assert report["reasons"] == ["source_entity_scope_indeterminate"]
+    assert all(check["passed"] for check in report["checks"])
+    assert any("binding 0" in item and "not independently confirmed" in item
+               for item in report["limitations"])
+
+
+def test_both_source_indeterminacies_are_reported_together():
+    fixture = _certificate_fixture_from_html(
+        HTML_BOTH_INDETERMINATE, [("revenue", "2023")])
+    report = verify_payload(fixture["certificate"], evidence=fixture["evidence"])
+    assert report["level"] == VerificationLevel.SOURCE_UNVERIFIED.value, report["reasons"]
+    assert report["reasons"].count("source_period_indeterminate") == 1
+    assert report["reasons"].count("source_entity_scope_indeterminate") == 1
+    assert any("binding 0" in item and "declared period" in item
+               for item in report["limitations"])
+    assert any("binding 0" in item and "declared entity scope" in item
+               for item in report["limitations"])
+
+
+def test_later_binding_mismatch_stays_invalid_after_indeterminate_period():
+    fixture = _certificate_fixture_from_html(
+        HTML_TWO_PERIODS, [("revenue", "2023"), ("revenue", "2022")])
+    certificate = copy.deepcopy(fixture["certificate"])
+    manifest = copy.deepcopy(fixture["manifest"])
+    certificate["input_bindings"][1]["period"] = "2021"
+    certificate["result"]["period"] = "2023 vs 2021"
+    _resign(certificate)
+    binding = certificate["input_bindings"][1]
+    key = (binding["source_table_sha256"], binding["row"], binding["column"])
+    pinned = next(cell for entry in manifest["documents"].values()
+                  for cell in entry["cells"]
+                  if (cell["table_sha256"], cell["row"], cell["column"]) == key)
+    pinned["period"] = "2021"
+    evidence = TrustedEvidence(manifest=manifest,
+                               snapshots={ACCESSION: fixture["html"]})
+    report = verify_payload(certificate, evidence=evidence)
+    assert report["level"] == VerificationLevel.INVALID.value, report["reasons"]
+    assert any(reason.startswith("source_period_1:") and "'2022'" in reason
+               for reason in report["reasons"])
 
 
 def test_certificate_without_evidence_is_only_arithmetically_verified(fixture):
@@ -337,12 +488,13 @@ def test_old_style_verify_entry_point_still_works(fixture):
 
 
 # ------------------------------------------------------------------ CLI
-def _write_evidence(tmp_path: Path, fixture: dict) -> tuple[Path, Path]:
+def _write_evidence(tmp_path: Path, fixture: dict,
+                    html: bytes = HTML_BYTES) -> tuple[Path, Path]:
     manifest_path = tmp_path / "manifest.json"
     manifest_path.write_text(json.dumps(fixture["manifest"]), encoding="utf-8")
     snapshots = tmp_path / "snapshots"
     snapshots.mkdir()
-    (snapshots / f"{ACCESSION}.html").write_bytes(HTML_BYTES)
+    (snapshots / f"{ACCESSION}.html").write_bytes(html)
     return manifest_path, snapshots
 
 
@@ -388,6 +540,22 @@ def test_cli_accepts_verified_certificate_and_rejects_tampered(tmp_path: Path, f
     # Strict mode also refuses a merely arithmetic result.
     code, _payload = _run_cli(["verify-certificate", str(path), "--strict"])
     assert code == 1
+
+
+def test_strict_cli_indeterminate_certificate_exits_nonzero(tmp_path: Path):
+    fixture = _certificate_fixture_from_html(
+        HTML_PERIOD_INDETERMINATE, [("revenue", "2023")])
+    manifest_path, snapshots = _write_evidence(
+        tmp_path, fixture, html=fixture["html"])
+    path = tmp_path / "certificate.json"
+    path.write_text(json.dumps(fixture["certificate"], indent=2, sort_keys=True) + "\n",
+                    encoding="utf-8")
+    code, payload = _run_cli([
+        "verify-certificate", str(path), "--manifest", str(manifest_path),
+        "--snapshots", str(snapshots), "--strict"])
+    assert code != 0, payload
+    assert payload["level"] == "SOURCE_UNVERIFIED"
+    assert "source_period_indeterminate" in payload["reasons"]
 
 
 # ------------------------------------------------------------------ verifier boundary regressions
