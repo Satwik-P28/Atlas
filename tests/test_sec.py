@@ -250,6 +250,126 @@ def test_conflicting_values_in_one_filing_are_suspect():
     assert any(issue["code"] == "conflicting_values_same_filing" for issue in result.issues)
 
 
+def test_same_filing_contradiction_does_not_taint_other_periods_or_units():
+    payload = {
+        "cik": 1,
+        "entityName": "Multi Period Corp",
+        "facts": {
+            "us-gaap": {
+                "Revenues": {
+                    "units": {
+                        "USD": [
+                            {"start": "2022-01-01", "end": "2022-12-31", "val": 200, "accn": "A-2024", "form": "10-K", "filed": "2025-02-01"},
+                            {"start": "2023-01-01", "end": "2023-12-31", "val": 300, "accn": "A-2024", "form": "10-K", "filed": "2025-02-01"},
+                            {"start": "2023-01-01", "end": "2023-12-31", "val": 305, "accn": "A-2024", "form": "10-K", "filed": "2025-02-01"},
+                            {"start": "2024-01-01", "end": "2024-12-31", "val": 400, "accn": "A-2024", "form": "10-K", "filed": "2025-02-01"},
+                        ],
+                        "EUR": [
+                            {"start": "2023-01-01", "end": "2023-12-31", "val": 275, "accn": "A-2024", "form": "10-K", "filed": "2025-02-01"},
+                        ],
+                    }
+                }
+            }
+        },
+    }
+    result = parse_companyfacts(payload, issuer_id="ISS-CIK0000000001", source_id="sec-edgar", source_url="x")
+    by_key = {(r.unit, r.period_start, r.period_end): r for r in result.records}
+
+    assert by_key[("USD", "2022-01-01", "2022-12-31")].quality == "verified"
+    assert by_key[("USD", "2023-01-01", "2023-12-31")].quality == "suspect"
+    assert by_key[("USD", "2024-01-01", "2024-12-31")].quality == "verified"
+    assert by_key[("EUR", "2023-01-01", "2023-12-31")].quality == "verified"
+
+    conflicts = [i for i in result.issues if i["code"] == "conflicting_values_same_filing"]
+    assert len(conflicts) == 1
+    assert conflicts[0]["unit"] == "USD"
+    assert conflicts[0]["period_start"] == "2023-01-01"
+    assert conflicts[0]["period_end"] == "2023-12-31"
+    assert conflicts[0]["accession"] == "A-2024"
+
+
+def test_same_filing_contradiction_preserves_debt_source_tag_distinction():
+    obs_base = {"end": "2023-12-31", "accn": "A-DEBT", "form": "10-K", "filed": "2024-02-01"}
+    payload = {
+        "cik": 1,
+        "entityName": "Debt Tag Corp",
+        "facts": {
+            "us-gaap": {
+                "LongTermDebtNoncurrent": {
+                    "units": {"USD": [dict(obs_base, val=100), dict(obs_base, val=110)]}
+                },
+                "LongTermDebt": {
+                    "units": {"USD": [dict(obs_base, val=120)]}
+                },
+            }
+        },
+    }
+    result = parse_companyfacts(payload, issuer_id="ISS-CIK0000000001", source_id="sec-edgar", source_url="x")
+    by_tag = {r.source_concept: r for r in result.records}
+    assert by_tag["LongTermDebtNoncurrent"].quality == "suspect"
+    assert by_tag["LongTermDebt"].quality == "verified"
+
+
+def test_same_filing_contradiction_isolates_overlapping_intervals_and_instants():
+    payload = {
+        "cik": 1,
+        "entityName": "Interval Corp",
+        "facts": {
+            "us-gaap": {
+                "Revenues": {
+                    "units": {
+                        "USD": [
+                            {"start": "2023-01-01", "end": "2023-12-31", "val": 400, "accn": "A-1", "form": "10-K", "filed": "2024-02-01"},
+                            {"start": "2023-01-01", "end": "2023-12-31", "val": 410, "accn": "A-1", "form": "10-K", "filed": "2024-02-01"},
+                            {"start": "2023-10-01", "end": "2023-12-31", "val": 120, "accn": "A-1", "form": "10-K", "filed": "2024-02-01"},
+                            {"end": "2023-12-31", "val": 999, "accn": "A-1", "form": "10-K", "filed": "2024-02-01"},
+                        ]
+                    }
+                }
+            }
+        },
+    }
+    result = parse_companyfacts(payload, issuer_id="ISS-CIK0000000001", source_id="sec-edgar", source_url="x")
+    by_interval = {(r.period_start, r.period_end): r for r in result.records}
+    assert by_interval[("2023-01-01", "2023-12-31")].quality == "suspect"
+    assert by_interval[("2023-10-01", "2023-12-31")].quality == "verified"
+    assert by_interval[(None, "2023-12-31")].quality == "verified"
+
+
+def test_same_filing_contradiction_keeps_unaffected_periods_eligible_in_kernel(db):
+    payload = {
+        "cik": 1,
+        "entityName": "Kernel Scope Corp",
+        "facts": {
+            "us-gaap": {
+                "Revenues": {
+                    "units": {
+                        "USD": [
+                            {"start": "2022-01-01", "end": "2022-12-31", "val": 200, "accn": "A-2024", "form": "10-K", "filed": "2025-02-01"},
+                            {"start": "2023-01-01", "end": "2023-12-31", "val": 300, "accn": "A-2024", "form": "10-K", "filed": "2025-02-01"},
+                            {"start": "2023-01-01", "end": "2023-12-31", "val": 305, "accn": "A-2024", "form": "10-K", "filed": "2025-02-01"},
+                            {"start": "2024-01-01", "end": "2024-12-31", "val": 400, "accn": "A-2024", "form": "10-K", "filed": "2025-02-01"},
+                        ]
+                    }
+                }
+            }
+        },
+    }
+    parsed = parse_companyfacts(payload, issuer_id="ISS-CIK0000000001", source_id="sec-edgar", source_url="x")
+    kernel = EvidenceKernel(db)
+    kernel.ingest_many(parsed.records)
+    view = kernel.as_of("ISS-CIK0000000001", "2025-03-01T00:00:00Z", concepts=["revenue"])
+    by_end = {fact.period_end: fact for fact in view.facts}
+    assert by_end["2022-12-31"].quality == "verified"
+    assert by_end["2022-12-31"].value == "200"
+    assert "quality_suspect" not in by_end["2022-12-31"].quality_flags
+    assert by_end["2024-12-31"].quality == "verified"
+    assert by_end["2024-12-31"].value == "400"
+    assert "quality_suspect" not in by_end["2024-12-31"].quality_flags
+    assert by_end["2023-12-31"].quality == "suspect"
+    assert "quality_suspect" in by_end["2023-12-31"].quality_flags
+
+
 def test_unmapped_tags_are_reported_not_guessed():
     payload = {
         "cik": 1,
