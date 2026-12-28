@@ -71,8 +71,29 @@ Their bytes remain in Git history, and no published history was rewritten.
 | `synthetic_prices.csv` | 10 deterministic daily bars for the fictional issuer `ATLS` |
 | `synthetic_daily_bars.json` | the same values in a vendor-shaped payload, labelled synthetic |
 | `synthetic_splits.json`, `synthetic_dividends.json` | generated corporate actions for the adjustment path |
+| `synthetic_import_edge_cases.csv` | 12 hand-written rows for the CSV importer: duplicates, blanks, invalid dates and numbers, and scale problems (see below) |
 | `manifest.json` | declares `synthetic: true`, `contains_vendor_data: false`, public-domain terms |
 | `synthetic_manifest.json` | SHA-256 of every tracked market fixture |
+
+`synthetic_import_edge_cases.csv` holds one case per line. Line numbers count the header as
+line 1, which is how the importer reports them. The lines marked "skipped" never become bars.
+
+| Line | Case | Result |
+|---|---|---|
+| 2 | normal bar | imported |
+| 3 | same session as line 2, other prices | skipped, `duplicate_row_in_source` |
+| 4 | same session again, written `12/02/2024` | skipped, `duplicate_row_in_source` |
+| 5 | blank open | skipped, `missing_ohlc` |
+| 6 | blank date | skipped, no issue recorded (known gap) |
+| 7 | impossible date, `2024-02-30` | skipped, `unparsable_timestamp` |
+| 8 | close is `n/a` | skipped, `unparsable_number` and `missing_ohlc` |
+| 9 | thousands separators, `"1,000.50"` | imported as 1000.5 |
+| 10 | decimal comma, `"100,50"` | imported as 10050, 100 times too large (known limitation) |
+| 11 | prices in cents | imported as written, 100 times too large (known limitation) |
+| 12 | blank volume | imported, volume unknown |
+| 13 | normal bar | imported |
+
+`tests/test_market_csv_edge_cases.py` checks each line.
 
 A user who holds a licensed feed imports their own file with
 `python scripts/import_phase9_2_prices.py --csv ... --ticker ... --licence ...`; Atlas never
