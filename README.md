@@ -42,7 +42,7 @@ certificate** and **Verify independently**.
 > `demo --db-path` works, and unreleased `main` also accepts `--db-path` for `serve` and `mcp`.
 > In `0.3.0b1`, `serve --db-path` serves the default database instead.
 
-![Atlas Answer certificates page showing a verified cell, certificate and independent check](docs/growth/answer-certificate-verify.jpg)
+![Atlas Answer certificates page showing a verified cell, certificate and independent check](docs/growth/answer-certificate-verify.webp)
 
 *Captured from a run of `atlas-quant 0.3.0b1` on the demo database. The page run checks internal
 consistency (`ARITHMETIC_VERIFIED`). Pinned-source verification (`SOURCE_VERIFIED`) is the CLI
