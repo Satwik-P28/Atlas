@@ -19,13 +19,13 @@ Observed current state on 2026-12-28 from the GitHub API and PyPI JSON API:
 Proposed exact value:
 
 ```text
-Local-first financial research terminal and MCP server that traces numbers to SEC filing cells and verifies source-pinned answer certificates offline. Apache-2.0.
+Evidence-first financial research engine and MCP server with SEC filing-cell provenance and independent offline certificate verification. Apache-2.0.
 ```
 
-Why: it names the primary audience (developers checking an AI-produced financial number) and the
-defensible differentiator (offline verification of source-pinned answer certificates). It does
-not claim a signature, a forecast edge or production readiness. Character count: 190 (GitHub
-allows 350).
+Why: it names the product category (evidence-first financial research engine), the agent
+interface (MCP server) and the defensible differentiator (SEC filing-cell provenance and
+independent offline certificate verification). It does not claim a signature, a forecast edge or
+production readiness. Character count: 149 (GitHub allows 350).
 
 ## 2. Homepage
 
@@ -39,7 +39,7 @@ The site returned HTTP 200 on 2026-12-28.
 
 ## 3. GitHub topics
 
-GitHub allows 20 topics. Keep the 7 existing topics and add 12. Total: 19.
+GitHub allows 20 topics. Keep the 7 existing topics and add 10. Total: 17.
 
 Existing topics retained:
 
@@ -60,13 +60,11 @@ Additions:
 | `finance` | Broad discoverability for a finance-domain project. |
 | `reproducible-research` | Certificates, pinned manifests and deterministic packages support replay (`docs/examples/CERTIFICATE_WALKTHROUGH.md`). |
 | `data-provenance` | Every value carries accession, document, table and cell provenance (`src/atlas/evidence/`). |
-| `explainable-ai` | The verifier and provenance chain show why an AI-served number is accepted or refused; no black-box answer is returned. |
-| `fintech` | The project is open-source financial research software. |
 
 Proposed exact topic list (order for GitHub entry):
 
 ```text
-citations, financial-research, mcp, provenance, python, research-tooling, sec-filings, mcp-server, ai-agents, sec-edgar, financial-data, fundamental-analysis, quantitative-finance, financial-analysis, finance, reproducible-research, data-provenance, explainable-ai, fintech
+citations, financial-research, mcp, provenance, python, research-tooling, sec-filings, mcp-server, ai-agents, sec-edgar, financial-data, fundamental-analysis, quantitative-finance, financial-analysis, finance, reproducible-research, data-provenance
 ```
 
 ## 4. Social preview
@@ -77,7 +75,7 @@ GitHub's social preview card is set in repository settings. Proposal:
   owns `docs/launch/`). It already has a 1200×630 Open Graph layout referenced by the landing
   page.
 - **Title text:** `Atlas: check the financial number, not just the answer`
-- **Description text:** `Local-first SEC filing evidence, exact-fraction arithmetic and an offline
+- **Description text:** `Evidence-first financial research with SEC filing-cell provenance, exact-fraction arithmetic and an offline
   verifier for source-pinned answer certificates.`
 
 If the owner wants a new card image instead, make it separately; this PR does not invent or
@@ -94,7 +92,7 @@ Proposed `pyproject.toml` changes:
 ```toml
 [project]
 name = "atlas-quant"
-description = "Local-first SEC filing research terminal and MCP server with an offline verifier for source-pinned answer certificates"
+description = "Evidence-first financial research engine and MCP server with SEC filing-cell provenance and independent offline certificate verification"
 readme = "README.md"
 keywords = [
   "finance",

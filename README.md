@@ -1,8 +1,8 @@
 # Atlas
 
-**Atlas is a local-first financial research tool. It traces a reported number to a cell in a
-filing, checks the arithmetic with a separate exact-fraction implementation, and lets anyone
-re-verify the result offline.**
+**Atlas is an evidence-first financial research engine and MCP server that traces numbers to SEC
+filing cells and independently verifies source-pinned answer certificates offline. It checks
+arithmetic with a separate exact-fraction implementation.**
 
 [![PyPI](https://img.shields.io/pypi/v/atlas-quant?include_prereleases)](https://pypi.org/project/atlas-quant/)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)](https://www.python.org/)
@@ -13,7 +13,7 @@ re-verify the result offline.**
 row, period or scale, and sound confident. A hash alone cannot catch that: it shows a file is
 unchanged, not that the number is right. Atlas pairs a source-pinned answer certificate with an
 independent verifier. The verifier returns `SOURCE_VERIFIED` only when the pinned filing bytes,
-table hash, printed cell, period, scale and arithmetic all agree. It returns `INVALID` otherwise.
+table hash, printed cell, period, scale and arithmetic all pass the verifier's consistency checks. It returns `INVALID` otherwise.
 The certificate fingerprint is an unsigned SHA-256, **not a signature**.
 
 **Try it** with the published package (Python 3.12+, no AI API key, no paid data provider):
