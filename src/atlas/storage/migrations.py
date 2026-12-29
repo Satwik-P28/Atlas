@@ -1346,6 +1346,74 @@ CREATE INDEX idx_debt_support_lookup
 """
 
 
+_MIGRATION_019 = """
+-- ===========================================================================
+-- ATL-ADV-002 D4: immutable model audits and model-output bindings
+-- ===========================================================================
+ALTER TABLE model_run ADD COLUMN issuer_id TEXT REFERENCES issuer(issuer_id) ON DELETE RESTRICT;
+CREATE TABLE model_audit (
+    audit_id TEXT PRIMARY KEY CHECK (length(audit_id)=28 AND substr(audit_id,1,4)='AUD-'),
+    audit_sha256 TEXT NOT NULL UNIQUE CHECK (length(audit_sha256)=64),
+    run_id TEXT NOT NULL REFERENCES model_run(run_id) ON DELETE RESTRICT,
+    issuer_id TEXT NOT NULL REFERENCES issuer(issuer_id) ON DELETE RESTRICT,
+    source_kind TEXT NOT NULL CHECK (source_kind IN ('dcf','institution')),
+    source_schema TEXT NOT NULL CHECK (source_schema IN ('atlas.equity_research.dcf_audit.v1','atlas.institution_valuation.audit.v1')),
+    audit_schema TEXT NOT NULL CHECK (audit_schema='atlas.model_output_audit.v1'),
+    audit_version TEXT NOT NULL CHECK (audit_version='1.0.0'),
+    model_name TEXT NOT NULL CHECK (length(trim(model_name))>0),
+    model_version TEXT NOT NULL CHECK (length(trim(model_version))>0),
+    compiler_version TEXT NOT NULL CHECK (length(trim(compiler_version))>0),
+    ir_version TEXT NOT NULL CHECK (length(trim(ir_version))>0),
+    operator_versions_json TEXT NOT NULL CHECK (json_valid(operator_versions_json)),
+    fingerprint TEXT NOT NULL CHECK (length(trim(fingerprint))>0),
+    verdict TEXT NOT NULL CHECK (verdict IN ('supported','supported_with_findings','arithmetic_pass','not_economically_robust','arithmetic_failure')),
+    passed INTEGER NOT NULL CHECK (passed IN (0,1)),
+    checks_json TEXT NOT NULL CHECK (json_valid(checks_json)),
+    checks_digest TEXT NOT NULL CHECK (length(checks_digest)=64),
+    outputs_json TEXT NOT NULL CHECK (json_valid(outputs_json)),
+    inputs_sha256 TEXT NOT NULL CHECK (length(inputs_sha256)=64),
+    evidence_ids_json TEXT NOT NULL CHECK (json_valid(evidence_ids_json)),
+    assumption_ids_json TEXT NOT NULL CHECK (json_valid(assumption_ids_json)),
+    observed_inputs_json TEXT NOT NULL CHECK (json_valid(observed_inputs_json)),
+    audited_at TEXT NOT NULL CHECK (length(audited_at)=20 AND substr(audited_at,20,1)='Z'),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE model_output_binding (
+    binding_id TEXT PRIMARY KEY CHECK (length(binding_id)=36 AND substr(binding_id,1,4)='MOB-'),
+    schema TEXT NOT NULL CHECK (schema='atlas.model_output_binding.v1'),
+    binding_version INTEGER NOT NULL CHECK (binding_version=1),
+    issuer_id TEXT NOT NULL REFERENCES issuer(issuer_id) ON DELETE RESTRICT,
+    claim_key TEXT NOT NULL CHECK (claim_key IN ('dcf.value_per_share','dcf.equity_value','dcf.enterprise_value','dcf.pv_terminal','institution.value_per_share','institution.equity_value','institution.residual_income_value')),
+    claim_type TEXT NOT NULL CHECK (claim_type='model_output'),
+    output_key TEXT NOT NULL,
+    output_name TEXT NOT NULL,
+    run_id TEXT NOT NULL REFERENCES model_run(run_id) ON DELETE RESTRICT,
+    audit_id TEXT NOT NULL REFERENCES model_audit(audit_id) ON DELETE RESTRICT,
+    security_id TEXT REFERENCES security(security_id) ON DELETE RESTRICT,
+    binding_sha256 TEXT NOT NULL UNIQUE CHECK (length(binding_sha256)=64),
+    supersedes_binding_id TEXT REFERENCES model_output_binding(binding_id) ON DELETE RESTRICT,
+    supersession_reason TEXT,
+    created_at TEXT NOT NULL,
+    producer TEXT NOT NULL CHECK (producer IN ('atlas.model_output_binding.writer.v1','test.atl_adv_002.fixture')),
+    payload_json TEXT NOT NULL CHECK (json_valid(payload_json)),
+    CHECK (supersedes_binding_id IS NULL OR supersedes_binding_id <> binding_id),
+    CHECK ((supersedes_binding_id IS NULL AND supersession_reason IS NULL) OR (supersedes_binding_id IS NOT NULL AND supersession_reason IS NOT NULL AND length(trim(supersession_reason))>0))
+);
+CREATE UNIQUE INDEX uq_model_output_binding_supersedes ON model_output_binding(supersedes_binding_id) WHERE supersedes_binding_id IS NOT NULL;
+CREATE INDEX idx_model_output_binding_subject ON model_output_binding(issuer_id, claim_key, claim_type, created_at, binding_id);
+CREATE INDEX idx_model_output_binding_run ON model_output_binding(run_id);
+CREATE INDEX idx_model_output_binding_audit ON model_output_binding(audit_id);
+CREATE INDEX idx_model_audit_run ON model_audit(run_id);
+CREATE INDEX idx_model_audit_issuer ON model_audit(issuer_id);
+CREATE TRIGGER trg_model_output_binding_no_update BEFORE UPDATE ON model_output_binding BEGIN SELECT RAISE(ABORT, 'binding_immutable'); END;
+CREATE TRIGGER trg_model_output_binding_no_delete BEFORE DELETE ON model_output_binding BEGIN SELECT RAISE(ABORT, 'binding_immutable'); END;
+CREATE TRIGGER trg_model_audit_no_update BEFORE UPDATE ON model_audit BEGIN SELECT RAISE(ABORT, 'model_audit_immutable'); END;
+CREATE TRIGGER trg_model_audit_no_delete BEFORE DELETE ON model_audit BEGIN SELECT RAISE(ABORT, 'model_audit_immutable'); END;
+CREATE TRIGGER trg_model_run_no_update BEFORE UPDATE ON model_run BEGIN SELECT RAISE(ABORT, 'model_run_immutable'); END;
+CREATE TRIGGER trg_model_run_no_delete BEFORE DELETE ON model_run BEGIN SELECT RAISE(ABORT, 'model_run_immutable'); END;
+"""
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(version=1, name="phase1_foundation", sql=_MIGRATION_001),
     Migration(version=2, name="phase1_1_history_and_dependencies", sql=_MIGRATION_002),
@@ -1365,6 +1433,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(version=16, name="open_data_supersession_indexes", sql=_MIGRATION_016),
     Migration(version=17, name="open_data_integration_progress", sql=_MIGRATION_017),
     Migration(version=18, name="debt_support_semantics", sql=_MIGRATION_018),
+    Migration(version=19, name="atl_adv_002_model_output_binding", sql=_MIGRATION_019),
 )
 
 LATEST_VERSION = max(m.version for m in MIGRATIONS)

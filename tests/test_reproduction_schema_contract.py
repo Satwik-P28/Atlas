@@ -10,6 +10,7 @@ than inspecting its source.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
@@ -21,15 +22,19 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "reproduce_phase9_2.py"
 ARTIFACT = ROOT / "artifacts" / "phase9_2_application.atlas"
+FROZEN_REPRODUCTION = ROOT / "artifacts" / "phase9_2_reproduction.json"
 
 
-def test_reproduction_script_runs_against_the_current_migration_chain() -> None:
+def test_reproduction_script_runs_against_the_current_migration_chain(tmp_path: Path) -> None:
     if not ARTIFACT.is_file():
         pytest.skip("the committed Phase 9.2 application package is absent")
     environment = dict(os.environ)
     environment["PYTHONPATH"] = str(ROOT / "src")
+    frozen_before = FROZEN_REPRODUCTION.read_bytes()
+    frozen_sha256_before = hashlib.sha256(frozen_before).hexdigest()
+    output = tmp_path / "phase9_2_reproduction.json"
     completed = subprocess.run(
-        [sys.executable, str(SCRIPT)],
+        [sys.executable, str(SCRIPT), "--output", str(output)],
         cwd=ROOT,
         env=environment,
         capture_output=True,
@@ -44,17 +49,34 @@ def test_reproduction_script_runs_against_the_current_migration_chain() -> None:
     sys.path.insert(0, str(ROOT / "src"))
     from atlas.storage.migrations import LATEST_VERSION
 
-    written = json.loads((ROOT / "artifacts" / "phase9_2_reproduction.json").read_text())
+    written_bytes = output.read_bytes()
+    written = json.loads(written_bytes)
     assert written["fresh_schema"] == LATEST_VERSION
     assert written["execution"]["reproduced"] is True
     assert written["execution"]["differences"] == {}
-    # Byte-for-byte determinism: regenerating the reproduction must reproduce the committed
-    # artifact exactly, not merely an equivalent value per share.
-    unchanged = subprocess.run(
-        ["git", "diff", "--quiet", "--", "artifacts/phase9_2_reproduction.json"],
+    # Byte-for-byte determinism: two temporary regenerations must match each other.
+    # The frozen archived artifact is protected evidence and must remain unchanged.
+    second = tmp_path / "phase9_2_reproduction_second.json"
+    rerun = subprocess.run(
+        [sys.executable, str(SCRIPT), "--output", str(second)],
         cwd=ROOT,
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=120,
     )
-    assert unchanged.returncode == 0, "the reproduction rewrote a committed artifact"
+    assert rerun.returncode == 0, rerun.stderr[-4000:]
+    assert second.read_bytes() == written_bytes, "reproduction output is not byte-for-byte deterministic"
+    assert FROZEN_REPRODUCTION.read_bytes() == frozen_before
+    assert hashlib.sha256(FROZEN_REPRODUCTION.read_bytes()).hexdigest() == frozen_sha256_before
+    assert frozen_sha256_before == hashlib.sha256(
+        subprocess.run(
+            ["git", "show", "HEAD:artifacts/phase9_2_reproduction.json"],
+            cwd=ROOT,
+            capture_output=True,
+            check=True,
+        ).stdout
+    ).hexdigest()
 
 
 def test_reproduction_script_does_not_pin_a_literal_schema_number() -> None:

@@ -2,6 +2,7 @@
 """Reproduce the exported Phase 9.2 application on a clean schema-13 database."""
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import sys
@@ -106,7 +107,14 @@ assert outputs["company_reported_roe"] is None
 assert abs(outputs["value_per_share"] - 295.4643539226478) < 0.01
 assert result["execution"]["model_version"] == "atlas.bank.residual_income.v3"
 
-out = ROOT / "artifacts" / "phase9_2_reproduction.json"
+parser = argparse.ArgumentParser(description="Reproduce the Phase 9.2 application package.")
+parser.add_argument(
+    "--output",
+    type=Path,
+    default=ROOT / "artifacts" / "phase9_2_reproduction.json",
+    help="Path for the reproduction JSON (default: artifacts/phase9_2_reproduction.json)",
+)
+out = parser.parse_args().output
 out.write_text(json.dumps(result, indent=2) + "\n")
 print(json.dumps({
     "exit": 0,
