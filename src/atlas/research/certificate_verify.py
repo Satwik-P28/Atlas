@@ -1201,6 +1201,7 @@ def verify_payload(payload: Mapping[str, Any], *, evidence: TrustedEvidence | No
 
     snapshot_raws: list[str] = []
     source_footnote_evidence: list[dict[str, str]] = []
+    source_indeterminate = False
     for index, binding in enumerate(bindings):
         rows, units, table_index = _table_unit_from_snapshot(
             source_payload, str(binding["source_table_sha256"]))
@@ -1240,26 +1241,35 @@ def verify_payload(payload: Mapping[str, Any], *, evidence: TrustedEvidence | No
                           f"{binding.get('currency')!r}"):
             return report.as_dict()
         source_period = _snapshot_period(rows, row, column)
-        if source_period is not None:
-            if not report.add(f"source_period_{index}",
-                              source_period == str(binding.get("period") or ""),
-                              f"snapshot header gives {source_period!r}, certificate claims "
-                              f"{binding.get('period')!r}"):
-                return report.as_dict()
-        else:
+        if source_period is None:
+            source_indeterminate = True
+            if "source_period_indeterminate" not in report.reasons:
+                report.reasons.append("source_period_indeterminate")
             report.limitations.append(
                 f"Source period reconstruction was not determinate for binding {index}; the "
                 f"declared period {binding.get('period')!r} is not independently confirmed.")
+        elif not report.add(f"source_period_{index}",
+                            source_period == str(binding.get("period") or ""),
+                            f"snapshot header gives {source_period!r}, certificate claims "
+                            f"{binding.get('period')!r}"):
+            return report.as_dict()
 
         # Reporting scope is reconstructed from the snapshot itself; a binding cannot declare a
         # segment disclosure to be a consolidated statement to bypass a scope qualifier.
         source_scope = _snapshot_entity_scope(units, table_index, rows)
-        if source_scope != "unknown":
-            if not report.add(f"source_entity_scope_{index}",
-                              _normalise(source_scope) == _normalise(binding.get("entity_scope")),
-                              f"snapshot gives entity scope {source_scope!r}, certificate claims "
-                              f"{binding.get('entity_scope')!r}"):
-                return report.as_dict()
+        if source_scope == "unknown":
+            source_indeterminate = True
+            if "source_entity_scope_indeterminate" not in report.reasons:
+                report.reasons.append("source_entity_scope_indeterminate")
+            report.limitations.append(
+                f"Source entity scope reconstruction was not determinate for binding {index}; the "
+                f"declared entity scope {binding.get('entity_scope')!r} is not independently "
+                f"confirmed.")
+        elif not report.add(f"source_entity_scope_{index}",
+                            _normalise(source_scope) == _normalise(binding.get("entity_scope")),
+                            f"snapshot gives entity scope {source_scope!r}, certificate claims "
+                            f"{binding.get('entity_scope')!r}"):
+            return report.as_dict()
 
         snapshot_row_label = _normalise(rows[row][0]) if rows[row] else ""
         snapshot_column_label = (printed_column_header(rows, row, column)
@@ -1360,7 +1370,8 @@ def verify_payload(payload: Mapping[str, Any], *, evidence: TrustedEvidence | No
             "Footnote scope: markers, associated note text and printed locations were "
             "independently reconstructed from the trusted snapshot; verification does not "
             "establish the economic intent or materiality of a footnote.")
-    report.level = VerificationLevel.SOURCE_VERIFIED
+    report.level = (VerificationLevel.SOURCE_UNVERIFIED if source_indeterminate
+                    else VerificationLevel.SOURCE_VERIFIED)
     report.limitations.append(
         "Source verification authenticates the printed cell, its coordinates, the document digest "
         "and the arithmetic. It does not prove the filing's publication time, that the resolved "
