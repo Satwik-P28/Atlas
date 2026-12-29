@@ -70,8 +70,11 @@ Known limitations:
   scale with their neighbours. It cannot see a file where every row is off by the same factor.
 - **A blank date is skipped without an issue.** The row is counted in `rows_skipped` only.
 - **Day-first dates are not recognised as such.** `03/04/2024` is read as March 4.
-- **`NaN` and `Infinity` are accepted as numbers by the row check.** The import then stops with an
-  error and stores nothing from the file.
+- **Nonfinite values are not rejected by the CSV row parser.** It can accept `NaN` and `Infinity` as
+  decimal values and return them in the parsed bars. This does not mean the database ingestion step
+  accepts them. In the separate CLI checks reported in this PR, the later ingestion step failed and
+  no rows from the file were stored. The synthetic fixture tests in this PR do not cover nonfinite
+  values.
 
 [`fixtures/market/synthetic_import_edge_cases.csv`](../fixtures/market/synthetic_import_edge_cases.csv)
 covers these cases except `$100`, day-first dates, `NaN` and `Infinity`, and
