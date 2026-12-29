@@ -20,4 +20,4 @@ body:
     id: environment
     attributes:
       label: Atlas version, OS and Python version (if known)
-      placeholder: 0.3.0b1, Windows 11, Python 3.12
+      placeholder: 0.3.0b2, Windows 11, Python 3.12

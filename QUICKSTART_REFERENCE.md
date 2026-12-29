@@ -1,7 +1,10 @@
 # Quickstart
 
-Atlas v0.3.0-beta.1 (`0.3.0b1`). Python 3.12+ on Linux, macOS or Windows. No Node, no database
-server, no paid data provider and no API key are required for the local workflows.
+Atlas v0.3.0-beta.2 (`0.3.0b2`), an experimental beta. Python 3.12+ on Linux, macOS or Windows. The
+installed package needs no Node, no database server, no paid data provider and no API key for the
+local workflows. The beta.2 package is not published yet; `0.3.0b1` is the latest published package. The
+demo includes synthetic data, and verification proves internal consistency and source identity, not
+economic correctness.
 
 ## 1. Install
 
@@ -11,13 +14,13 @@ From PyPI (recommended):
 python -m venv .venv
 . .venv/bin/activate            # Windows: .venv\Scripts\activate
 python -m pip install --upgrade pip
-pip install "atlas-quant[terminal]==0.3.0b1"
+pip install "atlas-quant[terminal]==0.3.0b2"
 ```
 
 Or install the wheel attached to the release, after verifying `SHA256SUMS`:
 
 ```bash
-pip install "atlas_quant-0.3.0b1-py3-none-any.whl[terminal]"
+pip install "atlas_quant-0.3.0b2-py3-none-any.whl[terminal]"
 ```
 
 From a source checkout:
@@ -31,17 +34,22 @@ make install            # creates .venv and installs .[dev]
 The open-data engine is its own extra (`open-data`: Zstandard, PyArrow and DuckDB). The base
 install has no DuckDB requirement, and the MCP server runs from the base install with no extras.
 
-The wheel bundles the built terminal and the demonstration fixture subset, so `atlas serve` and
-`atlas demo` work without a source tree or a Node toolchain. `atlas doctor` prints what is missing if
-something is absent.
+A source checkout needs Node.js once for the frontend build: run `npm --prefix web ci && npm --prefix web run build`,
+add `--fixtures fixtures` to `atlas demo`, and pass `--web-dist web/dist` to `atlas serve`. The wheel
+bundles the built terminal and the demonstration fixture subset, so `atlas serve` and `atlas demo`
+work without a source tree or a Node toolchain. `atlas doctor` prints what is missing if something
+is absent.
 
 ## 2. Create a database
 
 ```bash
-atlas --db var/atlas.db init        # create and migrate
-atlas --db var/atlas.db doctor      # schema, integrity and foreign keys
-atlas --db var/atlas.db migrate     # backup, migrate and verify (use after an upgrade)
+atlas --db var/demo.db init        # create and migrate
+atlas --db var/demo.db doctor      # schema, integrity and foreign keys
+atlas --db var/demo.db migrate     # backup, migrate and verify (use after an upgrade)
 ```
+
+The quickstart uses `var/demo.db` throughout. `atlas demo` recreates that file by default; pass
+`--keep` to reuse it.
 
 `--db` is a **global** option: it must precede the subcommand. `atlas init --db PATH` exits with
 `unrecognized arguments`, because `init` and `doctor` take no options of their own.
@@ -65,7 +73,7 @@ instead of rebuilding it.
 ## 4. Start the terminal
 
 ```bash
-atlas serve --db-path var/atlas.db --port 8000
+atlas serve --db-path var/demo.db --port 8000
 ```
 
 `serve` (like `demo` and `mcp`) takes `--db-path` as an alternative to the global `--db`. Passing both
@@ -75,8 +83,8 @@ must name an existing Atlas database: it does not create one. Initialize the fil
 (section 2), then serve it:
 
 ```bash
-atlas --db var/atlas.db init
-atlas serve --db-path var/atlas.db
+atlas --db var/demo.db init
+atlas serve --db-path var/demo.db
 ```
 
 A path that does not exist, is not SQLite, or is a SQLite database that Atlas never migrated is
@@ -93,9 +101,9 @@ proxy; Atlas provides no authentication.
 
 ```bash
 export ATLAS_SEC_USER_AGENT='YourApp/1.0 you@example.com'
-atlas --db var/atlas.db sec sync --cik 0000320193
-atlas --db var/atlas.db sec filings --cik 0000320193
-atlas --db var/atlas.db facts --cik 0000320193 --concept revenue --as-of 2026-11-01 --json
+atlas --db var/demo.db sec sync --cik 0000320193
+atlas --db var/demo.db sec filings --cik 0000320193
+atlas --db var/demo.db facts --cik 0000320193 --concept revenue --as-of 2026-11-01 --json
 ```
 
 SEC access requires an identifying user agent and stays within SEC fair-access limits. Point-in-time
@@ -133,9 +141,9 @@ anchor).
 
 | Symptom | Cause and fix |
 |---|---|
-| `no built frontend found` on `atlas serve` | A source install without `web/dist`. Install the release wheel, or run `make web-install && make web-build`. |
+| `no built frontend found` on `atlas serve` | A source install without `web/dist`. Build it with `npm --prefix web ci && npm --prefix web run build`, pass `--web-dist web/dist` to `atlas serve`, or install the release wheel. |
 | `atlas doctor` exits 1 with `attention_required` | Schema behind the release, integrity failure or foreign-key violation. Run `atlas --db <path> migrate`. |
-| `atlas demo` reports missing fixtures | A source install with a deleted `fixtures/` tree, or a wheel built without staged fixtures. Reinstall the release artifact. |
+| `atlas demo` reports missing fixtures | In a source checkout, pass `--fixtures <repo>/fixtures`. For an installed wheel, the fixtures are bundled; if they are missing, reinstall the release artifact. |
 | SEC ingestion refuses or returns 403 | Missing or unhelpful `ATLAS_SEC_USER_AGENT`, or rate limiting. Set an identifying agent and retry later. |
 | Serve refuses to bind an address | Loopback-only policy. Use `--allow-non-loopback` only behind an authenticating proxy. |
 

@@ -2,6 +2,12 @@
   "schema": "atlas.release.gates.v2",
   "release_label": "v0.3.0-beta.1",
   "package_version": "0.3.0b1",
+  "pending_release": {
+    "release_label": "v0.3.0-beta.2",
+    "package_version": "0.3.0b2",
+    "state": "PENDING",
+    "note": "The top-level release_label, package_version, artifacts and hashes in this file are the certified beta.1 publication record and are unchanged. Beta.2 metadata is prepared on a branch only; the beta.2 wheel and sdist are built and certified after correctness PRs #88 and #110 merge and the final candidate commit is fixed. New hashes are recorded here at that point. Nothing in beta.2 has been tagged or published."
+  },
   "phase": "Phase 11.7 — stable institutional infrastructure release",
   "branch": "main",
   "base_commit": "f27baf5fc958f05ace0d963f37068b83fe031a18",

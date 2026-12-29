@@ -4,6 +4,29 @@ All notable changes to Atlas. This project is a research system; entries describ
 research records, not marketing milestones. Versions before 0.2.0 are engineering phases of the
 research programme and are documented under `docs/`.
 
+## [0.3.0b2] — v0.3.0-beta.2 — 2026-12-27 (preparation)
+
+Metadata and release-document preparation for the next experimental beta. **Not built, certified,
+tagged or published yet.** Correctness work on pull requests #88 and #110 lands before the final
+candidate is built and the new artifact hashes are recorded in `docs/RELEASE_GATES.json`.
+
+### Changed
+
+- Version `0.3.0b2` (label `v0.3.0-beta.2`) in the package attribute, web package, citation
+  metadata and version-consistency test.
+- `pyproject.toml` declares `readme = "README.md"` so package metadata carries a long description.
+  Also added beta classifiers, keywords and a Python 3.12 classifier, and pointed the Changelog
+  project URL at `CHANGELOG.md`. No dependency was added.
+- README rewritten for the PyPI long description with absolute links and image URL. It states the
+  experimental-beta limits, synthetic demo data and pending publication status.
+- Release notes, readiness, known limitations, quickstarts, landing page and user-facing version
+  references updated for beta.2. Existing limitations are kept in full.
+
+### Not included
+
+- No new artifact hashes, tag, GitHub release, PyPI upload or workflow dispatch. Historical beta.1
+  hashes in `docs/RELEASE_GATES.json` and `artifacts/release/` are unchanged.
+
 ## [0.3.0b1] — v0.3.0-beta.1 — 2026-11-30
 
 Stable institutional infrastructure from Phases 11 through 11.7, released without the

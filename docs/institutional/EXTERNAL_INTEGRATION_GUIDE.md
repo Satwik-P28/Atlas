@@ -138,7 +138,7 @@ Atlas speaks MCP over stdio, so any MCP-capable client can use it without an ada
 The reference demo performs `initialize` then `tools/list` and receives:
 
 ```
-server: {"name": "atlas", "version": "0.3.0b1"}
+server: {"name": "atlas", "version": "0.3.0b2"}
 tool_count: 17
 ```
 
@@ -179,6 +179,6 @@ reference, not a supported product, and **no external application is claimed to 
 
 - The supported Python surface is `atlas.evidence.kernel` (evidence, as-of queries, provenance,
   history) and `atlas.storage.db`. Everything else is internal and may change between releases.
-- `0.3.0b1` is a beta. The CLI flags used above are covered by tests; anything else is not.
+- `0.3.0b2` is an experimental beta (target release). The CLI flags used above are covered by tests; anything else is not.
 - Issues and pull requests go to the public repository; please include the artifact that shows the
   discrepancy.

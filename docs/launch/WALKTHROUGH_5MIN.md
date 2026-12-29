@@ -11,7 +11,7 @@ scope rules, and segment-sensitive concepts that are consolidated-only.
 
 ## 2. Resolution and binding (1:00–2:00)
 
-In Answer certificates, resolve *gross profit* for 2023. Then open the certificate JSON: `inputs[0]`
+In **Answers**, resolve *gross profit* for 2023. Then open the certificate JSON: `inputs[0]`
 carries `cell_id`, `unit_id`, `table_id`, `document_id`, `accession`, `row_label`, `column_label`,
 `raw`, `value`, `scale`, `currency`, `statement_family`, `entity_scope`. Explain that the value is
 read from the parsed document, not from an XBRL convenience API.

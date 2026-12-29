@@ -8,7 +8,8 @@ records what happens.
 Everything here is in the repository: the fixture in `fixtures/certificate_walkthrough/`, the driver
 in `experiments/phase11_1/certificate_walkthrough.py`, the recorded CLI responses in
 `fixtures/certificate_walkthrough/verify.*.json` and the summary in
-`fixtures/certificate_walkthrough/walkthrough_report.json`.
+`fixtures/certificate_walkthrough/walkthrough_report.json`. The fixtures under
+`fixtures/certificate_walkthrough/` need a source checkout and do not ship in the wheel.
 
 ## The fixture
 

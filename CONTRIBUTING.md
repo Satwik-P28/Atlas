@@ -28,7 +28,7 @@ Activate the environment:
 
 ```bash
 python -m pip install -e ".[dev,terminal]"
-atlas demo --db-path var/demo.db
+atlas demo --db-path var/demo.db --fixtures fixtures
 python -m pytest
 ```
 
@@ -39,7 +39,7 @@ cd web
 npm ci
 npm run build
 cd ..
-atlas serve --db-path var/demo.db
+atlas serve --db-path var/demo.db --web-dist web/dist
 ```
 
 Open http://127.0.0.1:8000. For the full CI dependency set, research tests and browser setup, see the [detailed contributor reference](CONTRIBUTOR_REFERENCE.md).

@@ -34,7 +34,7 @@ be filled in, estimated or illustrated with invented users.
 | # | Task | Expected outcome | What it measures |
 | --- | --- | --- | --- |
 | T1 | Install the wheel and run `atlas demo` | Terminal prints a loopback URL; browser shows the workstation | Installation success, time to first screen |
-| T2 | Answer *gross profit, Atlas Demonstration Industries, 2023*, then build and verify a certificate | Value 21,690 with a citation; verification reports checks passed | Time to first useful result, comprehension of the citation |
+| T2 | Answer *gross profit, Atlas Demonstration Industries, Inc. (synthetic), 2023*, then build and verify a certificate | Value 21,690 with a citation; verification reports checks passed | Time to first useful result, comprehension of the citation |
 | T3 | Ask for the same concept for 1999 | A refusal with a reason, no value | Understanding that refusal is a result |
 | T4 | Export the memo as PDF, then run *Check for new evidence* | PDF downloads; change report says unchanged | Artifact comprehension, reproducibility expectation |
 | T5 | Fetch one real company (`atlas sec sync --cik …`), ingest one filing, repeat T2 for a concept in that filing | A value with citation, or a refusal that names the missing evidence | Real-data task completion, interpretation accuracy |

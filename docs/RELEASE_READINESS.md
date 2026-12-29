@@ -1,61 +1,75 @@
-# Release readiness — v0.3.0-beta.1
+# Release readiness — v0.3.0-beta.2 (target)
 
-Registry decision: **READY FOR EXPERIMENTAL PUBLIC PREVIEW**.
-Publication verdict: **PUBLIC RELEASE PUBLISHED — PRERELEASE, EXPERIMENTAL**.
+**Current status: PENDING.** This branch prepares `v0.3.0-beta.2` / `0.3.0b2` metadata and release
+documents only. The beta.2 wheel and sdist are **not built, certified, tagged or published yet**.
+They are built after correctness PRs #88 and #110 merge and the final candidate commit is fixed.
+
+Registry decision (recorded for the published beta.1 artifacts in
+[RELEASE_GATES.json](RELEASE_GATES.json)): **READY FOR EXPERIMENTAL PUBLIC PREVIEW**.
+Beta.1 publication verdict: **PUBLIC RELEASE PUBLISHED — PRERELEASE, EXPERIMENTAL**.
 
 | Item | Value |
 |---|---|
-| Release | <https://github.com/Satwik-P28/Atlas/releases/tag/v0.3.0-beta.1> |
-| PyPI | <https://pypi.org/project/atlas-quant/0.3.0b1/> (trusted-publishing run `46509249667`) |
-| Landing page | <https://satwik-p28.github.io/Atlas/> |
-| Certification commit | `1dd88f93940147c0ee715263fce5b0d2e0e25aad` (hosted CI `46508809489`, 14/14) |
-| Artifact build commit | `f27baf5fc958f05ace0d963f37068b83fe031a18` (hosted CI `46507214192`, 14/14) |
-| Published `main` | `f54716842aa7d0474bd87f728d63abc19e6056da` (hosted CI `46509494405`, 14/14) |
-| Previous release (preserved) | <https://github.com/Satwik-P28/Atlas/releases/tag/v0.2.0-beta.2> |
+| Target release | `v0.3.0-beta.2` / package `0.3.0b2` — not published |
+| Latest published release | <https://github.com/Satwik-P28/Atlas/releases/tag/v0.3.0-beta.1> |
+| Latest published PyPI | <https://pypi.org/project/atlas-quant/0.3.0b1/> |
+| Landing page | <https://satwik-p28.github.io/Atlas/> (published deploy still names beta.1) |
+| Beta.1 certification commit | `1dd88f93940147c0ee715263fce5b0d2e0e25aad` (hosted CI `46508809489`, 14/14) |
+| Beta.1 artifact build commit | `f27baf5fc958f05ace0d963f37068b83fe031a18` (hosted CI `46507214192`, 14/14) |
+| Beta.1 published `main` | `f54716842aa7d0474bd87f728d63abc19e6056da` (hosted CI `46509494405`, 14/14) |
 
 The machine-readable registry is [RELEASE_GATES.json](RELEASE_GATES.json); this page is its
 human-readable form. No readiness percentage is computed: a passing gate never compensates for a
 blocking one.
 
-This release promotes the stable institutional infrastructure from Phases 11 through 11.3 and the
-Phase 11.6 filing resolver. It deliberately excludes the experimental natural-language financial
-query compiler, compositional query execution, semantic registry, source-anchored receipts, CDG
-integration, model-based query planning and every FinanceBench-derived artefact and accuracy claim.
+## What this beta is
 
-The artifacts are built from the release candidate commit
-`f27baf5fc958f05ace0d963f37068b83fe031a18` (the merged public main). The certification commit that
-follows is metadata only: it changes `docs/` and `artifacts/release/`, neither of which is inside the
-wheel or the sdist. The historical beta.2 records are preserved as
-[RELEASE_GATES_v0.2.0-beta.2.json](RELEASE_GATES_v0.2.0-beta.2.json),
-[RELEASE_READINESS_v0.2.0-beta.2.md](RELEASE_READINESS_v0.2.0-beta.2.md) and
-[RELEASE_NOTES_v0.2.0-beta.2.md](RELEASE_NOTES_v0.2.0-beta.2.md).
+This is an **experimental beta** and a research system, not an investment product. It carries
+forward the stable institutional infrastructure and filing resolver from beta.1. This preparation
+adds the package `readme` metadata, beta classifiers and project URL fix, and updates version
+references and release documents to `0.3.0b2` / `v0.3.0-beta.2`. No runtime dependency was added.
 
-## Gate-by-gate
+What verification does **not** guarantee:
 
-| Gate | State | Evidence |
+- Certificates prove internal arithmetic consistency and source identity, not economic truth or
+  financial accuracy. Development tests are not an independent human financial-QA evaluation.
+- The demo database and market fixtures include **synthetic** data. Synthetic figures are not real
+  company results or market prices.
+- Independent human evaluation, external usability, adoption, a bulk open-data release, the 10M-row
+  columnar benchmark and XBRL US DQC rule execution are **NOT RUN** or **NOT APPLICABLE**.
+- The terminal is unauthenticated and local-only by default.
+
+All existing limitations remain in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md).
+
+## Beta.1 gate record (published; kept unchanged)
+
+The following gates were certified for the published beta.1 artifacts. They are **not** claimed for
+beta.2 until the final candidate is rebuilt and certified.
+
+| Gate | Beta.1 state | Evidence |
 |---|---|---|
-| Financial correctness | **PASS** | Real filing journey (Apple FY2026 10-K, accession 0000320193-26-000026): 45/45 acceptance steps; certificates independently re-verified. Unchanged code path, re-run in the suite and hosted CI. |
-| Historical integrity | **PASS** | Availability precision is reported (unknown/date/exact), modelled bounds are labelled, and cutoffs exclude rather than back-fill. |
-| Security | **PASS** | SQL interpolation inventory complete; bounded resource audit; dependency scan; no secrets in the tree. Public-clone audit found no secret-like path or content. |
-| Packaged installation | **PASS** | `scripts/verify_packaged_install.py` installed the released wheel into a fresh virtualenv with `PYTHONPATH` removed and ran init, doctor, demo, serve `/api/health` and the MCP handshake: all six steps exited 0. Hosted CI ran the packaged wheel on ubuntu, macOS and Windows. |
+| Financial correctness | **PASS** | Real filing journey (Apple FY2026 10-K, accession 0000320193-26-000026): 45/45 acceptance steps; certificates independently re-verified. |
+| Historical integrity | **PASS** | Availability precision is reported (unknown/date/exact), modelled bounds are labelled, cutoffs exclude rather than back-fill. |
+| Security | **PASS** | SQL interpolation inventory complete; bounded resource audit; dependency scan; no secrets in the tree. |
+| Packaged installation | **PASS** | `scripts/verify_packaged_install.py` installed the released beta.1 wheel into a fresh virtualenv with `PYTHONPATH` removed and ran init, doctor, demo, serve `/api/health` and the MCP handshake: all six steps exited 0. |
 | Flagship workflow | **PASS** | Real-filing journey including memo, PDF, structured export and MCP agreement. |
-| Research reproducibility | **PASS** | The DCF reference model and the FEC operators state the same mid-year convention, pinned by `tests/test_dcf_convention.py`. Committed Phase 11 artefacts state their measurement conditions; the unrun 10M benchmark is not reported. |
-| Artifact integrity | **PASS** | Two independent builds of the wheel and sdist from `f27baf5` are byte-identical. The packaged registry is byte-identical to the reviewed registry and verified inside both archives. |
-| Documentation accuracy | **PASS** | Version `0.3.0b1` is consistent everywhere; limitations name the unrun and unpublished work; no benchmark accuracy claim is made. A post-publication audit on 2026-11-30 corrected the CI job count (14, not 15), the MCP tool count in the quickstart, the schema version and wheel names in the verification guide, and the platform matrix; links in the audited documents resolve. |
-| MCP interoperability | **PASS** | 17 tools discovered over stdio from a base install with no extras; protocol `2024-11-05`; a tool call returned structured JSON; read-only by default. |
-| Browser certification | **PASS** | Certification journey passed on Chromium, Firefox and WebKit in hosted CI run `46507214192`. |
-| Performance | **PASS** | Phase 10.4 baselines unchanged; bounded resource audit unchanged. The open-data columnar benchmark reports 100k and 1M rows only. |
-| Data redistribution rights | **PASS** | Clean clone of the public repository (1,294 files): no restricted vendor paths, no secret-like paths or content. Wheel, sdist and sanitized source archive contain no restricted vendor data. |
-| Historical exposure remediation | **PASS** | Public history at `f27baf5` has zero restricted vendor paths reachable and `history_exposed: false`. The development history remains private; nothing was rewritten. |
-| Software licensing | **PASS** | Apache-2.0, `Copyright 2026 Satwik Peddireddi`; LICENSE, NOTICE and THIRD_PARTY_NOTICES ship in the wheel and sdist. |
+| Research reproducibility | **PASS** | The DCF reference model and FEC operators share one mid-year convention, pinned by `tests/test_dcf_convention.py`. |
+| Artifact integrity | **PASS** | Two independent beta.1 builds were byte-identical; the packaged registry is byte-identical to the reviewed registry. |
+| Documentation accuracy | **PASS** for beta.1 | Beta.1 version `0.3.0b1` was consistent. This branch updates the source to beta.2 and records beta.2 documentation as pending. |
+| MCP interoperability | **PASS** | 17 tools over stdio from a base install with no extras. |
+| Browser certification | **PASS** | 21-step journey passed on Chromium, Firefox and WebKit in hosted CI. |
+| Performance | **PASS** | Phase 10.4 baselines unchanged; bounded resource audit unchanged. |
+| Data redistribution rights | **PASS** | Public repository audit found no restricted vendor paths or secret-like content. |
+| Historical exposure remediation | **PASS** | Public history has zero restricted vendor paths reachable. |
+| Software licensing | **PASS** | Apache-2.0; LICENSE, NOTICE and THIRD_PARTY_NOTICES ship in the wheel and sdist. |
 | Third-party notices | **PASS** | Python and bundled npm obligations reproduced in THIRD_PARTY_NOTICES.md and docs/DEPENDENCY_LICENSES.json. |
-| Authorised publication destination | **PASS** | `Satwik-P28/Atlas` public with Pages; `Satwik-P28/Atlas-development` private archive; PyPI trusted publishing for `atlas-quant`. |
+| Authorised publication destination | **PASS** | `Satwik-P28/Atlas` public; PyPI trusted publishing for `atlas-quant`. |
 | Independent human evaluation | **NOT RUN** | No external evaluators; no claim depends on it. |
 | External usability | **NOT RUN** | Package prepared; zero participants; no fabricated results. |
 | Adoption | **NOT RUN** | No adoption measurement exists. |
 | External contributions | **NOT APPLICABLE** | No third-party contributor commits. |
 
-## Artifacts
+## Beta.1 artifacts (published; preserved)
 
 | Artifact | Bytes | SHA-256 |
 |---|---|---|
@@ -64,55 +78,39 @@ wheel or the sdist. The historical beta.2 records are preserved as
 | `atlas-source-HEAD-sanitized.tar.gz` | 34,835,997 | `986cea3bac292d2a70e98722c48dc9b04d316e75dac2a6f42ac7b060f77532d8` |
 | `sbom.cdx.json` | 8,087 | `942bdd7090d59cfe8749b0c31264895b531405326d78415abba4e6aa29f7867a` |
 
-`SHA256SUMS` covers all four checksummed assets and is attached to the release. Hashes are not
-signatures or attestations.
+`SHA256SUMS` covers all four checksummed assets and is attached to the beta.1 release. Hashes are
+not signatures or attestations.
 
-## Post-publication verification (2026-11-30)
+## Pending steps for beta.2
 
-- **PyPI serves the certified bytes.** The files listed by
-  <https://pypi.org/pypi/atlas-quant/0.3.0b1/json> report wheel
-  `d2c9a3bbf71a0cf22557b3e8aa6d856a76751320db191034531bc4aed1bf0ba7` (1,598,747 bytes) and sdist
-  `fba3f73cdbff5d1d05c4191258dfc7727d00f5e42a7253dd03bc838814a88d69` (1,730,093 bytes) — identical to
-  the GitHub release assets and to the table above.
-- **Release assets match the registry.** All five attachments are present, and GitHub's own
-  per-asset digests equal the certified SHA-256 values.
-- **Pages is live.** `https://satwik-p28.github.io/Atlas/` returns HTTP 200 and names
-  `v0.3.0-beta.1`; deploy `46509492165` succeeded at `f547168`.
-- **Main CI is green after publication.** Run `46509494405` at `f547168` passed 14/14 jobs, including
-  the packaged wheel on Ubuntu, macOS and Windows.
-- **Quickstart re-run from PyPI.** `atlas-quant[terminal]==0.3.0b1` installs into a fresh Python
-  3.12 virtualenv; `init` reports schema 17, `doctor` reports `integrity ok`, `demo` exits 0, and
-  `/api/health` reports `release_version 0.3.0b1`.
+1. Merge correctness PRs #88 and #110 (and this metadata PR) into `main`.
+2. Fix the final candidate commit and run hosted CI on it.
+3. Rebuild the wheel, sdist, sanitized source archive and SBOM from that commit.
+4. Verify the packaged wheel install and record the new SHA-256 hashes in
+   `docs/RELEASE_GATES.json` and the release notes.
+5. Create the `v0.3.0-beta.2` GitHub prerelease with assets, then dispatch the trusted-publishing
+   workflow when the owner approves publication.
 
-### PyPI publishing warnings — no remediation required for this release
+## Post-publication verification of beta.1 (2026-11-30)
 
-The upload log records two metadata warnings for each distribution: `long_description` and
-`long_description_content_type` missing (`PASSED with warnings`). `pyproject.toml` declares no
-`readme`, so the PyPI project page shows the one-line summary but no README body. The upload was not
-rejected and the published bytes are the certified ones.
+- PyPI served the certified beta.1 bytes; the wheel and sdist hashes matched the GitHub release
+  assets and the table above.
+- `https://satwik-p28.github.io/Atlas/` returned HTTP 200 and named `v0.3.0-beta.1`.
+- Hosted CI `46509494405` at `f547168` passed 14/14 jobs.
+- Quickstart re-run from PyPI: `atlas-quant[terminal]==0.3.0b1` installed into a fresh Python 3.12
+  virtualenv; `init` reported schema 17, `doctor` reported `integrity ok`, `demo` exited 0, and
+  `/api/health` reported `release_version 0.3.0b1`.
 
-Remediation would mean adding `readme = "README.md"` to `pyproject.toml`, which changes the wheel
-metadata and therefore requires new artifacts. It is deferred to the next release instead of being
-retro-fitted, because re-uploading is impossible for an existing version and rebuilding would break
-the hash identity recorded here. The separate "Node.js 20 is deprecated" build-log warning concerns
-`actions/checkout` on GitHub's runners and has no effect on the package.
+### PyPI metadata warning
 
-## Verification at the candidate
-
-- Hosted CI `46507214192` at `f27baf5`, `46508809489` at `1dd88f9` and `46509494405` at `f547168`:
-  14/14 jobs passed in each, including the packaged wheel on
-  ubuntu-latest, macos-latest and windows-latest, the open-data clean installation, and the
-  Chromium/Firefox/WebKit certification journeys.
-- Open-data validation `46507214048` and acquisition `46507214169` passed at the same commit.
-- Local backend suite: 1,548 passed, 15 skipped, 0 failed. Frontend: 64 tests, typecheck and
-  production build passed.
-- The 15 skips are optional-extra or network gates declared in the suite, not suppressed failures.
+The beta.1 upload logs recorded `long_description` and `long_description_content_type` missing.
+`pyproject.toml` now declares `readme = "README.md"` and the README uses absolute links for PyPI.
+The warning is resolved in the next built wheel; beta.1 artifacts are not rebuilt or re-uploaded.
 
 ## What is deliberately not claimed
 
 - Institutional accuracy, broad market coverage, or independent financial-QA validation.
 - Independent human evaluation, external usability or adoption.
-- XBRL US DQC rule execution (not run) and a 10M-row columnar measurement (not run).
-- A published or restored bulk open-data release.
+- XBRL US DQC rule execution, a 10M-row columnar measurement or a restored bulk open-data release.
 - Byte identity across different interpreters, setuptools or zlib versions.
 - Signing or attestation of the artifacts.

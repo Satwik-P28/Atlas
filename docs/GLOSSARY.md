@@ -260,5 +260,5 @@ flowchart TD
 
 ---
 
-*Last updated to match repository state at v0.3.0-beta.1. Synthetic examples use
+*Last updated to match repository state at v0.3.0-beta.2 (experimental beta, target release). Synthetic examples use
 invented data only; see each cited example for licence and fixture details.*
