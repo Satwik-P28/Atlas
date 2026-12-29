@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   ApiError,
   api,
@@ -48,6 +48,19 @@ export default function Answers() {
   const [refusal, setRefusal] = useState<Refusal | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<'resolve' | 'certificate' | 'verify' | null>(null)
+  const requestSeq = useRef(0)
+  const periodError =
+    period.trim() !== '' && !/^\d{4}$/.test(period.trim()) ? 'Enter a year, e.g. 2023' : null
+
+  function clearResults() {
+    requestSeq.current += 1
+    setResolution(null)
+    setCertificate(null)
+    setVerification(null)
+    setRefusal(null)
+    setError(null)
+    setBusy(null)
+  }
 
   useEffect(() => {
     if (!issuer && companies.data?.items?.length) setIssuer(companies.data.items[0].issuer_id)
@@ -55,7 +68,12 @@ export default function Answers() {
 
   useEffect(() => {
     const fromUrl = params.get('concept')
-    if (fromUrl) setConcept(fromUrl)
+    if (fromUrl) {
+      clearResults()
+      setConcept(fromUrl)
+    }
+    // Only a URL concept change resets a request; clearResults is local to this render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params])
 
   const conceptRecord = useMemo(
@@ -88,56 +106,68 @@ export default function Answers() {
   }
 
   async function resolve() {
-    if (!issuer || !concept || !period.trim()) return
+    if (!issuer || !concept || !period.trim() || periodError) return
+    const seq = ++requestSeq.current
     setBusy('resolve')
     setError(null)
     setRefusal(null)
     setCertificate(null)
     setVerification(null)
+    setResolution(null)
     try {
-      setResolution(await api.resolveAnswer(request()))
+      const payload = await api.resolveAnswer(request())
+      if (seq !== requestSeq.current) return
+      setResolution(payload)
     } catch (err) {
+      if (seq !== requestSeq.current) return
       setResolution(null)
       setRefusal(describe(err))
     } finally {
-      setBusy(null)
+      if (seq === requestSeq.current) setBusy(null)
     }
   }
 
   async function build() {
-    if (!issuer || !concept || !period.trim()) return
+    if (!issuer || !concept || !period.trim() || periodError) return
+    const seq = ++requestSeq.current
     setBusy('certificate')
     setError(null)
     setRefusal(null)
     setVerification(null)
+    setCertificate(null)
     try {
       const payload = await api.answerCertificate({
         ...request(),
         research_question: question.trim() || undefined,
       })
+      if (seq !== requestSeq.current) return
       // The certificate response is not an AnswerResolution: it carries no `question`, and
       // storing it as one blanked the answer block on the next render (it read
       // `resolution.question.issuer_id`). Keep the resolution that produced the certificate.
       setCertificate(payload)
     } catch (err) {
+      if (seq !== requestSeq.current) return
       setCertificate(null)
       setRefusal(describe(err))
     } finally {
-      setBusy(null)
+      if (seq === requestSeq.current) setBusy(null)
     }
   }
 
   async function verify() {
     if (!certificate) return
+    const seq = requestSeq.current
     setBusy('verify')
     setError(null)
     try {
       const payload = await api.verifyCertificate(certificate.certificate)
+      if (seq !== requestSeq.current) return
       setVerification(payload.report)
     } catch (err) {
+      if (seq !== requestSeq.current) return
       setError(err instanceof Error ? err.message : 'Verification failed')
     } finally {
-      setBusy(null)
+      if (seq === requestSeq.current) setBusy(null)
     }
   }
 
@@ -160,6 +190,17 @@ export default function Answers() {
     ...((answer?.limitations as string[] | undefined) ?? []),
     ...((certificate?.certificate.limitations as string[] | undefined) ?? []),
   ]
+  const selectedCompany = companies.data?.items.find((item) => item.issuer_id === issuer)
+  const syntheticIssuer =
+    issuer === 'ISS-CIK0001900003' || /\(synthetic\)/i.test(selectedCompany?.legal_name ?? '')
+  const syntheticDocument =
+    resolution?.evidence?.rights === 'project_authored' ||
+    certificate?.evidence?.rights === 'project_authored'
+  const showSyntheticBanner = Boolean(resolution || certificate) && (syntheticIssuer || syntheticDocument)
+  const sourceHref =
+    evidence && resolution
+      ? `/filings?issuer=${encodeURIComponent(resolution.question.issuer_id)}&unit=${encodeURIComponent(evidence.unit_id)}`
+      : ''
 
   return (
     <div className="page">
@@ -173,11 +214,24 @@ export default function Answers() {
       {companies.error && <ErrorState error={companies.error} onRetry={companies.reload} />}
       {concepts.error && <ErrorState error={concepts.error} onRetry={concepts.reload} />}
 
+      {showSyntheticBanner && (
+        <div className="banner banner-synthetic" role="status" data-testid="synthetic-banner">
+          Synthetic demonstration document. Every figure is invented.
+        </div>
+      )}
+
       <div className="card">
         <div className="inline-form">
           <label className="inline-field">
             Company
-            <select className="field" value={issuer} onChange={(event) => setIssuer(event.target.value)}>
+            <select
+              className="field"
+              value={issuer}
+              onChange={(event) => {
+                clearResults()
+                setIssuer(event.target.value)
+              }}
+            >
               {(companies.data?.items ?? []).map((item) => (
                 <option key={item.issuer_id} value={item.issuer_id}>
                   {item.legal_name}
@@ -187,7 +241,14 @@ export default function Answers() {
           </label>
           <label className="inline-field">
             Concept
-            <select className="field" value={concept} onChange={(event) => setConcept(event.target.value)}>
+            <select
+              className="field"
+              value={concept}
+              onChange={(event) => {
+                clearResults()
+                setConcept(event.target.value)
+              }}
+            >
               {(concepts.data?.items ?? []).map((item) => (
                 <option key={item.key} value={item.key}>
                   {item.aliases[0] ?? item.key}
@@ -200,10 +261,20 @@ export default function Answers() {
             <input
               className="field"
               value={period}
-              onChange={(event) => setPeriod(event.target.value)}
+              onChange={(event) => {
+                clearResults()
+                setPeriod(event.target.value)
+              }}
               placeholder="e.g. 2023"
               inputMode="numeric"
+              aria-invalid={Boolean(periodError)}
+              aria-describedby={periodError ? 'answer-period-error' : undefined}
             />
+            {periodError && (
+              <span id="answer-period-error" className="error-text small" role="alert">
+                {periodError}
+              </span>
+            )}
           </label>
           <label className="inline-field">
             Information cutoff
@@ -211,7 +282,10 @@ export default function Answers() {
               className="field"
               type="date"
               value={cutoff}
-              onChange={(event) => setCutoff(event.target.value)}
+              onChange={(event) => {
+                clearResults()
+                setCutoff(event.target.value)
+              }}
             />
           </label>
           <label className="inline-field">
@@ -219,16 +293,27 @@ export default function Answers() {
             <input
               className="field"
               value={question}
-              onChange={(event) => setQuestion(event.target.value)}
+              onChange={(event) => {
+                clearResults()
+                setQuestion(event.target.value)
+              }}
               placeholder="optional; recorded on the certificate"
             />
           </label>
         </div>
         <div className="toolbar">
-          <button className="button button-primary" onClick={resolve} disabled={busy !== null || !period.trim()}>
+          <button
+            className="button button-primary"
+            onClick={resolve}
+            disabled={busy !== null || !period.trim() || Boolean(periodError)}
+          >
             {busy === 'resolve' ? 'Resolving…' : 'Resolve answer'}
           </button>
-          <button className="button" onClick={build} disabled={busy !== null || !period.trim()}>
+          <button
+            className="button"
+            onClick={build}
+            disabled={busy !== null || !period.trim() || Boolean(periodError)}
+          >
             {busy === 'certificate' ? 'Building…' : 'Build certificate'}
           </button>
           <button className="button" onClick={verify} disabled={!certificate || busy !== null}>
@@ -308,14 +393,16 @@ export default function Answers() {
               <dd>{String(evidence.entity_scope ?? 'unknown')}</dd>
               <dt>Statement</dt>
               <dd>{String(evidence.statement_title ?? evidence.statement_family ?? '—')}</dd>
+              <dt>Document</dt>
+              <dd className="mono"><Link to={sourceHref}>{evidence.document_id}</Link></dd>
               <dt>Accession</dt>
-              <dd className="mono">{evidence.accession}</dd>
+              <dd className="mono"><Link to={sourceHref}>{evidence.accession}</Link></dd>
               <dt>Table / unit</dt>
               <dd className="mono">
                 {evidence.table_id} / {evidence.unit_id}
               </dd>
               <dt>Cell</dt>
-              <dd className="mono">{evidence.cell_id}</dd>
+              <dd className="mono"><Link to={sourceHref}>{evidence.cell_id}</Link></dd>
             </dl>
             <dl className="kv">
               <dt>Row</dt>

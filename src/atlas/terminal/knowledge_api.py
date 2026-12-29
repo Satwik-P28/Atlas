@@ -27,6 +27,7 @@ class SearchRequest(BaseModel):
     forms: list[str] = Field(default_factory=list, max_length=10)
     section: str | None = Field(default=None, max_length=120)
     include_amendments: bool = True
+    support_policy: str = Field(default="balanced", max_length=40)
 
 
 class ClaimRequest(BaseModel):
@@ -88,10 +89,15 @@ def register_knowledge_routes(app: Any, get_db: Callable[..., Any]) -> None:
                 "code": "invalid_policy", "message": "unknown retrieval policy",
                 "context": {"supported": list(POLICIES), "note": POLICY_NOTE},
             })
+        if body.support_policy not in ("balanced", "strict", "coverage"):
+            raise HTTPException(status_code=422, detail={
+                "code": "invalid_support_policy", "message": "unknown support policy",
+                "context": {"supported": ["balanced", "strict", "coverage"]},
+            })
         return _engine(db).search(
             body.query, issuer_id=body.issuer_id, cutoff=body.cutoff, policy=body.policy,
             limit=body.limit, forms=body.forms, section=body.section,
-            include_amendments=body.include_amendments,
+            include_amendments=body.include_amendments, support_policy=body.support_policy,
         )
 
     @app.post("/api/knowledge/claims", tags=["knowledge"])

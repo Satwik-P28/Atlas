@@ -58,6 +58,11 @@ export default function MetricGrid({
           <article className="metric-card" key={metric.key}>
             <div className="metric-label">{metric.label}</div>
             <div className="metric-value mono">{fmtUnit(metric.value, metric.unit)}</div>
+            {(metric.value as number | null) == null && (
+              <div className="small muted" data-testid={`metric-reason-${metric.key}`}>
+                {metric.note ?? 'not computed'}
+              </div>
+            )}
             <div className="metric-foot">
               <span className="muted small">{metric.kind.replace(/_/g, ' ')}</span>
               {(metric.formula || metric.evidence_ids.length > 0) && (
