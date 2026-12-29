@@ -46,6 +46,40 @@ The redistribution class you declare decides whether results derived from that d
 packaged. Choose it honestly: `local_only` for licensed data you may analyse but not redistribute,
 `project_authored` for series you generated.
 
+### How the CSV importer treats problem rows
+
+`atlas.ingestion.market_csv` reads one row at a time. A bad row is skipped and the rows after it are
+still read. Nothing is filled in, interpolated or carried forward.
+
+| Input | What happens |
+|---|---|
+| A session that appears twice in the file, in any accepted date format | first usable row kept, later ones skipped with `duplicate_row_in_source` |
+| Blank open, high, low or close | row skipped with `missing_ohlc` |
+| Price that is not a number (`n/a`, `$100`) | row skipped with `unparsable_number`, which names the field, and `missing_ohlc` |
+| Date that does not exist or is not in an accepted format | row skipped with `unparsable_timestamp` |
+| Thousands separators (`"1,000.50"`) | commas removed, value kept |
+| Blank volume | row kept, volume stored as unknown, not zero |
+
+Accepted dates are `YYYY-MM-DD`, `YYYY/MM/DD`, `MM/DD/YYYY` and ISO 8601 timestamps.
+
+Known limitations:
+
+- **Scale is not checked on import.** Every comma is treated as a thousands separator, so a decimal
+  comma (`"100,50"`) becomes 10050. A row in cents is also stored as written. Neither records an
+  import issue. `atlas bars validate` reports a `suspicious_price_move` when a few rows are out of
+  scale with their neighbours. It cannot see a file where every row is off by the same factor.
+- **A blank date is skipped without an issue.** The row is counted in `rows_skipped` only.
+- **Day-first dates are not recognised as such.** `03/04/2024` is read as March 4.
+- **Nonfinite values are not rejected by the CSV row parser.** It can accept `NaN` and `Infinity` as
+  decimal values and return them in the parsed bars. This does not mean the database ingestion step
+  accepts them. In the separate CLI checks reported in this PR, the later ingestion step failed and
+  no rows from the file were stored. The synthetic fixture tests in this PR do not cover nonfinite
+  values.
+
+[`fixtures/market/synthetic_import_edge_cases.csv`](../fixtures/market/synthetic_import_edge_cases.csv)
+covers these cases except `$100`, day-first dates, `NaN` and `Infinity`, and
+`tests/test_market_csv_edge_cases.py` checks each of its rows.
+
 ## Data health
 
 `atlas doctor` reports database-level health (integrity, schema, counts). Per-source freshness and

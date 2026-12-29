@@ -34,6 +34,12 @@
       "bytes": 408,
       "sha256": "bce0571339a676b09d35439f0af4bb3c15dffdc65e8c7f9d6cf66d0b23366558",
       "synthetic": true
+    },
+    {
+      "path": "fixtures/market/synthetic_import_edge_cases.csv",
+      "bytes": 552,
+      "sha256": "919022ec9f9281330341c87aa4d7699351cdc53410ce5ccbc8a8fa5eece2ae6f",
+      "synthetic": true
     }
   ],
   "rights": {

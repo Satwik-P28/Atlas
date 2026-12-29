@@ -12,6 +12,7 @@ Atlas does not bundle, redistribute or infer rights for third-party market price
 | `synthetic_daily_bars.json` | the same values in a vendor-shaped payload, labelled synthetic | Apache-2.0, project-authored |
 | `synthetic_splits.json` / `synthetic_dividends.json` | generated corporate actions for the adjustment path | Apache-2.0, project-authored |
 | `aapl_split_bars.csv` | eight illustrative bars around a 4:1 split | Apache-2.0, project-authored |
+| `synthetic_import_edge_cases.csv` | 12 hand-written rows that exercise the CSV importer's edge cases | Apache-2.0, project-authored |
 
 `fixtures/market/manifest.json` declares `synthetic: true` and
 `contains_vendor_data: false`; `fixtures/market/synthetic_manifest.json` pins the SHA-256 of
