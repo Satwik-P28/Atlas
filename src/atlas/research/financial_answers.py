@@ -20,6 +20,7 @@ from decimal import Decimal
 from fractions import Fraction
 from typing import Any, Iterable
 
+from atlas.core.temporal import conservative_instant
 from atlas.core.units import (
     UnitKind,
     apply_scale_exponent,
@@ -313,9 +314,13 @@ class FinancialAnswerEngine:
             "SELECT document_id, accession, availability_time, availability_precision, rights, "
             "filed_date, sha256 FROM knowledge_document WHERE issuer_id = ? AND form_type = '10-K' "
             "AND status = 'indexed'", (issuer_id,))
+        cutoff = conservative_instant(cutoff) if cutoff else None
         out: list[Cell] = []
-        for document in documents:
-            if cutoff and document["availability_time"] and document["availability_time"] > cutoff:
+        for stored in documents:
+            document = dict(stored)
+            # A date-only availability is not an instant: it orders as the end of its day.
+            document["availability_time"] = conservative_instant(document["availability_time"])
+            if cutoff and document["availability_time"] > cutoff:
                 continue
             tables = self.db.query(
                 "SELECT table_id, unit_id, section_path, caption, units, footnotes, rows_json, sha256 "
@@ -369,8 +374,10 @@ class FinancialAnswerEngine:
             problems.append("issuer_mismatch")
         if binding.accession != document["accession"]:
             problems.append("accession_mismatch")
-        available = binding.availability_time or document["availability_time"]
-        if not available or available > cutoff:
+        # The later of the two: a binding cannot vouch for its own earlier availability.
+        available = [conservative_instant(value) for value in
+                     (binding.availability_time, document["availability_time"]) if value]
+        if not available or max(available) > conservative_instant(cutoff):
             problems.append("future_evidence")
         table = self.db.query_one(
             "SELECT table_id, document_id, unit_id, section_path, caption, units, "

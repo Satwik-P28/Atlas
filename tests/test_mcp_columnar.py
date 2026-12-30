@@ -94,3 +94,19 @@ def test_columnar_screen_refuses_a_mixed_currency_ranking(tmp_path: Path) -> Non
 def test_the_server_threads_the_root_into_tool_context(tmp_path: Path) -> None:
     server = build_server("unused.db", columnar_root=str(tmp_path))
     assert server.context().columnar_root == str(tmp_path)
+
+
+@pytest.mark.parametrize("as_of, visible", [
+    # The filings are evidenced to 2024-02-01 only, so they become usable at 23:59:59Z.
+    ("2024-02-02T08:00:00+09:00", False),   # 23:00Z on 1 February
+    ("2024-02-01T20:00:00-05:00", True),    # 01:00Z on 2 February
+    ("2024-02-01", False),
+    ("2024-02-02", True),
+])
+def test_columnar_as_of_is_compared_as_an_instant_not_as_text(tmp_path, as_of, visible) -> None:
+    context = ToolContext(db_path="unused.db", columnar_root=str(_build(tmp_path)))
+    payload = TOOLS["query_columnar_evidence"].handler(context, {"cik": "1", "as_of": as_of})
+    assert ("revenue" in payload["concepts"]) is visible
+    screen = TOOLS["screen_columnar"].handler(
+        context, {"concept": "revenue", "fiscal_year": 2023, "currency": "EUR", "as_of": as_of})
+    assert bool(screen["selected"]) is visible

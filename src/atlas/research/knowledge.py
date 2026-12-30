@@ -36,7 +36,7 @@ from html.parser import HTMLParser
 from typing import Any, Iterable
 
 from ..core.errors import ValidationError
-from ..core.temporal import iso, iso_date, utcnow
+from ..core.temporal import conservative_instant, iso, iso_date, utcnow
 from ..storage.db import Database
 from .rights import classify
 
@@ -382,6 +382,12 @@ def _iso_or_none(value: Any) -> str | None:
     return iso(value) if hasattr(value, "tzinfo") else str(value)
 
 
+#: Availability as an instant. Rows written before date-only availability was stored as the end
+#: of its day hold a bare date, which would otherwise sort before every instant on that day.
+_AVAILABLE_AT = ("(CASE WHEN length(d.availability_time) = 10 "
+                 "THEN d.availability_time || 'T23:59:59Z' ELSE d.availability_time END)")
+
+
 class KnowledgeEngine:
     def __init__(self, db: Database) -> None:
         self.db = db
@@ -460,7 +466,7 @@ class KnowledgeEngine:
         else:
             precision = "date"
             availability_model = "sec_filing_date_v1"
-            availability = iso_date(filed_date)
+            availability = conservative_instant(iso_date(filed_date))
             basis = "sec_filing_date"
         now = iso(utcnow())
         document_id = f"DOC-{uuid.uuid4().hex[:16]}"
@@ -608,17 +614,23 @@ class KnowledgeEngine:
             "resolve_original": row["primary_document_url"],
         }
 
-    def list_documents(self, *, issuer_id: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
+    def list_documents(self, *, issuer_id: str | None = None, limit: int = 100,
+                       cutoff: str | None = None,
+                       policy: str = "public_available") -> list[dict[str, Any]]:
         clauses, params = ["status = 'indexed'"], []
         if issuer_id:
             clauses.append("issuer_id = ?")
             params.append(issuer_id)
+        if cutoff:
+            column = _AVAILABLE_AT if policy == "public_available" else "d.ingested_at"
+            clauses.append(f"{column} <= ?")
+            params.append(iso(cutoff))
         params.append(max(1, min(int(limit), 500)))
         rows = self.db.query(
             "SELECT document_id, issuer_id, accession, form_type, is_amendment, amends_accession, "
             "filed_date, acceptance_time, availability_time, availability_precision, period_of_report, "
             "unit_count, table_count, sha256, rights, primary_document_url "
-            f"FROM knowledge_document WHERE {' AND '.join(clauses)} "
+            f"FROM knowledge_document d WHERE {' AND '.join(clauses)} "
             "ORDER BY availability_time DESC, accession LIMIT ?", params,
         )
         return [dict(row) for row in rows]
@@ -668,7 +680,7 @@ class KnowledgeEngine:
             clauses.append("d.issuer_id = ?")
             params.append(issuer_id)
         if cutoff:
-            column = "d.availability_time" if policy == "public_available" else "d.ingested_at"
+            column = _AVAILABLE_AT if policy == "public_available" else "d.ingested_at"
             clauses.append(f"{column} <= ?")
             params.append(cutoff)
         if forms:
@@ -849,7 +861,7 @@ class KnowledgeEngine:
                       policy: str) -> int:
         if not cutoff:
             return 0
-        column = "d.availability_time" if policy == "public_available" else "d.ingested_at"
+        column = _AVAILABLE_AT if policy == "public_available" else "d.ingested_at"
         clauses = [f"{column} > ?", "d.status = 'indexed'"]
         params: list[Any] = [_fts_query(query), cutoff]
         if issuer_id:

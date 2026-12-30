@@ -31,8 +31,8 @@ from enum import Enum
 from .errors import TemporalError, ValidationError
 
 UTC = timezone.utc
-_DT_FMT = "%Y-%m-%dT%H:%M:%SZ"
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_BARE_DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}|\d{8}", re.ASCII)
 _DT_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$")
 
 
@@ -94,7 +94,8 @@ def iso(dt: datetime | date | str) -> str:
         return iso(parse_iso(dt))
     if isinstance(dt, date) and not isinstance(dt, datetime):
         return dt.isoformat()
-    return to_utc(dt).strftime(_DT_FMT)
+    # Not strftime: "%Y" drops leading zeros, and stored instants are compared as text.
+    return to_utc(dt).replace(tzinfo=None).isoformat() + "Z"
 
 
 def iso_date(value: date | datetime | str) -> str:
@@ -116,14 +117,12 @@ def parse_iso(value: str | datetime) -> datetime:
     if not isinstance(value, str) or not value.strip():
         raise TemporalError("empty timestamp", value=value)
     text = value.strip()
-    if _DATE_RE.match(text):
-        return datetime(int(text[0:4]), int(text[5:7]), int(text[8:10]), tzinfo=UTC)
     normalized = text.replace("Z", "+00:00")
     try:
         parsed = datetime.fromisoformat(normalized)
-    except ValueError as exc:
+        return to_utc(parsed)
+    except (ValueError, OverflowError) as exc:
         raise TemporalError("unparseable timestamp", value=value) from exc
-    return to_utc(parsed)
 
 
 def parse_date(value: str | date | datetime) -> date:
@@ -136,6 +135,24 @@ def parse_date(value: str | date | datetime) -> date:
     if _DATE_RE.match(text):
         return date(int(text[0:4]), int(text[5:7]), int(text[8:10]))
     return to_utc(text).date()
+
+
+def conservative_instant(value: str | date | datetime) -> str:
+    """The latest instant a timestamp can mean, in the canonical UTC storage form.
+
+    A value with a time is that exact instant. A bare calendar date carries no time, so it is
+    pinned to the end of that UTC day. The two cases must never be confused: widening an
+    instant to the end of its day admits evidence that was not yet public, and reading a bare
+    date as an instant ("2023-02-10" sorts before every "2023-02-10T…") claims a filing was
+    public before anyone can prove it.
+    """
+    text = value.isoformat() if isinstance(value, date) else str(value).strip()
+    instant = parse_iso(text)
+    # Decide "bare date" from the whole string. ``date.fromisoformat`` ignores a tail, so it reads
+    # "20230210T0" and "2023W06510" as whole days and would widen a timestamp to one.
+    if not _BARE_DATE_RE.fullmatch(text):
+        return iso(instant)
+    return iso(datetime.combine(instant.date(), time(23, 59, 59), tzinfo=UTC))
 
 
 @dataclass(frozen=True, slots=True)

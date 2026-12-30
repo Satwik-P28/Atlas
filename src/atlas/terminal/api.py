@@ -44,6 +44,7 @@ from ..core.errors import (
     MissingDataError,
     NotSupportedError,
     StorageError,
+    TemporalError,
     UnknownEntity,
     ValidationError,
 )
@@ -115,6 +116,7 @@ STATUS_BY_ERROR: tuple[tuple[type[BaseException], int], ...] = (
     (AmbiguousResolution, 409),
     (MissingDataError, 422),
     (ValidationError, 422),
+    (TemporalError, 422),
     (NotSupportedError, 422),
     (StorageError, 409),
     (AtlasError, 500),

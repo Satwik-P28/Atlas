@@ -36,6 +36,7 @@ from zoneinfo import ZoneInfo
 
 from ..core.temporal import (
     availability_from_date,
+    conservative_instant,
     iso,
     iso_date,
     parse_date,
@@ -119,10 +120,14 @@ def filing_availability(row: Mapping[str, Any]) -> tuple[str | None, str, str]:
 
 
 def cutoff_instant(cutoff: str | None) -> str | None:
-    """The as-of instant for a date cutoff: end of that UTC day, per kernel policy."""
+    """The as-of instant of a request: the exact instant given, or the end of a bare date.
+
+    A caller who names a time is asking what was public at that time, so the instant is kept.
+    Only a date with no time is widened, to the end of that UTC day.
+    """
     if not cutoff:
         return None
-    return availability_from_date(cutoff, "request.information_cutoff_end_of_day_utc").iso
+    return conservative_instant(cutoff)
 
 
 def source_locator(
@@ -547,7 +552,7 @@ def resolve_document(
         payload["status"] = DOC_UNKNOWN_AVAILABILITY
         payload["passage_status"] = "availability_unknown"
         return payload
-    if mode_historical and cutoff and str(stored["availability_time"]) > cutoff:
+    if mode_historical and cutoff and conservative_instant(stored["availability_time"]) > cutoff:
         payload["status"] = DOC_NOT_AT_CUTOFF
         payload["passage_status"] = "not_available_at_cutoff"
         payload["reason"] = (

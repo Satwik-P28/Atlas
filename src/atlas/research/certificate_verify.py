@@ -50,6 +50,7 @@ from typing import Any, Mapping
 from urllib.parse import urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from ..core.temporal import conservative_instant
 from ..core.units import (
     is_canonical_scale_exponent,
     scale_exponents_in_text,
@@ -339,7 +340,8 @@ def build_source_manifest(db: Any, bindings: list[Any], *,
             "currency": source_cell.currency,
             "concept": binding.concept,
             "statement_family": source_cell.statement_family,
-            "availability_time": binding.availability_time or document["availability_time"],
+            # From the stored filing, in the same normal form the resolver gives a binding.
+            "availability_time": conservative_instant(document["availability_time"]),
         }
         if markers:
             cell_record.update({

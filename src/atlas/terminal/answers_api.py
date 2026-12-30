@@ -17,6 +17,7 @@ from typing import Any, Callable, Literal
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field
 
+from ..core.errors import TemporalError
 from ..core.temporal import iso, utcnow
 from ..research.certificate import SCHEMA as CERTIFICATE_SCHEMA
 from ..research.certificate import build_certificate
@@ -84,9 +85,15 @@ class VerifyRequest(BaseModel):
 def _cutoff(value: str | None) -> str:
     if not value:
         return iso(utcnow())
-    resolved = cutoff_instant(value)
-    if resolved is None:  # pragma: no cover - cutoff_instant always resolves a date
-        raise HTTPException(status_code=422, detail={"code": "invalid_cutoff", "message": value})
+    try:
+        resolved = cutoff_instant(value)
+    except TemporalError as exc:
+        raise HTTPException(status_code=422, detail={
+            "code": "invalid_cutoff",
+            "message": "as_of must be a calendar date or an ISO 8601 timestamp",
+            "context": {"as_of": value},
+        }) from exc
+    assert resolved is not None  # a non-empty value always resolves or raises
     return resolved
 
 
