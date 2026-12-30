@@ -121,7 +121,8 @@ def test_pdf_carries_the_disclosures_and_the_availability_warning():
 def test_pdf_export_hash_is_checked_over_the_bytes():
     content = render_pdf(_memo())
     export = {"content": content,
-              "manifest": {"content_hash": hashlib.sha256(content).hexdigest()}}
+              "manifest": {"content_hash": hashlib.sha256(content).hexdigest(),
+                           "memo_content_hash": "a" * 64}}
     assert verify_export(export)["content_hash_matches"] is True
     export["content"] = content + b"tampered"
     assert verify_export(export)["content_hash_matches"] is False
