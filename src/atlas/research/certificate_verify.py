@@ -50,7 +50,8 @@ from typing import Any, Mapping
 from urllib.parse import urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from ..core.temporal import conservative_instant
+from ..core.temporal import valid_offset
+from .knowledge import document_bound
 from ..core.units import (
     is_canonical_scale_exponent,
     scale_exponents_in_text,
@@ -277,7 +278,7 @@ def build_source_manifest(db: Any, bindings: list[Any], *,
     for binding in bindings:
         document = db.query_one(
             "SELECT document_id, accession, sha256, form_type, primary_document_url, "
-            "availability_time, availability_precision, rights, issuer_id "
+            "availability_time, availability_precision, rights, issuer_id, acceptance_time, availability_basis "
             "FROM knowledge_document WHERE document_id = ?", (binding.document_id,))
         if document is None:
             raise VerificationError(f"unknown document for binding {binding.document_id}")
@@ -341,7 +342,8 @@ def build_source_manifest(db: Any, bindings: list[Any], *,
             "concept": binding.concept,
             "statement_family": source_cell.statement_family,
             # From the stored filing, in the same normal form the resolver gives a binding.
-            "availability_time": conservative_instant(document["availability_time"]),
+            "availability_time": document_bound(
+                document["availability_time"], document["acceptance_time"], document["availability_basis"]),
         }
         if markers:
             cell_record.update({
@@ -456,6 +458,8 @@ def _instant(value: Any) -> datetime | None:
     if not isinstance(value, str) or not value.strip():
         return None
     try:
+        if not valid_offset(value) or re.search(r"[.,]\d{6}\d*[1-9]", value):
+            return None
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
         if parsed.tzinfo is None or parsed.utcoffset() is None:
             return None

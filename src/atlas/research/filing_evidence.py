@@ -36,6 +36,7 @@ from zoneinfo import ZoneInfo
 
 from ..core.temporal import (
     availability_from_date,
+    availability_bound,
     conservative_instant,
     iso,
     iso_date,
@@ -43,7 +44,7 @@ from ..core.temporal import (
     parse_iso,
 )
 from ..storage.db import Database
-from .knowledge import absolute_document_url
+from .knowledge import absolute_document_url, document_bound
 
 #: Redistribution classes whose document text may travel in an exported artefact.
 REDISTRIBUTABLE = frozenset({"public_domain", "project_authored", "permitted"})
@@ -111,7 +112,12 @@ def filing_availability(row: Mapping[str, Any]) -> tuple[str | None, str, str]:
     """
     acceptance = row["acceptance_datetime"] if "acceptance_datetime" in row.keys() else None
     if acceptance:
-        return iso(parse_iso(acceptance)), "exact", "sec_submissions.acceptance_datetime"
+        bound = availability_bound(acceptance)
+        if bound is None:
+            return None, "unknown", "sec_submissions:invalid_acceptance"
+        precision = "date" if re.fullmatch(r"\d{8}|\d{4}-\d{2}-\d{2}|\d{4}-?W\d{2}(?:-?\d)?",
+                                            acceptance) else "exact"
+        return bound, precision, "sec_submissions.acceptance_datetime"
     filed = row["filed_date"] if "filed_date" in row.keys() else None
     if filed:
         conservative = availability_from_date(filed, "sec_submissions.filed_date_end_of_day_utc")
@@ -548,11 +554,13 @@ def resolve_document(
             "publication lag, so the document is citable as evidence that was public by "
             "that bound and never as an exact release timestamp"
         )
-    if precision == "unknown" and not modelled_bound:
+    bound = document_bound(stored["availability_time"], stored["acceptance_time"], basis)
+    payload["availability_time"] = bound
+    if not bound or (precision == "unknown" and not modelled_bound):
         payload["status"] = DOC_UNKNOWN_AVAILABILITY
         payload["passage_status"] = "availability_unknown"
         return payload
-    if mode_historical and cutoff and conservative_instant(stored["availability_time"]) > cutoff:
+    if mode_historical and cutoff and bound > cutoff:
         payload["status"] = DOC_NOT_AT_CUTOFF
         payload["passage_status"] = "not_available_at_cutoff"
         payload["reason"] = (

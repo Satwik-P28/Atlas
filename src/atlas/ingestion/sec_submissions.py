@@ -18,7 +18,7 @@ from typing import Any, Mapping, Sequence
 
 from ..core.errors import ParseError
 from ..core.ids import filing_id as make_filing_id
-from ..core.temporal import iso, iso_date, parse_iso, utcnow
+from ..core.temporal import availability_bound, iso_date
 from ..core.ids import normalize_cik
 from ..storage.db import Database
 
@@ -83,7 +83,9 @@ def filing_from_record(
     acceptance = record.get("acceptanceDateTime") or record.get("acceptance_datetime")
     if acceptance:
         try:
-            acceptance_iso = iso(parse_iso(str(acceptance)))
+            acceptance_iso = availability_bound(str(acceptance))
+            if not acceptance_iso:
+                raise ValueError("invalid SEC acceptance timestamp")
         except Exception:  # noqa: BLE001 - missing precision is reported, not invented
             if issues is not None:
                 issues.append(

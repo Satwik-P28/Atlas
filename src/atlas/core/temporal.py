@@ -32,7 +32,7 @@ from .errors import TemporalError, ValidationError
 
 UTC = timezone.utc
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-_BARE_DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}|\d{8}", re.ASCII)
+_BARE_DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}|\d{8}|\d{4}(?:-W\d{2}(?:-\d)?|W\d{2}\d?)", re.ASCII)
 _DT_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$")
 
 
@@ -110,6 +110,14 @@ def iso_date(value: date | datetime | str) -> str:
     return to_utc(text).date().isoformat()
 
 
+def valid_offset(text: str) -> bool:
+    """Reject offsets that fromisoformat normalizes or silently truncates."""
+    # A calendar date's final minus occurs before the time component.
+    tail = text[10:] if text[4:5] == "-" else text[8:]
+    return not re.search(r"[+-]", tail) or bool(re.fullmatch(
+        r"[^+-]*[+-](?:[01]\d|2[0-3])(?::?[0-5]\d)?", tail, re.ASCII))
+
+
 def parse_iso(value: str | datetime) -> datetime:
     """Parse a stored timestamp into an aware UTC datetime."""
     if isinstance(value, datetime):
@@ -117,6 +125,8 @@ def parse_iso(value: str | datetime) -> datetime:
     if not isinstance(value, str) or not value.strip():
         raise TemporalError("empty timestamp", value=value)
     text = value.strip()
+    if not valid_offset(text):
+        raise TemporalError("unsupported UTC offset", value=value)
     normalized = text.replace("Z", "+00:00")
     try:
         parsed = datetime.fromisoformat(normalized)
@@ -153,6 +163,30 @@ def conservative_instant(value: str | date | datetime) -> str:
     if not _BARE_DATE_RE.fullmatch(text):
         return iso(instant)
     return iso(datetime.combine(instant.date(), time(23, 59, 59), tzinfo=UTC))
+
+
+def availability_bound(value: str | None) -> str | None:
+    """Round evidence up to storage precision. An unknown bound is ineligible."""
+    if not value or not value.strip():
+        return None
+    text = value.strip()
+    try:
+        if _BARE_DATE_RE.fullmatch(text):
+            return conservative_instant(text)
+        match = re.fullmatch(
+            r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:[.,](\d+))?)?"
+            r"(?:Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?", text, re.ASCII,
+        )
+        if not match:
+            return None
+        instant = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        # fromisoformat truncates after six digits. Retain the direction of
+        # rounding even when only a discarded decimal place is nonzero.
+        if match[1] and match[1].strip("0"):
+            instant = instant.replace(microsecond=0) + timedelta(seconds=1)
+        return iso(instant)
+    except (ValueError, OverflowError, TemporalError):
+        return None
 
 
 @dataclass(frozen=True, slots=True)
