@@ -13,6 +13,7 @@ const pct = (value: unknown) =>
   typeof value === 'number' ? `${(value * 100).toFixed(2)}%` : '—'
 
 const FIELD_HELP: Record<string, string> = {
+  revenue: 'Base revenue for the forecast.',
   revenue_growth: 'Per-year revenue growth. Each value is an explicit assumption.',
   operating_margin: 'EBIT margin applied to forecast revenue.',
   tax_rate: 'Cash tax rate applied to EBIT.',
@@ -26,19 +27,26 @@ const FIELD_HELP: Record<string, string> = {
   shares: 'Share count used for per-share value.',
 }
 
+type Fields = Record<string, number | ''>
+
+function observed(value: unknown): number | '' {
+  if (typeof value !== 'number' && !(typeof value === 'string' && value.trim())) return ''
+  return Number.isFinite(Number(value)) ? Number(value) : ''
+}
+
 function numberFields(defaults: Record<string, any>) {
   return {
-    revenue: Number(defaults.revenue ?? 0),
-    operating_margin: Number(defaults.operating_margin ?? 0.18),
-    tax_rate: Number(defaults.tax_rate ?? 0.21),
-    da_pct_revenue: Number(defaults.da_pct_revenue ?? 0.04),
-    capex_pct_revenue: Number(defaults.capex_pct_revenue ?? 0.05),
-    nwc_pct_revenue: Number(defaults.nwc_pct_revenue ?? 0.02),
-    wacc: Number(defaults.wacc ?? 0.09),
-    terminal_growth: Number(defaults.terminal_growth ?? 0.025),
-    cash: Number(defaults.cash ?? 0),
-    debt: Number(defaults.debt ?? 0),
-    shares: Number(defaults.shares ?? 0),
+    revenue: observed(defaults.revenue),
+    operating_margin: observed(defaults.operating_margin),
+    tax_rate: observed(defaults.tax_rate),
+    da_pct_revenue: observed(defaults.da_pct_revenue),
+    capex_pct_revenue: observed(defaults.capex_pct_revenue),
+    nwc_pct_revenue: observed(defaults.nwc_pct_revenue),
+    wacc: observed(defaults.wacc),
+    terminal_growth: observed(defaults.terminal_growth),
+    cash: observed(defaults.cash),
+    debt: observed(defaults.debt),
+    shares: observed(defaults.shares),
   }
 }
 
@@ -49,8 +57,8 @@ export default function Studio() {
   const [asOfDate, setAsOfDate] = useState('')
   const [asOfMode, setAsOfMode] = useState<'public_available' | 'atlas_ingested'>('public_available')
   const [defaults, setDefaults] = useState<Record<string, any> | null>(null)
-  const [assumptions, setAssumptions] = useState<Record<string, number>>({})
-  const [growth, setGrowth] = useState('5, 5, 5, 4, 4')
+  const [assumptions, setAssumptions] = useState<Fields>(() => numberFields({}))
+  const [growth, setGrowth] = useState('')
   const [dcf, setDcf] = useState<Record<string, any> | null>(null)
   const [scenarios, setScenarios] = useState<Record<string, any> | null>(null)
   const [sensitivity, setSensitivity] = useState<Record<string, any> | null>(null)
@@ -77,7 +85,12 @@ export default function Studio() {
   const [newOperator, setNewOperator] = useState('mul')
   const [drag, setDrag] = useState<{ id: string; dx: number; dy: number } | null>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
-  const restoreRef = useRef<Record<string, any> | null>(null)
+  const restoreRef = useRef<{
+    issuer: string
+    date: string
+    mode: string
+    values: Record<string, any>
+  } | null>(null)
   const asOf = asOfDate ? `${asOfDate}T23:59:59Z` : null
 
   useEffect(() => {
@@ -94,42 +107,74 @@ export default function Studio() {
     refreshSaved()
   }, [])
 
+  const clearResults = () => {
+    setDcf(null)
+    setScenarios(null)
+    setSensitivity(null)
+    setReverse(null)
+    setNotice(null)
+  }
+
   const applyAssumptions = (values: Record<string, any>) => {
+    clearResults()
+    setReverseTarget('')
     setAssumptions(numberFields(values))
-    const rates = values.revenue_growth as number[] | undefined
-    if (rates?.length) setGrowth(rates.map((value) => (value * 100).toFixed(2)).join(', '))
+    const rates = values.revenue_growth
+    setGrowth(Array.isArray(rates) ? rates.map((value) => {
+      const rate = observed(value)
+      return rate === '' ? '' : (rate * 100).toFixed(2)
+    }).join(', ') : '')
   }
 
   useEffect(() => {
     if (!issuer) return
+    let active = true
+    const pending = restoreRef.current
+    const restoring = pending && pending.issuer === issuer && pending.date === asOfDate && pending.mode === asOfMode
+    if (pending && !restoring) {
+      restoreRef.current = null
+      setOpened(null)
+    }
+    setDefaults(null)
+    setReverseTarget('')
+    setGrowth('')
+    setAssumptions(numberFields({}))
+    clearResults()
     setBusy(true)
     api.valuationDefaults(issuer, asOf, asOfMode)
       .then((payload) => {
+        if (!active) return
         setDefaults(payload.defaults)
-        const restored = restoreRef.current
-        applyAssumptions(restored ?? payload.defaults)
+        applyAssumptions(restoring ? pending.values : payload.defaults)
         restoreRef.current = null
         setError(null)
       })
-      .catch((err: Error) => setError(err.message))
-      .finally(() => setBusy(false))
+      .catch((err: Error) => { if (active) setError(err.message) })
+      .finally(() => { if (active) setBusy(false) })
+    return () => { active = false }
   }, [issuer, asOf, asOfMode])
 
   const refreshSaved = () => {
     api.researchObjects().then((payload) => setSaved(payload.items)).catch(() => undefined)
   }
 
+  const missing = Object.keys(assumptions).filter((key) =>
+    assumptions[key] === '' || !Number.isFinite(assumptions[key]))
+  const invalidShares = assumptions.shares !== '' && assumptions.shares <= 0
+  const growthRates = growth.split(',').map((text) => observed(text))
+  const invalidGrowth = growthRates.some((rate) => rate === '')
+  const blocked = !defaults || missing.length > 0 || invalidShares || invalidGrowth
   const payload = (): Record<string, unknown> => {
-    const horizon = growth.split(',').map((value) => Number(value.trim()) / 100).filter((value) => Number.isFinite(value))
+    if (blocked) throw new Error('Complete the required valuation inputs first.')
+    const horizon = growthRates.map((rate) => Number(rate) / 100)
     return {
       issuer,
       as_of: asOf ?? undefined,
       mode: asOfMode,
       assumptions: {
         ...assumptions,
-        revenue: assumptions.revenue || defaults?.revenue,
-        revenue_growth: horizon.length ? horizon : [0.05],
-        horizon: horizon.length || 5,
+        revenue_growth: horizon,
+        horizon: horizon.length,
       },
     }
   }
@@ -308,7 +353,7 @@ export default function Studio() {
     const targetDate = typeof savedAsOf === 'string' ? savedAsOf.slice(0, 10) : ''
     const needsEvidenceRefresh = targetIssuer !== issuer || targetDate !== asOfDate
     if (needsEvidenceRefresh) {
-      restoreRef.current = storedAssumptions
+      restoreRef.current = { issuer: targetIssuer, date: targetDate, mode: asOfMode, values: storedAssumptions }
       setBusy(true)
       if (targetIssuer) setIssuer(targetIssuer)
       setAsOfDate(targetDate)
@@ -383,21 +428,21 @@ export default function Studio() {
 
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 20, flexWrap: 'wrap' }}>
         <label className="small muted" htmlFor="studio-issuer">Company</label>
-        <select id="studio-issuer" value={issuer} onChange={(event) => { if (event.target.value !== issuer) setBusy(true); setIssuer(event.target.value) }}
+        <select id="studio-issuer" disabled={busy} value={issuer} onChange={(event) => { if (event.target.value !== issuer) setBusy(true); setIssuer(event.target.value) }}
           style={{ minWidth: 240, padding: 8, background: 'var(--bg-input)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: 6 }}>
           {companies.map((company) => (
             <option key={company.issuer_id} value={company.issuer_id}>{company.legal_name}</option>
           ))}
         </select>
         <label className="small muted" htmlFor="studio-as-of">Information cutoff</label>
-        <input id="studio-as-of" aria-label="Information cutoff" type="date" value={asOfDate}
+        <input id="studio-as-of" disabled={busy} aria-label="Information cutoff" type="date" value={asOfDate}
           onChange={(event) => {
             if (event.target.value !== asOfDate) setBusy(true)
             setAsOfDate(event.target.value)
             setComparison(null)
           }}
           style={{ padding: 8, background: 'var(--bg-input)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: 6 }} />
-        <select aria-label="As-of mode" value={asOfMode}
+        <select aria-label="As-of mode" disabled={busy} value={asOfMode}
           onChange={(event) => {
             if (event.target.value !== asOfMode) setBusy(true)
             setAsOfMode(event.target.value as 'public_available' | 'atlas_ingested')
@@ -406,7 +451,7 @@ export default function Studio() {
           <option value="public_available">Public available</option>
           <option value="atlas_ingested">Atlas ingested</option>
         </select>
-        {asOfDate && <button onClick={() => { setBusy(true); setAsOfDate('') }} style={tinyStyle}>Use current</button>}
+        {asOfDate && <button disabled={busy} onClick={() => { setBusy(true); setAsOfDate('') }} style={tinyStyle}>Use current</button>}
         <span className="small muted">{asOf ? `reconstructing at ${asOf.slice(0, 10)}` : 'current evidence cutoff'}</span>
         {busy && <span className="small muted">compiling…</span>}
       </div>
@@ -417,31 +462,44 @@ export default function Studio() {
         <div className="studio-split" style={{ display: 'grid', gridTemplateColumns: 'minmax(300px, 380px) 1fr', gap: 18, marginTop: 20 }}>
           <section style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 8, padding: 16 }}>
             <h3>Assumptions</h3>
-            <p className="small muted" style={{ marginTop: 4 }}>Observed inputs are evidence-linked; the rest are explicitly labelled assumptions.</p>
+            <p className="small muted" style={{ marginTop: 4 }}>Blank inputs have no default. Values you enter are assumptions.</p>
             <label className="small muted" style={{ display: 'block', marginTop: 14 }}>Revenue growth % by year</label>
-            <input value={growth} onChange={(event) => setGrowth(event.target.value)} style={inputStyle} />
+            <input aria-label="Revenue growth % by year" aria-invalid={invalidGrowth} value={growth} disabled={busy} onChange={(event) => { clearResults(); setGrowth(event.target.value) }} style={inputStyle} />
             {fieldEntries.map(([key, value]) => (
               <div key={key} style={{ marginTop: 10 }}>
                 <label className="small muted" style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <span>{key.replaceAll('_', ' ')}</span>
                   <span className="mono">{value}</span>
                 </label>
-                <input type="number" step="0.001" value={value}
-                  onChange={(event) => setAssumptions((current) => ({ ...current, [key]: Number(event.target.value) }))}
+                <input type="number" step="any" value={value} disabled={busy || !defaults}
+                  aria-label={key.replaceAll('_', ' ')} aria-invalid={missing.includes(key) || (key === 'shares' && invalidShares)}
+                  onChange={(event) => {
+                    const next = observed(event.currentTarget.value)
+                    clearResults()
+                    setAssumptions((current) => ({ ...current, [key]: next }))
+                  }}
                   style={inputStyle} />
                 <div className="small muted" style={{ fontSize: 11 }}>{FIELD_HELP[key]}</div>
               </div>
             ))}
+            {blocked && !busy && (
+              <p role="status" className="small" style={{ marginTop: 12 }}>
+                {!defaults ? 'Load company evidence to start a valuation.'
+                  : missing.length ? `Enter missing inputs: ${missing.map(key => key.replaceAll('_', ' ')).join(', ')}. Use zero only if intended.`
+                  : invalidGrowth ? 'Enter a growth rate for each year, separated by commas.'
+                  : 'Enter a positive share count.'}
+              </p>
+            )}
             <div style={{ display: 'flex', gap: 8, marginTop: 16, flexWrap: 'wrap' }}>
-              <button onClick={runDcf} disabled={busy} style={buttonStyle}>Run DCF</button>
-              <button onClick={runAnalysis} disabled={busy} style={secondaryStyle}>Scenarios + sensitivity</button>
+              <button onClick={runDcf} disabled={busy || blocked} style={buttonStyle}>Run DCF</button>
+              <button onClick={runAnalysis} disabled={busy || blocked} style={secondaryStyle}>Scenarios + sensitivity</button>
             </div>
             <div style={{ marginTop: 18, borderTop: '1px solid var(--border)', paddingTop: 14 }}>
               <h4>Reverse DCF</h4>
               <p className="small muted">Observed price, then solve implied perpetual growth.</p>
               <input value={reverseTarget} onChange={(event) => setReverseTarget(event.target.value)}
                 placeholder={defaults?.price ? `Observed ${defaults.price}` : 'Observed price'} style={inputStyle} />
-              <button onClick={runReverse} disabled={busy} style={secondaryStyle}>Solve implied growth</button>
+              <button onClick={runReverse} disabled={busy || blocked} style={secondaryStyle}>Solve implied growth</button>
               {reverse && (
                 <pre className="mono small" style={preStyle}>{JSON.stringify(reverse, null, 2)}</pre>
               )}
@@ -562,7 +620,7 @@ export default function Studio() {
                   <div className="small">{item.name} <span className="muted">v{item.version}</span></div>
                   <div className="small muted mono" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.object_id}</div>
                   <div style={{ display: 'flex', gap: 6, marginTop: 5, flexWrap: 'wrap' }}>
-                    <button onClick={() => openObject(item.object_id)} className="small" style={tinyStyle}>Open</button>
+                    <button onClick={() => openObject(item.object_id)} disabled={busy} className="small" style={tinyStyle}>Open</button>
                     <button onClick={() => fork(item.object_id)} className="small" style={tinyStyle}>Fork</button>
                     <button onClick={() => exportObject(item.object_id)} className="small" style={tinyStyle}>Export</button>
                   </div>

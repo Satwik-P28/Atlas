@@ -555,9 +555,15 @@ def test_valuation_defaults_and_dcf(terminal):
     # ATL-WO-1: the shared fixture has no supported total debt, so the DCF requires an
     # explicit caller debt assumption instead of using a zero default.
     assert payload["defaults"].get("debt") is None
+    assert payload["defaults"]["cash"] is None
+    incomplete = client.post(
+        "/api/valuation/dcf", json={"issuer": issuer, "assumptions": {"debt": 0.0}},
+    )
+    assert incomplete.status_code == 422
+    assert "cash" in incomplete.json()["error"]["message"]
     response = client.post(
         "/api/valuation/dcf",
-        json={"issuer": issuer, "assumptions": {"revenue_growth": [0.05] * 5, "debt": 0.0}},
+        json={"issuer": issuer, "assumptions": {"revenue_growth": [0.05] * 5, "debt": 0.0, "cash": 0.0}},
     )
     assert response.status_code == 200, response.text
     result = response.json()
@@ -569,7 +575,7 @@ def test_valuation_defaults_and_dcf(terminal):
 
     sensitivity = client.post(
         "/api/valuation/sensitivity",
-        json={"issuer": issuer, "assumptions": {"debt": 0.0}},
+        json={"issuer": issuer, "assumptions": {"debt": 0.0, "cash": 0.0}},
     )
     assert sensitivity.status_code == 200, sensitivity.text
     assert len(sensitivity.json()["matrix"]) == 5
