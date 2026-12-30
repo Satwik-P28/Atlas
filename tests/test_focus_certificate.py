@@ -78,8 +78,9 @@ def _database(html: bytes = HTML_BYTES, accession: str = ACCESSION) -> Database:
 
 
 @pytest.fixture()
-def fixture() -> dict:
-    db = _database()
+def fixture(request) -> dict:
+    html = getattr(request, "param", HTML_BYTES)
+    db = _database(html)
     knowledge = KnowledgeEngine(db)
     answers = FinancialAnswerEngine(knowledge)
     resolver = ConceptResolver(knowledge)
@@ -101,7 +102,7 @@ def fixture() -> dict:
         issuer_identity={"cik": "0000000031", "issuer_name": ISSUER_NAME},
     )
     manifest = build_source_manifest(db, [binding], generated_at="2024-01-01T00:00:00Z")
-    evidence = TrustedEvidence(manifest=manifest, snapshots={ACCESSION: HTML_BYTES})
+    evidence = TrustedEvidence(manifest=manifest, snapshots={ACCESSION: html})
     return {"db": db, "binding": binding, "certificate": certificate, "evidence": evidence,
             "answer": answer, "manifest": manifest}
 
@@ -764,9 +765,21 @@ def test_engine_and_verifier_both_refuse_mixed_scales(mixed_scale_fixture):
         assert packet["reason"] == "unit_mismatch", packet
 
 
-def test_interim_header_cannot_confirm_annual_period():
+@pytest.mark.parametrize("label", [
+    "Six months ended June 30, 2022",
+    "13 and 52 Weeks Ended December 31, 2022",
+    "From July 1, 2022 through December 31, 2022",
+])
+def test_interim_header_cannot_confirm_annual_period(label):
     from atlas.research.certificate_verify import period_assignment
 
-    status = period_assignment([{"column_label": "Six months ended June 30, 2022",
+    status = period_assignment([{"column_label": label,
                                  "period": "2022"}])
     assert status["period_assignment"] == "unresolved"
+
+@pytest.mark.parametrize("fixture", [HTML_BYTES.replace(
+    b"<tr><td>Net sales", b"<tr><td>Quarterly incentive compensation</td><td>10</td><td>9</td></tr>"
+    b"<tr><td>Net sales")], indirect=True)
+def test_body_label_does_not_reclassify_annual_header(fixture):
+    report = verify_payload(fixture["certificate"], evidence=fixture["evidence"])
+    assert report["level"] == VerificationLevel.SOURCE_VERIFIED.value, report["reasons"]

@@ -60,6 +60,10 @@ from .table_cells import (
     assess_footnotes,
     cell_footnote_markers,
     extract_cells,
+    has_interim_header,
+    interim_subheading,
+    is_duration_heading,
+    period_header_rows,
     parse_number,
     printed_column_header,
     printed_period_context,
@@ -432,7 +436,9 @@ def period_assignment(bindings: list[Mapping[str, Any]]) -> dict[str, Any]:
     for index, binding in enumerate(bindings):
         header = _period_in_label(binding.get("column_label"))
         period = str(binding.get("period") or "")
-        if header is None:
+        if has_interim_header(str(binding.get("column_label") or "")):
+            state = "conflict"
+        elif header is None:
             state = "not_determined"
         elif header == period:
             state = "header_confirmed"
@@ -1238,6 +1244,21 @@ def verify_payload(payload: Mapping[str, Any], *, evidence: TrustedEvidence | No
                           _normalise(source_currency) == _normalise(binding.get("currency")),
                           f"snapshot gives currency {source_currency!r}, certificate claims "
                           f"{binding.get('currency')!r}"):
+            return report.as_dict()
+        # Recheck the original header bands, including duration-only rows that
+        # disappeared when a flattened table was aligned to year slots.
+        context = str(units[table_index].get("caption") or "")
+        for previous in reversed(units[:table_index]):
+            body = str(previous.get("body") or "").strip()
+            if previous.get("kind") == "table" or len(body) > 160:
+                break
+            if is_duration_heading(body):
+                context += " " + body
+        header_end = min(row, max(period_header_rows(rows)) + 1)
+        if (has_interim_header(context, *(" ".join(cells) for cells in rows[:header_end]))
+                or any(interim_subheading(cells) for cells in rows[header_end:row])):
+            report.add(f"source_period_{index}", False,
+                       "An interim header cannot establish an annual amount.")
             return report.as_dict()
         source_period = _snapshot_period(rows, row, column)
         if source_period is not None:

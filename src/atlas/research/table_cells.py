@@ -20,6 +20,7 @@ from __future__ import annotations
 import hashlib
 import re
 from dataclasses import asdict, dataclass, field
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any, Iterable, Mapping
 
@@ -754,6 +755,52 @@ def _looks_numeric(row: Iterable[str]) -> float:
     return numeric / len(cells)
 
 
+# Flattened tables lose colspan. If annual and interim headings coexist,
+# the year alone cannot prove which duration governs an amount.
+_INTERIM_HEADER = re.compile(
+    r"\b(?:interim|quarters?|quarterly|q[1-4]|[1-4]q|half[- ]year|h[12]|[12]h|(?:first|second) half|semi[- ]?annual|year[- ]to[- ]date|ytd)\b"
+    r"|\b(?:months?|mos|weeks?|wks|days?)\b", re.IGNORECASE)
+_FULL_DURATION = re.compile(
+    r"\b(?:(?:364|365|366|371) days?|(?:12|twelve)[\s-]+(?:months?|mos)|(?:52|53|fifty[ -](?:two|three))[\s-]+(?:weeks?|wks))\b",
+    re.IGNORECASE)
+_GROUPED = re.compile(
+    r"\b(?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|thirteen|twenty-six)"
+    r"\s*(?:and|or|&|,|/|to|through|versus|vs\.?|[-–])\s*(?:\d{1,2}|twelve|fifty[ -](?:two|three))"
+    r"[\s-]+(?:months?|mos|weeks?|wks|days?)\b", re.IGNORECASE)
+_DATE_TEXT = r"(?:[A-Za-z]{3,9}\.?\s+\d{1,2}(?:,?\s+\d{4})?|\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4})"
+_DATE_RANGE = re.compile(
+    rf"\b({_DATE_TEXT})\s*(?:through|to|until|[-–])\s*({_DATE_TEXT})\b", re.IGNORECASE)
+
+
+def _header_date(text: str):
+    for fmt in ("%B %d %Y", "%b %d %Y", "%Y-%m-%d", "%m/%d/%Y"):
+        try:
+            return datetime.strptime(text.replace(",", "").replace(".", ""), fmt).date()
+        except ValueError:
+            continue
+    return None
+
+
+def has_interim_header(*texts: str) -> bool:
+    """Reject a nonannual or mixed duration before trusting a printed year."""
+    text = " ".join(" ".join(texts).replace("‑", "-").split())
+    for start, end in _DATE_RANGE.findall(text):
+        a, b = _header_date(start), _header_date(end)
+        if not a and b and not re.search(r"\d{4}", start):
+            a = _header_date(f"{start} {b.year}")
+        if not a or not b or (b - a).days + 1 not in (364, 365, 366, 371):
+            return True
+    # Removing "52 weeks" first would hide the 13 in "13 and 52 weeks".
+    return bool(_GROUPED.search(text) or _INTERIM_HEADER.search(_FULL_DURATION.sub(" ", text)))
+
+
+def is_duration_heading(text: str) -> bool:
+    """Require heading language before using adjacent prose as table evidence."""
+    return bool(len(text) <= 160 and (not text.endswith((".", ":", ";")) or re.search(r"\bend(?:ed|ing)\b", text, re.I))
+                and re.search(r"\b(?:ended|ending|through|months?|weeks?|days?|quarter|interim|ytd)\b",
+                              text, re.IGNORECASE))
+
+
 def printed_period_context(rows: list[list[str]], row_index: int,
                            *leading_texts: str) -> str:
     """Printed date/period wording that governs a data row, for footnote comparison."""
@@ -782,6 +829,43 @@ def printed_period_context(rows: list[list[str]], row_index: int,
     return " ".join(parts)
 
 
+def _duration_row(row: list[str]) -> bool:
+    # A dash in an amount column is a body value, even for a row
+    # labelled "Quarterly incentive compensation".
+    return (not any(cell.strip() in {"-", "–", "—"} for cell in row[1:])
+            and has_interim_header(" ".join(row)))
+
+
+def interim_subheading(row: list[str]) -> bool:
+    """A standalone duration can start another section below the year grid."""
+    return _looks_numeric(row) == 0 and _duration_row(row)
+
+
+def period_header_rows(rows: list[list[str]], max_header_rows: int = 3) -> list[int]:
+    """Locate governing header rows without treating body labels as duration headings."""
+    header_rows: list[int] = []
+    for index, row in enumerate(rows[:max_header_rows]):
+        if _looks_numeric(row) <= 0.34 and any(_periods(cell) for cell in row):
+            header_rows.append(index)
+        elif header_rows and _looks_numeric(row) <= 0.34 and (
+            not (row and _norm(row[0])) or
+            (_looks_numeric(row) == 0 and _duration_row(row))
+        ):
+            # A continuation header has an empty row-label cell; a data row starts with its label.
+            header_rows.append(index)
+    if not header_rows:
+        header_rows = [0]
+    # A duration can follow the printed year and several empty layout rows.
+    for index in range(header_rows[-1] + 1, len(rows)):
+        row = rows[index]
+        if not any(cell.strip() for cell in row):
+            continue
+        if _looks_numeric(row) or not _duration_row(row):
+            break
+        header_rows.append(index)
+    return header_rows
+
+
 def extract_cells(
     table: dict[str, Any], *, document: dict[str, Any], max_header_rows: int = 3
 ) -> list[Cell]:
@@ -807,15 +891,7 @@ def extract_cells(
         footnotes_value = [footnotes_value] if footnotes_value else []
     if not isinstance(rows, list) or len(rows) < 2:
         return []
-    header_rows: list[int] = []
-    for index, row in enumerate(rows[:max_header_rows]):
-        if _looks_numeric(row) <= 0.34 and any(_periods(cell) for cell in row):
-            header_rows.append(index)
-        elif header_rows and _looks_numeric(row) <= 0.34 and not (row and _norm(row[0])):
-            # A continuation header has an empty row-label cell; a data row starts with its label.
-            header_rows.append(index)
-    if not header_rows:
-        header_rows = [0]
+    header_rows = period_header_rows(rows, max_header_rows)
     # Filers often put "(Millions, except per share amounts)" in the first table row rather than
     # a caption. Include those header cells when detecting scale.
     header_texts = [" ".join(_norm(cell) for cell in rows[index]) for index in header_rows]
@@ -828,6 +904,11 @@ def extract_cells(
                                                table.get("units") or "",
                                                *header_texts)
     body_start = max(header_rows) + 1
+    interim = has_interim_header(
+        table.get("caption") or "", table.get("statement_title") or "",
+        table.get("duration_heading") or "",
+        *(" ".join(_norm(cell) for cell in row) for row in rows[:body_start]),
+    )
     definitions = footnote_definitions(footnotes_value, _row_footnote_definitions(rows))
 
     # --- grid reconstruction -------------------------------------------------
@@ -877,6 +958,7 @@ def extract_cells(
     # flattening, so a row whose numeric-cell count matches the slot count is aligned by order,
     # and the label reported for the cell is the printed header cell that carries that period.
     slots = _header_slots(rows, header_rows)
+    source_rows = rows
     rows = [[row[i] if i < len(row) else "" for i in kept] for row in rows]
     cells: list[Cell] = []
     occurrences: dict[str, int] = {}
@@ -884,6 +966,8 @@ def extract_cells(
     duplicated = {label for label in labels if labels.count(label) > 1}
     for row_index in range(body_start, len(rows)):
         row = rows[row_index]
+        if interim_subheading(source_rows[row_index]):
+            interim = True
         label = _norm(row[0]) if row else ""
         label_markers = combine_footnote_markers(split_footnote_markers(label)[1])
         occurrences[label] = occurrences.get(label, 0) + 1
@@ -961,6 +1045,8 @@ def extract_cells(
                 status, cell_reason = "unresolved", "period_column_ambiguous"
             if status == "verified" and reason not in {"parsed", "percent"}:
                 status, cell_reason = "unresolved", reason
+            if status == "verified" and interim and period:
+                status, cell_reason = "unresolved", "interim_period"
             if status == "verified" and unit_basis != "detected":
                 status, cell_reason = "unresolved", unit_basis
             if status == "verified" and label in duplicated:

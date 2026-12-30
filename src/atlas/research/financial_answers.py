@@ -51,6 +51,7 @@ from .statement_scope import (
 from .table_cells import (
     Cell,
     extract_cells,
+    is_duration_heading,
     split_footnote_markers,
 )
 
@@ -427,7 +428,7 @@ class FinancialAnswerEngine:
                      if candidate.row == binding.row and candidate.column == binding.column),
                     None)
                 if source_cell is not None:
-                    if source_cell.period != binding.period:
+                    if source_cell.reason == "interim_period" or source_cell.period != binding.period:
                         problems.append("period_mismatch")
                     if source_cell.scale != binding.scale:
                         problems.append("scale_mismatch")
@@ -1119,10 +1120,22 @@ def _statement_context(units: dict[str, dict], table: dict) -> dict[str, Any]:
             if (any(pattern in candidate.lower() for pattern in scale_patterns)
                     or contains_scale_token(candidate)):
                 scale_hint = candidate[:200]
+    # Some filings place the duration in a short heading just outside the table.
+    headings = []
+    for prior in range(ordinal - 1, -1, -1):
+        block = by_ordinal.get(prior)
+        if not block or block.get("unit_kind") == "table":
+            break
+        body = str(block.get("body") or "").strip()
+        if len(body) > 160:
+            break
+        if is_duration_heading(body):
+            headings.append(body)
     caption = str(table.get("caption") or "").lower()
     caption_has_scale = contains_scale_token(caption)
     units_value = table.get("units") or (None if caption_has_scale else scale_hint)
     return {
+        "duration_heading": " ".join(headings),
         "statement_title": identity.title,
         "statement_family": identity.family or "unknown",
         "entity_scope": identity.scope or "unknown",
