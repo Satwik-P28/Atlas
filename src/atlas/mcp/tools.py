@@ -16,7 +16,7 @@ import json
 from dataclasses import dataclass
 from typing import Any, Callable, Mapping
 
-from ..core.errors import AtlasError
+from ..core.errors import AtlasError, TemporalError
 from ..core.temporal import iso, utcnow
 from ..fec import compile_model
 from ..fec.operators import REGISTRY
@@ -103,9 +103,13 @@ def _bound(payload: dict[str, Any]) -> dict[str, Any]:
 def _cutoff(as_of: str | None) -> str:
     if not as_of:
         return iso(utcnow())
-    resolved = cutoff_instant(as_of)
-    if resolved is None:  # pragma: no cover - cutoff_instant returns a value for any date
-        raise ToolError("invalid_cutoff", "as_of could not be interpreted as a date")
+    try:
+        resolved = cutoff_instant(as_of)
+    except TemporalError as exc:
+        raise ToolError("invalid_cutoff",
+                        "as_of must be a calendar date or an ISO 8601 timestamp",
+                        {"as_of": as_of}) from exc
+    assert resolved is not None  # a non-empty value always resolves or raises
     return resolved
 
 
@@ -676,7 +680,13 @@ def _object(properties: Mapping[str, Any], required: list[str] | None = None) ->
 
 _LIMIT = {"type": "integer", "minimum": 1, "maximum": 50}
 _AS_OF = {"type": "string", "minLength": 8, "maxLength": 40,
-          "pattern": r"^\d{4}-\d{2}-\d{2}"}
+          "pattern": r"^\d{4}-\d{2}-\d{2}",
+          "description": "Only use evidence public at this time. A timestamp is that exact "
+                         "instant (UTC unless an offset is given); a date with no time means "
+                         "the start of that UTC day."}
+#: Filing answers keep the end-of-day meaning a date has always had on that path.
+_ANSWER_AS_OF = {**_AS_OF, "description": _AS_OF["description"].replace(
+    "the start of that UTC day", "the end of that UTC day")}
 _MODE = {"type": "string", "enum": ["public_available", "atlas_ingested"]}
 _STATEMENT = {"type": "string", "enum": ["income", "balance", "cashflow"]}
 _PERIOD = {"type": "string", "enum": ["FY", "Q"]}
@@ -757,7 +767,7 @@ TOOLS: dict[str, ToolSpec] = {
         _object({"issuer_id": {"type": "string", "minLength": 3, "maxLength": 80},
                  "concept": {"type": "string", "enum": sorted(CONCEPTS)},
                  "period": {"type": "string", "minLength": 4, "maxLength": 20},
-                 "as_of": _AS_OF,
+                 "as_of": _ANSWER_AS_OF,
                  "scope": {"type": "string", "enum": ["consolidated", "any"]}},
                 ["issuer_id", "concept", "period"]),
         resolve_financial_question,

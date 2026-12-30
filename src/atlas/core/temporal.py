@@ -116,8 +116,6 @@ def parse_iso(value: str | datetime) -> datetime:
     if not isinstance(value, str) or not value.strip():
         raise TemporalError("empty timestamp", value=value)
     text = value.strip()
-    if _DATE_RE.match(text):
-        return datetime(int(text[0:4]), int(text[5:7]), int(text[8:10]), tzinfo=UTC)
     normalized = text.replace("Z", "+00:00")
     try:
         parsed = datetime.fromisoformat(normalized)
@@ -136,6 +134,25 @@ def parse_date(value: str | date | datetime) -> date:
     if _DATE_RE.match(text):
         return date(int(text[0:4]), int(text[5:7]), int(text[8:10]))
     return to_utc(text).date()
+
+
+def conservative_instant(value: str | date | datetime) -> str:
+    """The latest instant a timestamp can mean, in the canonical UTC storage form.
+
+    A value with a time is that exact instant. A bare calendar date carries no time, so it is
+    pinned to the end of that UTC day. The two cases must never be confused: widening an
+    instant to the end of its day admits evidence that was not yet public, and reading a bare
+    date as an instant ("2023-02-10" sorts before every "2023-02-10T…") claims a filing was
+    public before anyone can prove it.
+    """
+    text = value.isoformat() if isinstance(value, date) else str(value).strip()
+    try:
+        day = date.fromisoformat(text)
+    except ValueError:
+        pass
+    else:
+        return iso(datetime.combine(day, time(23, 59, 59), tzinfo=UTC))
+    return iso(parse_iso(text))
 
 
 @dataclass(frozen=True, slots=True)

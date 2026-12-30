@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Sequence
 
-from ..core.errors import AtlasError, ValidationError
+from ..core.errors import AtlasError, TemporalError, ValidationError
 from ..core.temporal import iso, utcnow
 from ..storage.db import Database
 from .filing_evidence import cutoff_instant
@@ -186,9 +186,10 @@ class CompanyComparisonService:
         if unsupported:
             raise ValidationError("unsupported concept", unsupported=unsupported,
                                   supported=sorted(CONCEPTS))
-        resolved_cutoff = cutoff_instant(cutoff) if cutoff else iso(utcnow())
-        if resolved_cutoff is None:  # pragma: no cover - cutoff_instant resolves every date
-            raise ValidationError("invalid cutoff", cutoff=cutoff)
+        try:
+            resolved_cutoff = cutoff_instant(cutoff) or iso(utcnow())
+        except TemporalError as exc:
+            raise ValidationError("invalid cutoff", cutoff=cutoff) from exc
 
         blocks: list[dict[str, Any]] = []
         for concept in concept_list:

@@ -20,6 +20,7 @@ from decimal import Decimal
 from fractions import Fraction
 from typing import Any, Iterable
 
+from atlas.core.temporal import conservative_instant
 from atlas.core.units import (
     UnitKind,
     apply_scale_exponent,
@@ -314,8 +315,11 @@ class FinancialAnswerEngine:
             "filed_date, sha256 FROM knowledge_document WHERE issuer_id = ? AND form_type = '10-K' "
             "AND status = 'indexed'", (issuer_id,))
         out: list[Cell] = []
-        for document in documents:
-            if cutoff and document["availability_time"] and document["availability_time"] > cutoff:
+        for stored in documents:
+            document = dict(stored)
+            # A date-only availability is not an instant: it orders as the end of its day.
+            document["availability_time"] = conservative_instant(document["availability_time"])
+            if cutoff and document["availability_time"] > cutoff:
                 continue
             tables = self.db.query(
                 "SELECT table_id, unit_id, section_path, caption, units, footnotes, rows_json, sha256 "
@@ -370,7 +374,7 @@ class FinancialAnswerEngine:
         if binding.accession != document["accession"]:
             problems.append("accession_mismatch")
         available = binding.availability_time or document["availability_time"]
-        if not available or available > cutoff:
+        if not available or conservative_instant(available) > cutoff:
             problems.append("future_evidence")
         table = self.db.query_one(
             "SELECT table_id, document_id, unit_id, section_path, caption, units, "

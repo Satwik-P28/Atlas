@@ -32,7 +32,7 @@ from pathlib import Path
 from typing import Any, Iterable, Iterator, Mapping, Sequence
 
 from ..core.ids import normalize_cik
-from ..core.temporal import iso, utcnow
+from ..core.temporal import iso, to_utc, utcnow
 from ..ingestion.sec_companyfacts import parse_companyfacts
 from .store import sha256_file
 
@@ -450,6 +450,11 @@ class IncomparableScreen(ValueError):
         self.groups = [dict(group) for group in groups]
 
 
+def _as_of_instant(as_of: str | None) -> str | None:
+    """Canonical UTC form of a cutoff; a bare date is the start of that day, as in the kernel."""
+    return iso(to_utc(as_of)) if as_of else None
+
+
 @dataclass(frozen=True)
 class ScreenSpec:
     """What makes two observations comparable for one cross-company ranking."""
@@ -462,6 +467,9 @@ class ScreenSpec:
     scope: str = CONSOLIDATED_SCOPE
     as_of: str | None = None
     fiscal_period: str | None = None
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "as_of", _as_of_instant(self.as_of))
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -759,6 +767,9 @@ class ColumnarEvidence:
                + (", consolidated_scope" if self.scope_verified else "")
                + f" FROM {source} WHERE cik=?")
         params: list[Any] = [normalized]
+        # Stored availability is canonical UTC text; an offset such as +09:00 must be converted
+        # before comparing, or the query admits evidence from hours after the requested instant.
+        as_of = _as_of_instant(as_of)
         if as_of and not include_unknown:
             sql += " AND availability_time IS NOT NULL AND availability_time <= ?"
             params.append(as_of)
@@ -816,7 +827,8 @@ class ColumnarEvidence:
             return {"cik": normalize_cik(cik), "period_end": period_end, "concepts": {},
                     "evidence": {}, "contradictions": [], "supersessions": [],
                     "selection_policy": "atlas.select.point_in_time.v3",
-                    "implementation": "columnar", "parity_policy": "kernel_parity_v1"}
+                    "implementation": "columnar", "parity_policy": "kernel_parity_v1",
+                    "scope": CONSOLIDATED_SCOPE}
         target = period_end or rows[0]["period_end"]
         grouped: dict[str, list[dict[str, Any]]] = {}
         for row in rows:
