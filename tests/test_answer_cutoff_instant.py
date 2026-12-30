@@ -258,3 +258,36 @@ def test_a_legacy_date_only_row_is_not_usable_during_its_own_day(date_only_path)
     assert _post(date_only_path, "/api/answers/resolve",
                  _question("2023-02-10T23:59:58Z")).status_code == 422
     assert _post(date_only_path, "/api/answers/resolve", _question("2023-02-10")).status_code == 200
+
+
+@pytest.mark.parametrize("lag", [0, 900])
+def test_fractional_acceptance_never_moves_earlier(tmp_path, lag):
+    from atlas.research.knowledge import _lagged
+    assert _lagged("2023-02-10T12:00:00.900Z", lag) == (
+        "2023-02-10T12:15:01Z" if lag else "2023-02-10T12:00:01Z")
+
+
+@pytest.mark.parametrize("availability", ["", "2023-02-10T12:15:00.900Z"])
+def test_missing_or_fractional_legacy_availability(db_path, availability):
+    database = Database(db_path, create=False)
+    try:
+        database.execute("UPDATE knowledge_document SET availability_time = ?", (availability,))
+        engine = KnowledgeEngine(database)
+        assert not engine.list_documents(cutoff="2023-02-10T12:15:00.100Z")
+    finally:
+        database.close()
+    assert _post(db_path, "/api/answers/certificate",
+                 _question("2023-02-10T12:15:00.100Z")).status_code == 422
+    if availability:
+        assert _post(db_path, "/api/answers/certificate",
+                     _question("2023-02-10T12:15:01Z")).status_code == 200
+
+
+def test_listing_does_not_switch_policy_on_typo(db_path):
+    from atlas.core.errors import ValidationError
+    database = Database(db_path, create=False)
+    try:
+        with pytest.raises(ValidationError):
+            KnowledgeEngine(database).list_documents(cutoff=AVAILABLE_AT, policy="public_availble")
+    finally:
+        database.close()
