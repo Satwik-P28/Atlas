@@ -212,6 +212,8 @@ def defaults_from_metrics(metrics: dict[str, Any]) -> dict[str, Any]:
     growth = values.get("revenue_growth", {}).get("value")
     capex = values.get("capex", {}).get("value")
     cash = values.get("cash_and_equivalents", {}).get("value")
+    if isinstance(cash, str) and not cash.strip():
+        cash = None
     total_debt_metric = values.get("total_debt")
     debt = total_debt_metric.get("value") if isinstance(total_debt_metric, dict) else None
     debt_missing: dict[str, Any] | None = None
@@ -289,10 +291,13 @@ def defaults_from_metrics(metrics: dict[str, Any]) -> dict[str, Any]:
         "revenue_growth": [growth_rate] * 5,
         "operating_margin": float(margin) if margin is not None else 0.15,
         "capex_pct_revenue": abs(float(capex) / float(revenue)) if capex and revenue else 0.05,
-        "cash": float(cash or 0),
+        "cash": float(cash) if cash is not None else 0.0,
         "debt": float(debt) if debt is not None else 0.0,
         "shares": float(shares),
     })
+    if cash is None:
+        # _normalise needs a number internally. Never expose its placeholder.
+        base["cash"] = None
     if debt is None:
         # A missing total debt is never presented as numeric zero. The caller must
         # supply an explicit debt assumption before the DCF can use a debt bridge.
@@ -377,6 +382,11 @@ def run_dcf(
             "total debt is missing; supply an explicit debt assumption before running the DCF",
             reason_code=reason,
             missing_inputs=missing.get("missing_inputs") or [],
+            issuer=issuer["issuer_id"],
+        )
+    if merged.get("cash") is None:
+        raise MissingDataError(
+            "cash is missing; supply an explicit cash assumption before running the DCF",
             issuer=issuer["issuer_id"],
         )
     normalised = _normalise(merged)
