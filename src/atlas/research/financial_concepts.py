@@ -389,17 +389,24 @@ class ConceptResolver:
             return Resolution("unsupported_concept", concept_key, period,
                               reason="concept_not_registered")
         cells = [cell for cell in self.answers.cells(issuer_id, cutoff)
-                 if cell.period == period and cell.status == "verified"]
+                 if cell.period == period]
         expected = "balance_sheet" if concept.statement == "balance" else concept.statement
         matching: list[tuple[float, Cell]] = []
+        interim = False
         for cell in cells:
+            if cell.status != "verified" and cell.reason != "interim_period":
+                continue
             score = max((_label_score(cell.row_label, alias) for alias in concept.aliases),
                         default=0.0)
             if score <= 0:
                 continue
+            if cell.reason == "interim_period":
+                interim = True
+                continue
             matching.append((score, cell))
         if not matching:
-            return Resolution("not_found", concept_key, period, reason="no_candidate_row")
+            return Resolution("not_found", concept_key, period,
+                              reason="interim_period" if interim else "no_candidate_row")
         validated: list[tuple[float, Cell]] = []
         rejected: list[tuple[float, Cell, bool, str | None]] = []
         for score, cell in matching:
