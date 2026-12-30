@@ -36,7 +36,7 @@ from html.parser import HTMLParser
 from typing import Any, Iterable
 
 from ..core.errors import ValidationError
-from ..core.temporal import conservative_instant, iso, iso_date, utcnow
+from ..core.temporal import availability_bound, conservative_instant, iso, iso_date, utcnow
 from ..storage.db import Database
 from .rights import classify
 
@@ -384,13 +384,35 @@ def _iso_or_none(value: Any) -> str | None:
 
 #: Availability as an instant. Rows written before date-only availability was stored as the end
 #: of its day hold a bare date, which would otherwise sort before every instant on that day.
-_AVAILABLE_AT = ("(CASE WHEN length(d.availability_time) = 10 "
-                 "THEN d.availability_time || 'T23:59:59Z' ELSE d.availability_time END)")
+_AVAILABLE_AT = "atlas_availability_bound(d.availability_time,d.acceptance_time,d.availability_basis)"
+
+
+def document_bound(stored: str | None, accepted: str | None, basis: str | None) -> str | None:
+    """Repair truncated legacy bounds without guessing the original configured lag."""
+    bound = availability_bound(stored)
+    if not bound or basis != "sec_acceptance_plus_publication_lag_v1":
+        return bound
+    rounded = availability_bound(accepted)
+    if not rounded or not accepted:
+        return None
+    # Legacy ingestion truncated after adding an integer lag. The difference
+    # between rounded-up and truncated acceptance is independent of that lag.
+    # A zero-lag row could already store the original fractional timestamp.
+    if stored == accepted or rounded == iso(accepted):
+        return max(bound, rounded)
+    from datetime import datetime
+    try:
+        delta = datetime.fromisoformat(rounded) - datetime.fromisoformat(iso(accepted))
+        return max(rounded, iso(datetime.fromisoformat(bound) + delta))
+    except (ValueError, OverflowError):
+        return None
 
 
 class KnowledgeEngine:
     def __init__(self, db: Database) -> None:
         self.db = db
+        db.connection.create_function("atlas_availability_bound", 3, document_bound,
+                                      deterministic=True)
 
     # ------------------------------------------------------------------ ingestion
     def ingest_document(
@@ -463,6 +485,8 @@ class KnowledgeEngine:
             availability_model = "sec_acceptance_plus_publication_lag_v1"
             availability = _lagged(acceptance_time, publication_lag_seconds)
             basis = "sec_acceptance_plus_publication_lag_v1"
+            if availability_bound(acceptance_time) != iso(acceptance_time):
+                basis += ":rounded_up"
         else:
             precision = "date"
             availability_model = "sec_filing_date_v1"
@@ -617,6 +641,8 @@ class KnowledgeEngine:
     def list_documents(self, *, issuer_id: str | None = None, limit: int = 100,
                        cutoff: str | None = None,
                        policy: str = "public_available") -> list[dict[str, Any]]:
+        if policy not in POLICIES:
+            raise ValidationError("unknown retrieval policy", policy=policy, supported=list(POLICIES))
         clauses, params = ["status = 'indexed'"], []
         if issuer_id:
             clauses.append("issuer_id = ?")
@@ -990,15 +1016,12 @@ class KnowledgeEngine:
 # --------------------------------------------------------------------------- SEC adapter
 def _lagged(timestamp: str, seconds: int) -> str:
     """Shift an acceptance timestamp by a conservative publication lag."""
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
 
-    if not seconds:
-        return _iso_or_none(timestamp) or timestamp
-    text = timestamp.replace("Z", "+00:00")
-    parsed = datetime.fromisoformat(text)
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
-    return iso(parsed + timedelta(seconds=seconds))
+    bound = availability_bound(timestamp)
+    if not bound:
+        raise ValidationError("invalid SEC acceptance timestamp")
+    return iso(datetime.fromisoformat(bound) + timedelta(seconds=seconds))
 
 
 _LAST_SEC_REQUEST = [0.0]

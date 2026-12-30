@@ -258,3 +258,107 @@ def test_a_legacy_date_only_row_is_not_usable_during_its_own_day(date_only_path)
     assert _post(date_only_path, "/api/answers/resolve",
                  _question("2023-02-10T23:59:58Z")).status_code == 422
     assert _post(date_only_path, "/api/answers/resolve", _question("2023-02-10")).status_code == 200
+
+
+@pytest.mark.parametrize("lag", [0, 900])
+def test_fractional_acceptance_never_moves_earlier(tmp_path, lag):
+    from atlas.research.knowledge import _lagged
+    assert _lagged("2023-02-10T12:00:00.900Z", lag) == (
+        "2023-02-10T12:15:01Z" if lag else "2023-02-10T12:00:01Z")
+
+
+@pytest.mark.parametrize("availability", ["", "2023-02-10T12:15:00.900Z"])
+def test_missing_or_fractional_legacy_availability(db_path, availability):
+    database = Database(db_path, create=False)
+    try:
+        database.execute("UPDATE knowledge_document SET availability_time = ?", (availability,))
+        engine = KnowledgeEngine(database)
+        assert not engine.list_documents(cutoff="2023-02-10T12:15:00.100Z")
+    finally:
+        database.close()
+    assert _post(db_path, "/api/answers/certificate",
+                 _question("2023-02-10T12:15:00.100Z")).status_code == 422
+    if availability:
+        assert _post(db_path, "/api/answers/certificate",
+                     _question("2023-02-10T12:15:01Z")).status_code == 200
+
+
+def test_listing_does_not_switch_policy_on_typo(db_path):
+    from atlas.core.errors import ValidationError
+    database = Database(db_path, create=False)
+    try:
+        with pytest.raises(ValidationError):
+            KnowledgeEngine(database).list_documents(cutoff=AVAILABLE_AT, policy="public_availble")
+    finally:
+        database.close()
+
+
+def test_bound_is_a_whole_second_and_idempotent():
+    from atlas.core.temporal import availability_bound
+    bound = availability_bound("2023-02-10T12:15:00.900Z")
+    assert bound == "2023-02-10T12:15:01Z"
+    assert availability_bound(bound) == bound
+    assert iso("2023-02-10T12:15:00.900Z") == "2023-02-10T12:15:00Z"
+
+
+@pytest.mark.parametrize("value, expected", [
+    ("2023-02-10T12:15:00.900Z", "2023-02-10T12:15:01Z"),
+    ("2023-W06-5", "2023-02-10T23:59:59Z"),
+    ("2023-02-10", "2023-02-10T23:59:59Z"),
+])
+def test_submission_bound(value, expected):
+    from atlas.research.filing_evidence import filing_availability
+    assert filing_availability({"acceptance_datetime": value})[0] == expected
+
+
+@pytest.mark.parametrize("value", [
+    "2023-02-10T11:15:00.9-01:00:00.5", "2023-02-10.000000.0000001Z",
+])
+def test_unsupported_evidence_syntax_is_not_a_bound(value):
+    from atlas.core.temporal import availability_bound
+    assert availability_bound(value) is None
+
+
+@pytest.mark.parametrize("text", ["2023-02-10T12:15:00+00:00:00.5", "2023-02-10T12:15:00-00:99"])
+def test_invalid_offset_cannot_advance_cutoff(text):
+    from atlas.research.certificate_verify import _instant
+    with pytest.raises(TemporalError):
+        cutoff_instant(text)
+    assert _instant(text) is None
+
+
+def test_truncated_legacy_publication_time(db_path):
+    database = Database(db_path, create=False)
+    try:
+        database.execute("UPDATE knowledge_document SET acceptance_time = '2023-02-10T12:00:00.9Z'")
+        assert not KnowledgeEngine(database).list_documents(cutoff=AVAILABLE_AT)
+    finally:
+        database.close()
+    assert _post(db_path, "/api/answers/certificate", _question(AVAILABLE_AT)).status_code == 422
+    assert not resolve_financial_question(ToolContext(db_path=str(db_path)), _question(AVAILABLE_AT))["answered"]
+
+
+def test_submission_preserves_fractional_evidence():
+    from atlas.ingestion.sec_submissions import filing_from_record
+    row = filing_from_record({"accessionNumber": ACCESSION, "filingDate": "2023-02-10",
+                              "acceptanceDateTime": "2023-02-10T12:00:00.9Z"}, cik="44")
+    assert row.acceptance_datetime == "2023-02-10T12:00:01Z"
+
+
+def test_certificate_does_not_truncate_submicrosecond_evidence():
+    from atlas.research.certificate_verify import _instant
+    assert _instant("2023-02-10T12:15:00.0000001Z") is None
+
+
+def test_legacy_lag_is_not_assumed_to_be_the_default(db_path):
+    cutoff = "2023-02-10T12:30:00Z"
+    database = Database(db_path, create=False)
+    try:
+        database.execute("UPDATE knowledge_document SET acceptance_time = '2023-02-10T12:00:00.900Z', "
+                         "availability_time = ?", (cutoff,))
+        assert not KnowledgeEngine(database).list_documents(cutoff=cutoff)
+    finally:
+        database.close()
+    assert _post(db_path, "/api/answers/certificate", _question(cutoff)).status_code == 422
+    assert _post(db_path, "/api/answers/certificate",
+                 _question("2023-02-10T12:30:01Z")).status_code == 200

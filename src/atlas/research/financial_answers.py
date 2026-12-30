@@ -20,7 +20,7 @@ from decimal import Decimal
 from fractions import Fraction
 from typing import Any, Iterable
 
-from atlas.core.temporal import conservative_instant
+from atlas.core.temporal import availability_bound, conservative_instant
 from atlas.core.units import (
     UnitKind,
     apply_scale_exponent,
@@ -35,6 +35,7 @@ from atlas.fec.compiler import COMPILER_VERSION
 from atlas.fec.operators import operator_versions
 from atlas.finance.derived_units import classify_operation
 
+from .knowledge import document_bound
 from .financial_verification import (
     VerificationError,
     evaluate as verify_evaluate,
@@ -312,6 +313,7 @@ class FinancialAnswerEngine:
     def cells(self, issuer_id: str, cutoff: str | None) -> list[Cell]:
         documents = self.db.query(
             "SELECT document_id, accession, availability_time, availability_precision, rights, "
+            "acceptance_time, availability_basis, "
             "filed_date, sha256 FROM knowledge_document WHERE issuer_id = ? AND form_type = '10-K' "
             "AND status = 'indexed'", (issuer_id,))
         cutoff = conservative_instant(cutoff) if cutoff else None
@@ -319,7 +321,10 @@ class FinancialAnswerEngine:
         for stored in documents:
             document = dict(stored)
             # A date-only availability is not an instant: it orders as the end of its day.
-            document["availability_time"] = conservative_instant(document["availability_time"])
+            document["availability_time"] = document_bound(
+                document["availability_time"], document["acceptance_time"], document["availability_basis"])
+            if not document["availability_time"]:
+                continue
             if cutoff and document["availability_time"] > cutoff:
                 continue
             tables = self.db.query(
@@ -365,7 +370,7 @@ class FinancialAnswerEngine:
         """Revalidate a resolved binding against the store before any arithmetic."""
         problems: list[str] = []
         document = self.db.query_one(
-            "SELECT document_id, issuer_id, accession, availability_time, "
+            "SELECT document_id, issuer_id, accession, availability_time, acceptance_time, availability_basis, "
             "availability_precision, rights, sha256 "
             "FROM knowledge_document WHERE document_id = ?", (binding.document_id,))
         if document is None:
@@ -375,9 +380,11 @@ class FinancialAnswerEngine:
         if binding.accession != document["accession"]:
             problems.append("accession_mismatch")
         # The later of the two: a binding cannot vouch for its own earlier availability.
-        available = [conservative_instant(value) for value in
-                     (binding.availability_time, document["availability_time"]) if value]
-        if not available or max(available) > conservative_instant(cutoff):
+        stored_bound = document_bound(
+            document["availability_time"], document["acceptance_time"], document["availability_basis"])
+        claimed_bound = availability_bound(binding.availability_time)
+        if (not stored_bound or not claimed_bound
+                or max(stored_bound, claimed_bound) > conservative_instant(cutoff)):
             problems.append("future_evidence")
         table = self.db.query_one(
             "SELECT table_id, document_id, unit_id, section_path, caption, units, "
