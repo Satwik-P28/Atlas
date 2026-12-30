@@ -402,23 +402,29 @@ def parse_companyfacts(
                 observations_used += 1
 
     # Same filing, same concept, same period, same unit, different values: a genuine
-    # internal contradiction. Flag every participating record as suspect.
-    contradicted_ids: set[str] = set()
+    # internal contradiction. Flag only records matching that exact identity key as suspect.
+    conflicting_keys = set(conflicting.keys())
     for key, values in conflicting.items():
-        contradicted_ids.add(key[0] + "|" + key[4])
-        result.issues.append(
-            {
-                "code": "conflicting_values_same_filing",
-                "severity": "error",
-                "concept": key[0],
-                "accession": key[4],
-                "detail": f"filing asserts multiple values for the same period and unit: {sorted(values)}",
-            }
-        )
+        issue: dict[str, Any] = {
+            "code": "conflicting_values_same_filing",
+            "severity": "error",
+            "concept": key[0],
+            "unit": key[1],
+            "period_start": key[2] or None,
+            "period_end": key[3],
+            "accession": key[4],
+            "detail": (
+                f"filing asserts multiple values for the same period and unit "
+                f"({key[2] or 'instant'}..{key[3]}, {key[1]}): {sorted(values)}"
+            ),
+        }
+        if len(key) > 5:
+            issue["source_concept"] = key[5]
+        result.issues.append(issue)
 
     records: list[EvidenceRecord] = []
     for key, record in dedupe.items():
-        if key[4] and f"{key[0]}|{key[4]}" in contradicted_ids:
+        if key in conflicting_keys:
             record.quality = Quality.SUSPECT.value
             record.limitations = "filing asserts conflicting values for this period; treated as suspect"
         records.append(record)
