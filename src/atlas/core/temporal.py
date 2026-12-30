@@ -31,7 +31,6 @@ from enum import Enum
 from .errors import TemporalError, ValidationError
 
 UTC = timezone.utc
-_DT_FMT = "%Y-%m-%dT%H:%M:%SZ"
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _DT_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$")
 
@@ -94,7 +93,8 @@ def iso(dt: datetime | date | str) -> str:
         return iso(parse_iso(dt))
     if isinstance(dt, date) and not isinstance(dt, datetime):
         return dt.isoformat()
-    return to_utc(dt).strftime(_DT_FMT)
+    # Not strftime: "%Y" drops leading zeros, and stored instants are compared as text.
+    return to_utc(dt).replace(tzinfo=None).isoformat() + "Z"
 
 
 def iso_date(value: date | datetime | str) -> str:
@@ -119,9 +119,9 @@ def parse_iso(value: str | datetime) -> datetime:
     normalized = text.replace("Z", "+00:00")
     try:
         parsed = datetime.fromisoformat(normalized)
-    except ValueError as exc:
+        return to_utc(parsed)
+    except (ValueError, OverflowError) as exc:
         raise TemporalError("unparseable timestamp", value=value) from exc
-    return to_utc(parsed)
 
 
 def parse_date(value: str | date | datetime) -> date:
@@ -146,13 +146,14 @@ def conservative_instant(value: str | date | datetime) -> str:
     public before anyone can prove it.
     """
     text = value.isoformat() if isinstance(value, date) else str(value).strip()
+    # Parse as a timestamp first: ``date.fromisoformat`` ignores the tail of "20230210T0" and
+    # would turn a truncated timestamp into a whole day.
+    instant = parse_iso(text)
     try:
         day = date.fromisoformat(text)
     except ValueError:
-        pass
-    else:
-        return iso(datetime.combine(day, time(23, 59, 59), tzinfo=UTC))
-    return iso(parse_iso(text))
+        return iso(instant)
+    return iso(datetime.combine(day, time(23, 59, 59), tzinfo=UTC))
 
 
 @dataclass(frozen=True, slots=True)

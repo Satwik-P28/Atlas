@@ -284,7 +284,9 @@ def search_filings(context: ToolContext, arguments: dict[str, Any]) -> dict[str,
             )
             return _bound({"schema": f"{SCHEMA_PREFIX}.filing_search.v1", "search": payload})
         items = engine.list_documents(issuer_id=arguments.get("issuer_id"),
-                                      limit=int(arguments.get("limit", 20)))
+                                      limit=int(arguments.get("limit", 20)),
+                                      cutoff=arguments.get("as_of"),
+                                      policy=arguments.get("policy", "public_available"))
         return _bound({
             "schema": f"{SCHEMA_PREFIX}.filing_search.v1",
             "documents": items,

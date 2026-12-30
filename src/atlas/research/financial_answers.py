@@ -314,6 +314,7 @@ class FinancialAnswerEngine:
             "SELECT document_id, accession, availability_time, availability_precision, rights, "
             "filed_date, sha256 FROM knowledge_document WHERE issuer_id = ? AND form_type = '10-K' "
             "AND status = 'indexed'", (issuer_id,))
+        cutoff = conservative_instant(cutoff) if cutoff else None
         out: list[Cell] = []
         for stored in documents:
             document = dict(stored)
@@ -373,8 +374,10 @@ class FinancialAnswerEngine:
             problems.append("issuer_mismatch")
         if binding.accession != document["accession"]:
             problems.append("accession_mismatch")
-        available = binding.availability_time or document["availability_time"]
-        if not available or conservative_instant(available) > cutoff:
+        # The later of the two: a binding cannot vouch for its own earlier availability.
+        available = [conservative_instant(value) for value in
+                     (binding.availability_time, document["availability_time"]) if value]
+        if not available or max(available) > conservative_instant(cutoff):
             problems.append("future_evidence")
         table = self.db.query_one(
             "SELECT table_id, document_id, unit_id, section_path, caption, units, "

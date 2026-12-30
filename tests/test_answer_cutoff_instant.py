@@ -7,6 +7,8 @@ public, which is the lookahead these tests pin shut.
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 pytest.importorskip("fastapi", reason="the terminal API requires the terminal extra")
@@ -15,9 +17,10 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from atlas.core.errors import TemporalError  # noqa: E402
 from atlas.core.temporal import iso, utcnow  # noqa: E402
-from atlas.mcp.tools import ToolContext, resolve_financial_question  # noqa: E402
+from atlas.mcp.tools import ToolContext, resolve_financial_question, search_filings  # noqa: E402
 from atlas.research.comparison import CompanyComparisonService  # noqa: E402
 from atlas.research.filing_evidence import cutoff_instant  # noqa: E402
+from atlas.research.financial_concepts import ConceptResolver, bind  # noqa: E402
 from atlas.research.knowledge import KnowledgeEngine  # noqa: E402
 from atlas.storage.db import Database  # noqa: E402
 from atlas.terminal.api import create_app  # noqa: E402
@@ -99,7 +102,13 @@ def test_only_a_bare_date_means_end_of_day(given, expected) -> None:
     assert cutoff_instant(given) == expected
 
 
-@pytest.mark.parametrize("value", ["2023-02-30", "2023-13-01T00:00:00Z", "yesterday"])
+@pytest.mark.parametrize("value", [
+    "2023-02-30", "2023-13-01T00:00:00Z", "yesterday",
+    # ``date.fromisoformat`` ignores the tail of these and would call them bare dates.
+    "20230210T0", "20230210T9", "20230210 9", "2023021000",
+    # Real wall-clock times whose UTC instant does not exist.
+    "0001-01-01T00:00:00+14:00", "9999-12-31T23:59:59-10:00",
+])
 def test_an_impossible_cutoff_is_a_typed_refusal(value) -> None:
     with pytest.raises(TemporalError):
         cutoff_instant(value)
@@ -109,6 +118,11 @@ def test_a_date_only_availability_is_pinned_to_the_end_of_its_day() -> None:
     from atlas.core.temporal import conservative_instant
     assert conservative_instant("2023-02-10") == "2023-02-10T23:59:59Z"
     assert conservative_instant(AVAILABLE_AT) == AVAILABLE_AT
+
+
+def test_an_early_year_sorts_before_every_filing() -> None:
+    """Cutoffs are compared as text, so the year must keep its four digits."""
+    assert cutoff_instant("0999-01-01") == "0999-01-01T23:59:59Z"
 
 
 # --------------------------------------------------------------------- every answer surface
@@ -155,11 +169,41 @@ def test_comparison_honours_the_exact_instant(db_path, as_of, value) -> None:
 
 
 @pytest.mark.parametrize("route", ["/api/answers/resolve", "/api/answers/certificate"])
-def test_an_impossible_as_of_is_not_a_server_error(db_path, route) -> None:
-    assert _post(db_path, route, _question("2023-02-30")).status_code == 422
+@pytest.mark.parametrize("as_of", ["2023-02-30", "20230210T0", "0001-01-01T00:00:00+14:00"])
+def test_an_impossible_as_of_is_not_a_server_error(db_path, route, as_of) -> None:
+    assert _post(db_path, route, _question(as_of)).status_code == 422
 
 
-# ------------------------------------------------- filings known only to a calendar date
+def test_an_impossible_search_cutoff_is_not_a_server_error(db_path) -> None:
+    response = _post(db_path, "/api/knowledge/search",
+                     {"query": "net sales", "cutoff": "2023-02-30"})
+    assert response.status_code == 422, response.text
+
+
+def test_mcp_filing_list_honours_as_of_without_a_query(db_path) -> None:
+    def listed(as_of: str) -> int:
+        return search_filings(ToolContext(db_path=db_path),
+                              {"issuer_id": ISSUER, "as_of": as_of})["count"]
+    assert [listed("2023-02-10T12:14:59Z"), listed(AVAILABLE_AT)] == [0, 1]
+
+
+def test_python_callers_may_pass_an_offset_cutoff(db_path) -> None:
+    """The engine compares instants itself; it does not rely on each surface to normalise."""
+    database = Database(db_path, create=False)
+    try:
+        resolver = ConceptResolver(KnowledgeEngine(database))
+        early, exact = "2023-02-10T21:14:59+09:00", "2023-02-10T21:15:00+09:00"
+        assert resolver.resolve(ISSUER, "revenue", "2022", early).status == "not_found"
+        binding = bind(resolver.resolve(ISSUER, "revenue", "2022", exact), ISSUER, "revenue")
+        assert resolver.answers.lookup_bound(binding, exact)["outcome"] == "answered"
+        assert resolver.answers.lookup_bound(binding, early)["outcome"] == "abstained"
+        # A binding cannot vouch for its own availability against the stored filing.
+        backdated = replace(binding, availability_time="2020-01-01T00:00:00Z")
+        assert resolver.answers.lookup_bound(backdated, early)["outcome"] == "abstained"
+    finally:
+        database.close()
+
+
 def test_a_date_only_filing_is_not_usable_during_its_own_day(date_only_path) -> None:
     response = _post(date_only_path, "/api/answers/resolve", _question("2023-02-10T23:59:58Z"))
     assert response.status_code == 422, response.text

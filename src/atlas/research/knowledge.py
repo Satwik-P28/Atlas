@@ -614,17 +614,23 @@ class KnowledgeEngine:
             "resolve_original": row["primary_document_url"],
         }
 
-    def list_documents(self, *, issuer_id: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
+    def list_documents(self, *, issuer_id: str | None = None, limit: int = 100,
+                       cutoff: str | None = None,
+                       policy: str = "public_available") -> list[dict[str, Any]]:
         clauses, params = ["status = 'indexed'"], []
         if issuer_id:
             clauses.append("issuer_id = ?")
             params.append(issuer_id)
+        if cutoff:
+            column = _AVAILABLE_AT if policy == "public_available" else "d.ingested_at"
+            clauses.append(f"{column} <= ?")
+            params.append(iso(cutoff))
         params.append(max(1, min(int(limit), 500)))
         rows = self.db.query(
             "SELECT document_id, issuer_id, accession, form_type, is_amendment, amends_accession, "
             "filed_date, acceptance_time, availability_time, availability_precision, period_of_report, "
             "unit_count, table_count, sha256, rights, primary_document_url "
-            f"FROM knowledge_document WHERE {' AND '.join(clauses)} "
+            f"FROM knowledge_document d WHERE {' AND '.join(clauses)} "
             "ORDER BY availability_time DESC, accession LIMIT ?", params,
         )
         return [dict(row) for row in rows]
