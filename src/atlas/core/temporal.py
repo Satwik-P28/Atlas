@@ -32,6 +32,7 @@ from .errors import TemporalError, ValidationError
 
 UTC = timezone.utc
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_BARE_DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}|\d{8}", re.ASCII)
 _DT_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$")
 
 
@@ -146,14 +147,12 @@ def conservative_instant(value: str | date | datetime) -> str:
     public before anyone can prove it.
     """
     text = value.isoformat() if isinstance(value, date) else str(value).strip()
-    # Parse as a timestamp first: ``date.fromisoformat`` ignores the tail of "20230210T0" and
-    # would turn a truncated timestamp into a whole day.
     instant = parse_iso(text)
-    try:
-        day = date.fromisoformat(text)
-    except ValueError:
+    # Decide "bare date" from the whole string. ``date.fromisoformat`` ignores a tail, so it reads
+    # "20230210T0" and "2023W06510" as whole days and would widen a timestamp to one.
+    if not _BARE_DATE_RE.fullmatch(text):
         return iso(instant)
-    return iso(datetime.combine(day, time(23, 59, 59), tzinfo=UTC))
+    return iso(datetime.combine(instant.date(), time(23, 59, 59), tzinfo=UTC))
 
 
 @dataclass(frozen=True, slots=True)

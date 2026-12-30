@@ -18,6 +18,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from atlas.core.errors import TemporalError  # noqa: E402
 from atlas.core.temporal import iso, utcnow  # noqa: E402
 from atlas.mcp.tools import ToolContext, resolve_financial_question, search_filings  # noqa: E402
+from atlas.research.certificate_verify import build_source_manifest  # noqa: E402
 from atlas.research.comparison import CompanyComparisonService  # noqa: E402
 from atlas.research.filing_evidence import cutoff_instant  # noqa: E402
 from atlas.research.financial_concepts import ConceptResolver, bind  # noqa: E402
@@ -95,6 +96,9 @@ def _post(path, route: str, body: dict):
     ("2023-02-10T20:59:00Z", "2023-02-10T20:59:00Z"),
     ("2023-02-10T20:59:00-05:00", "2023-02-11T01:59:00Z"),
     ("2023-02-10T20:59:59.900Z", "2023-02-10T20:59:59Z"),
+    ("20230210", "2023-02-10T23:59:59Z"),
+    # ``date`` and ``datetime`` read this differently: ISO week 6, day 5 or Monday 10:00.
+    ("2023W06510", "2023-02-06T10:00:00Z"),
     (None, None),
     ("", None),
 ])
@@ -200,6 +204,8 @@ def test_python_callers_may_pass_an_offset_cutoff(db_path) -> None:
         # A binding cannot vouch for its own availability against the stored filing.
         backdated = replace(binding, availability_time="2020-01-01T00:00:00Z")
         assert resolver.answers.lookup_bound(backdated, early)["outcome"] == "abstained"
+        cells = build_source_manifest(database, [backdated])
+        assert AVAILABLE_AT in str(cells) and "2020-01-01" not in str(cells)
     finally:
         database.close()
 
@@ -232,6 +238,17 @@ def test_search_does_not_use_a_date_only_filing_during_its_day(date_only_path, c
         database.close()
     assert bool(result["count"]) is found
     assert bool(result["excluded"]["later_than_cutoff"]) is not found
+
+
+def test_a_legacy_date_only_row_still_matches_its_source_manifest(date_only_path) -> None:
+    database = Database(date_only_path, create=False)
+    try:
+        database.execute("UPDATE knowledge_document SET availability_time='2023-02-10'")
+        resolver = ConceptResolver(KnowledgeEngine(database))
+        binding = bind(resolver.resolve(ISSUER, "revenue", "2022", "2023-02-11"), ISSUER, "revenue")
+        assert binding.availability_time in str(build_source_manifest(database, [binding]))
+    finally:
+        database.close()
 
 
 def test_a_legacy_date_only_row_is_not_usable_during_its_own_day(date_only_path) -> None:
