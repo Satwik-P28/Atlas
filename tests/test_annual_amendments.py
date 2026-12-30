@@ -117,3 +117,58 @@ def test_exact_amendment_cutoff_and_direct_operations(tmp_path):
             assert all(item["entity_scope"] == "consolidated" for item in evidence)
     finally:
         db.close()
+
+
+def test_bounded_evidence_keeps_an_amendment_even_if_it_repeats_one_candidate(tmp_path):
+    from dataclasses import replace
+
+    path = tmp_path / "amend.db"
+    question = annual_pair(path)
+    db = Database(path, create=False)
+    try:
+        engine = ConceptResolver(KnowledgeEngine(db)).answers
+        cells = engine.cells(question["issuer_id"], "2026-04-01")
+        original, amendment = sorted(cells, key=lambda c: c.accession)
+        repeated = replace(original, value=amendment.value, raw=amendment.raw)
+        candidates = engine._disagreement_evidence([original, repeated, amendment])
+        assert {item["accession"] for item in candidates} == {original.accession, amendment.accession}
+        assert len({item["value"] for item in candidates}) == 2
+    finally:
+        db.close()
+
+
+def test_three_vintages_keep_all_disagreeing_accessions_in_any_order(tmp_path):
+    from dataclasses import replace
+    from itertools import permutations
+
+    path = tmp_path / "amend.db"
+    question = annual_pair(path)
+    db = Database(path, create=False)
+    try:
+        engine = ConceptResolver(KnowledgeEngine(db)).answers
+        cells = engine.cells(question["issuer_id"], "2026-04-01")
+        third = replace(cells[0], document_id="comparative", accession="0000000042-26-000003",
+                        value="490", raw="490")
+        for order in permutations([*cells, third]):
+            candidates = engine._disagreement_evidence(list(order))
+            assert {item["accession"] for item in candidates} == {cell.accession for cell in order}
+    finally:
+        db.close()
+
+
+def test_conflict_reports_both_disputed_operands(tmp_path):
+    from dataclasses import replace
+
+    path = tmp_path / "amend.db"
+    question = annual_pair(path)
+    db = Database(path, create=False)
+    try:
+        engine = ConceptResolver(KnowledgeEngine(db)).answers
+        sales = engine.cells(question["issuer_id"], "2026-04-01")
+        income = [replace(c, row_label="Net income", raw=v, value=v)
+                  for c, v in zip(sales, ("100", "90"))]
+        refused, _, _ = engine._require_selection(sales, income, "2025", "2025", allow_same_period=True)
+        evidence = refused["context"]["candidates"]
+        assert {item["row_label"] for item in evidence} == {"Net sales", "Net income"}
+    finally:
+        db.close()
