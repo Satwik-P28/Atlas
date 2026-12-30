@@ -762,3 +762,11 @@ def test_engine_and_verifier_both_refuse_mixed_scales(mixed_scale_fixture):
     for packet in packets:
         assert packet["outcome"] == "abstained", packet
         assert packet["reason"] == "unit_mismatch", packet
+
+
+def test_interim_header_cannot_confirm_annual_period():
+    from atlas.research.certificate_verify import period_assignment
+
+    status = period_assignment([{"column_label": "Six months ended June 30, 2022",
+                                 "period": "2022"}])
+    assert status["period_assignment"] == "unresolved"
