@@ -15,7 +15,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from .financial_answers import FinancialAnswerEngine
+from .financial_answers import FinancialAnswerEngine, reported_amount
 from .table_cells import Cell
 
 RESOLVER_VERSION = "10.1.0"
@@ -379,7 +379,7 @@ class ConceptResolver:
     def _document_meta(self, issuer_id: str) -> dict[str, dict[str, Any]]:
         rows = self.engine.db.query(
             "SELECT document_id, accession, filed_date, period_of_report, availability_time "
-            "FROM knowledge_document WHERE issuer_id = ? AND form_type = '10-K'", (issuer_id,))
+            "FROM knowledge_document WHERE issuer_id = ? AND form_type IN ('10-K', '10-K/A')", (issuer_id,))
         return {row["document_id"]: dict(row) for row in rows}
 
     def resolve(self, issuer_id: str, concept_key: str, period: str, cutoff: str,
@@ -569,8 +569,9 @@ class ConceptResolver:
         # the original statement. If another available filing reports a different value for the
         # same concept and period, the restatement status is unresolved, so Atlas refuses.
         conflicts = []
+        corroborating = []
         for cell in validated_cells:
-            if cell.document_id == chosen.document_id or cell.value == chosen.value:
+            if cell.document_id == chosen.document_id:
                 continue
             # Only the same statement in another vintage can contradict this fact. A revenue
             # row from a note or segment table is a different disclosure, not a restatement.
@@ -588,16 +589,14 @@ class ConceptResolver:
             other = meta.get(cell.document_id, {})
             # Any other vintage reporting a different value for the same concept and period is an
             # unresolved restatement signal, even when it reports the period as a comparative.
-            conflicts.append({"document_id": cell.document_id,
-                              "accession": cell.accession, "value": cell.value,
-                              "raw": cell.raw, "filed_date": other.get("filed_date"),
+            group = corroborating if reported_amount(cell) == reported_amount(chosen) else conflicts
+            group.append({**self._candidate(cell, score),
+                              "filed_date": other.get("filed_date"),
                               "period_of_report": other.get("period_of_report")})
-        if conflicts and all(item["value"] == chosen.value for item in conflicts):
-            conflicts = []
         if conflicts:
             return Resolution("vintage_conflict", concept_key, period,
                               reason="multiple_filings_disagree",
-                              candidates=conflicts + [self._candidate(chosen, best)],
+                              candidates=[self._candidate(chosen, best), *conflicts, *corroborating],
                               vintage={**vintage, "document_id": chosen.document_id})
         return Resolution("resolved", concept_key, period, cell=chosen, score=best,
                           vintage={"document_id": chosen.document_id,
@@ -611,6 +610,8 @@ class ConceptResolver:
     def _candidate(cell: Cell, score: float) -> dict[str, Any]:
         return {"row_label": cell.row_label, "period": cell.period, "value": cell.value,
                 "raw": cell.raw, "document_id": cell.document_id, "score": round(score, 3),
+                "accession": cell.accession, "scale": cell.scale, "currency": cell.currency,
+                "unit": cell.unit, "availability_time": cell.availability_time,
                 "cell_id": cell.cell_id, "table_id": cell.table_id,
                 "statement_title": cell.statement_title,
                 "statement_family": cell.statement_family,

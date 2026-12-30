@@ -105,6 +105,19 @@ class InputRef:
     cell: Cell
 
 
+def reported_amount(cell: Cell) -> tuple[str | None, int | None, str | None, str | None]:
+    """Equal printed digits alone cannot establish agreement between vintages."""
+    return cell.value, cell.scale, cell.currency, cell.unit
+
+
+def _disagreement(cells: list[Cell]) -> str | None:
+    if len({reported_amount(cell) for cell in cells}) <= 1:
+        return None
+    if len({cell.document_id for cell in cells}) > 1:
+        return "vintage_conflict"
+    return "metric_ambiguous"
+
+
 def _fingerprint(payload: dict[str, Any]) -> str:
     return hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()
 
@@ -312,7 +325,7 @@ class FinancialAnswerEngine:
     def cells(self, issuer_id: str, cutoff: str | None) -> list[Cell]:
         documents = self.db.query(
             "SELECT document_id, accession, availability_time, availability_precision, rights, "
-            "filed_date, sha256 FROM knowledge_document WHERE issuer_id = ? AND form_type = '10-K' "
+            "filed_date, sha256 FROM knowledge_document WHERE issuer_id = ? AND form_type IN ('10-K', '10-K/A') "
             "AND status = 'indexed'", (issuer_id,))
         cutoff = conservative_instant(cutoff) if cutoff else None
         out: list[Cell] = []
@@ -619,6 +632,13 @@ class FinancialAnswerEngine:
             values={"numerator": top.value, "revenue": bottom.value, "hundred": 100},
             raw_values=[top.raw, bottom.raw], limitations=[])
 
+    def _disagreement_evidence(self, cells: list[Cell]) -> list[dict[str, Any]]:
+        """Retain every distinct filing and amount, including any amended vintage."""
+        witnesses = {}
+        for cell in cells:
+            witnesses.setdefault((cell.document_id, cell.row_label, cell.period, reported_amount(cell)), cell)
+        return [{**self._input_payload(cell), "unit": cell.unit} for cell in witnesses.values()]
+
     # ---------------------------------------------------------------- operators
     def lookup(self, issuer_id: str, cutoff: str, *, metric: str, period: str) -> dict[str, Any]:
         cells = self.cells(issuer_id, cutoff)
@@ -632,9 +652,9 @@ class FinancialAnswerEngine:
                       else "statement_scope_unresolved")
             return self._evidence_refusal(reason, matches, expected_family=expected,
                                           metric=metric, period=period)
-        if len({cell.value for cell in valid}) > 1:
-            return self._refuse("metric_ambiguous", metric=metric,
-                                candidates=[cell.cell_id for cell in valid[:5]])
+        if conflict := _disagreement(valid):
+            return self._refuse(conflict, metric=metric,
+                                candidates=self._disagreement_evidence(valid))
         cell = valid[0]
         return self._run(
             operator="lookup", name="Reported value", formula="lookup(cell)",
@@ -735,9 +755,9 @@ class FinancialAnswerEngine:
                           else "statement_scope_unresolved")
                 return self._evidence_refusal(reason, matches, expected_family=expected,
                                               component=component, period=period)
-            if len({cell.value for cell in valid}) > 1:
-                return self._refuse("metric_ambiguous", component=component, period=period,
-                                    candidates=[cell.cell_id for cell in valid[:5]])
+            if conflict := _disagreement(valid):
+                return self._refuse(conflict, component=component, period=period,
+                                    candidates=self._disagreement_evidence(valid))
             chosen.append(valid[0])
         inputs = [{"name": f"c{index}", "type": _fec_type(cell), "required": True}
                   for index, cell in enumerate(chosen)]
@@ -769,8 +789,13 @@ class FinancialAnswerEngine:
                                          if not cells]), None, None
         left_valid, left_invalid = self._evidence_partition(left, left_expected)
         right_valid, right_invalid = self._evidence_partition(right, right_expected)
-        if len({cell.value for cell in left_valid}) > 1 or len({cell.value for cell in right_valid}) > 1:
-            return self._refuse("metric_ambiguous"), None, None
+        disputes = [(reason, cells) for cells in (left_valid, right_valid)
+                    if (reason := _disagreement(cells))]
+        if disputes:
+            reason = ("vintage_conflict" if any(r == "vintage_conflict" for r, _ in disputes)
+                      else "metric_ambiguous")
+            evidence = self._disagreement_evidence([c for _, cells in disputes for c in cells])
+            return self._refuse(reason, candidates=evidence), None, None
         invalid_on_empty: list[tuple[Cell, bool, str | None]] = []
         contested: list[Cell] = []
         if not left_valid:
