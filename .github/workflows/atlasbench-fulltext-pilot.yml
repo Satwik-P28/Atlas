@@ -1,0 +1,32 @@
+name: AtlasBench original filing text pilot
+on:
+  workflow_dispatch:
+  push:
+    branches: [research/atlasbench-bootstrap]
+    paths: ['.github/workflows/atlasbench-fulltext-pilot.yml']
+permissions:
+  contents: read
+concurrency:
+  group: atlasbench-fulltext-pilot
+  cancel-in-progress: false
+jobs:
+  retrieval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ATLAS_SEC_USER_AGENT: ${{ secrets.ATLAS_SEC_USER_AGENT || vars.ATLAS_SEC_USER_AGENT }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install lxml==6.0.2
+      - run: python -m unittest discover -s benchmarks/atlasbench -p 'test_*pilot.py'
+      - name: Retrieve original filing passages
+        run: python benchmarks/atlasbench/fulltext_pilot.py --out "$RUNNER_TEMP/fulltext-pilot.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atlasbench-fulltext-vintage-qualified-report
+          path: ${{ runner.temp }}/fulltext-pilot.json
+          if-no-files-found: error
+          retention-days: 30

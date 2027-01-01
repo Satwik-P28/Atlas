@@ -1,0 +1,49 @@
+{
+  "scope": "normalized original SEC filing text; public development; numeric-anchor passage hits, not answer accuracy",
+  "vintage_run": 47623395277,
+  "cdg_run": 47623709894,
+  "artifact_id": 15976467653,
+  "artifact_sha256": "06a216ecb1d893d3242a8b9a111c0d719b701df29ad0f232bd8d6fbbb185ea20",
+  "corpus_sha256": "a093f52ec0260233aae049be1f307cfc0749f5d76668ec3a1dfaca178f1261cb",
+  "qrels_sha256": "f6814e5abd4ee590d4905592236cfa7a797d7557ebd1dcfdcac128eeb998758f",
+  "documents": 36,
+  "issuers": 19,
+  "passages": 26882,
+  "queries": 645,
+  "hit_at_20": {
+    "global_body": 0.046511627906976744,
+    "global_metadata": 0.46511627906976744,
+    "oracle_accession_body": 0.5457364341085271
+  },
+  "storage": {
+    "shared_index_bytes": 60026880,
+    "shared_mapping_bytes": 1816250,
+    "raw": {
+      "bytes": 15772268,
+      "total": 77615398,
+      "batch_ms": 91.577538
+    },
+    "whole": {
+      "bytes": 4108826,
+      "total": 65951956,
+      "batch_ms": 3409.583298
+    },
+    "fixed": {
+      "bytes": 7062593,
+      "total": 68905723,
+      "batch_ms": 170.954707
+    },
+    "cdc": {
+      "bytes": 6444345,
+      "total": 68287475,
+      "batch_ms": 206.457346
+    }
+  },
+  "all_passages_exact": 26882,
+  "reads_per_arm": 20000,
+  "limitations": [
+    "Rankings and hashes identical across two workflow runs; no independent external replication.",
+    "Whole-document vs frame storage comparison uses the same CDG package.",
+    "Shared FTS index dominates total storage; raw lacks per-read verification."
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "status": "public_dev_archive_relative_not_filing_verified",
+  "source_zip_sha256": "6497acec44c582acd3694ca20e64b620d03f1da1c11e2d5232501eb883a827cf",
+  "facts": 93248,
+  "changed": {
+    "tasks": 4185,
+    "issuers": 405,
+    "task_sha256": "ab61e617c09c8cbdd3e08f3cdb1baf079e83d1923acfb5c199163a7a78d3e116",
+    "evaluated": 4185,
+    "unfiltered_answer_exact": 0.013859020310633213,
+    "unfiltered_joint_exact": 0,
+    "unfiltered_future_selected": 1,
+    "prefilter_joint_exact": 1,
+    "postfilter_joint_exact": 1
+  },
+  "unchanged": {
+    "tasks": 44445,
+    "issuers": 593,
+    "task_sha256": "8f0b63568f4d500cbc7e6b73c6146b1e8dfc1fd157b1bff30a8229d80650b6b9",
+    "evaluated": 200,
+    "evaluated_issuers": 139,
+    "unfiltered_answer_exact": 0.97,
+    "unfiltered_joint_exact": 0,
+    "unfiltered_future_selected": 1,
+    "prefilter_joint_exact": 1,
+    "postfilter_joint_exact": 1
+  },
+  "retrieval_budget": 10,
+  "paired_issuer_cluster_bootstrap": {
+    "replicates": 2000,
+    "seed": 20261206,
+    "changed_prefilter_minus_unfiltered_joint_exact_95": [
+      1,
+      1
+    ],
+    "unchanged_prefilter_minus_unfiltered_joint_exact_95": [
+      1,
+      1
+    ]
+  },
+  "limitations": [
+    "All records are rendered candidate facts rather than original SEC filings.",
+    "Selected adjacent observations require future observations by design; results are stress tests, not prevalence estimates.",
+    "Pre- and post-filtering tie at the tested budget; no prefilter superiority established.",
+    "BM25 IDF statistics use the full index, not a historically reconstructed index.",
+    "No independent filing-level verification."
+  ]
+}

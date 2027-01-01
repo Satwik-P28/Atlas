@@ -1,0 +1,23 @@
+{
+  "schema": "atlasbench.bulk_filing_audit_confirmation.v1",
+  "run_id": 47621753301,
+  "artifact_id": 15976410181,
+  "artifact_sha256": "a047c5231870ba5f79d74b9ad591528639b0d34db911beb7950453edcf0a2dcd",
+  "development": {
+    "seed": 2026120601,
+    "n": 60,
+    "match": 56,
+    "unresolved": 4,
+    "mismatch": 0
+  },
+  "disjoint_confirmation": {
+    "seed": 2026120602,
+    "n": 80,
+    "match": 73,
+    "unresolved": 7,
+    "mismatch": 0,
+    "coverage": 0.9125
+  },
+  "scope": "issuer-uniform sampling, one candidate per issuer, confirmation excludes first 60 issuers; not task-weighted or independently human reviewed",
+  "negative_result": "Historical namespace change did not improve original cohort coverage."
+}

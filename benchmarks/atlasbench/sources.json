@@ -1,0 +1,47 @@
+{
+  "status": "candidate_registry_not_downloaded",
+  "policy": "External benchmarks remain separate; no redistribution or commercial use until rights review. Pin upstream revisions and hash local files before evaluation. Original labels must not be derived from public benchmark test answers.",
+  "sources": [
+    {
+      "id": "sec-companyfacts",
+      "url": "https://www.sec.gov/Archives/edgar/daily-index/xbrl/companyfacts.zip",
+      "role": "primary_source",
+      "rights": "SEC public access and reuse; Atlas rights policy limits redistribution to derived figures and identifiers pending review"
+    },
+    {
+      "id": "FinQA-30K",
+      "url": "https://huggingface.co/datasets/kiritps/FinQA-30K",
+      "declared_license": "CC-BY-4.0",
+      "role": "external_only"
+    },
+    {
+      "id": "Multi-Doc-2025",
+      "url": "https://huggingface.co/datasets/Anonymous-Team-HC-RAG/Multi-doc-2025",
+      "declared_license": "CC-BY-4.0",
+      "role": "external_only"
+    },
+    {
+      "id": "FinAgent",
+      "url": "https://huggingface.co/datasets/finagent-benchmark/finagent-benchmark",
+      "declared_license": "MIT",
+      "role": "external_only"
+    },
+    {
+      "id": "FinanceBench",
+      "url": "https://huggingface.co/datasets/PatronusAI/financebench",
+      "declared_license": "CC-BY-NC-4.0",
+      "role": "noncommercial_external_only"
+    },
+    {
+      "id": "T2-RAGBench",
+      "url": "https://huggingface.co/datasets/botay/t2-ragbench",
+      "role": "blocked_pending_rights_review"
+    },
+    {
+      "id": "TemporalBench",
+      "url": "https://huggingface.co/datasets/Melady/TemporalBench",
+      "declared_license": "Apache-2.0",
+      "role": "external_only"
+    }
+  ]
+}

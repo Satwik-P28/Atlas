@@ -1,0 +1,27 @@
+name: AtlasBench fixture validation
+on:
+  pull_request:
+    paths:
+      - 'benchmarks/atlasbench/**'
+      - '.github/workflows/atlasbench-fixtures.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python -m pip install lxml
+      - run: node benchmarks/atlasbench/generate.mjs --check
+      - run: python -m unittest discover -s benchmarks/atlasbench -p 'test_*.py'
+      - name: Real SEC development smoke test
+        run: |
+          python benchmarks/atlasbench/snapshot_candidates.py --fixtures fixtures --output "$RUNNER_TEMP/atlasbench-real"
+          python -c 'import json,os; from pathlib import Path; m=json.loads((Path(os.environ["RUNNER_TEMP"])/"atlasbench-real/manifest.json").read_text()); assert m["issuers"]==4 and m["candidate_tasks"]>0; print(json.dumps(m,indent=2))' >> "$GITHUB_STEP_SUMMARY"
+      - run: python benchmarks/atlasbench/verify_real_dev.py
+      - run: python benchmarks/atlasbench/verify_expanded_dev.py
+      - run: python benchmarks/atlasbench/evaluate.py self-test
+      - name: Record source-driven baseline results
+        run: python benchmarks/atlasbench/structured_baseline.py | tee -a "$GITHUB_STEP_SUMMARY"

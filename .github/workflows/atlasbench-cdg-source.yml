@@ -1,0 +1,39 @@
+name: AtlasBench CDG source comparison
+on:
+  workflow_dispatch:
+  push:
+    branches: [research/atlasbench-bootstrap]
+    paths: ['.github/workflows/atlasbench-cdg-source.yml']
+permissions:
+  contents: read
+concurrency:
+  group: atlasbench-cdg-source
+  cancel-in-progress: false
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ATLAS_SEC_USER_AGENT: ${{ secrets.ATLAS_SEC_USER_AGENT || vars.ATLAS_SEC_USER_AGENT }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Satwik-P28/cdg-evidence-retrieval
+          ref: b402ef909731afef3e6f93c619592aba59e0e33b
+          path: _cdg_reference
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install lxml==6.0.2 zstandard==0.25.0
+      - run: python -m unittest discover -s benchmarks/atlasbench -p 'test_*pilot.py'
+      - run: python -m unittest discover -s benchmarks/atlasbench -p test_compact_index.py
+      - name: Measure lossless source storage and passage reconstruction
+        run: PYTHONPATH="$PWD/_cdg_reference" python benchmarks/atlasbench/fulltext_pilot.py --out "$RUNNER_TEMP/cdg-source-report.json" --compression-root "$RUNNER_TEMP/cdg-source-stores"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atlasbench-cdg-compact-index-report
+          path: ${{ runner.temp }}/cdg-source-report.json
+          if-no-files-found: error
+          retention-days: 30

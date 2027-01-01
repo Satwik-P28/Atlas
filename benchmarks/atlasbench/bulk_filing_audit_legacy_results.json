@@ -1,0 +1,56 @@
+{
+  "schema": "atlasbench.legacy_audit.v1",
+  "baseline": {
+    "run_id": 47612121460,
+    "match": 19,
+    "unresolved": 41
+  },
+  "updated": {
+    "run_id": 47618460837,
+    "artifact_id": 15974910371,
+    "artifact_sha256": "45bc6bc0a850c56afbff6cd1e2f49e63943cff2604b7ab141b5c0b550162d410",
+    "match": 56,
+    "unresolved": 4,
+    "mismatch": 0
+  },
+  "paired": {
+    "same_sample_ids": true,
+    "match_to_match": 19,
+    "unresolved_to_match": 37,
+    "unresolved_to_unresolved": 4,
+    "match_to_unresolved": 0
+  },
+  "source": {
+    "candidate_sha256": "7ceffe20b39636d4a32338108702a7dc7eb505ee3deafbdcb4721c57bd95cf74",
+    "tasks": 97433,
+    "issuers": 680,
+    "seed": 2026120601
+  },
+  "remaining": [
+    {
+      "cik": "0001504875",
+      "accession": "0001213900-12-000166",
+      "format": "standalone"
+    },
+    {
+      "cik": "0001099534",
+      "accession": "0001047469-11-001491",
+      "format": "standalone"
+    },
+    {
+      "cik": "0000844887",
+      "accession": "0001493152-24-012016",
+      "format": "inline"
+    },
+    {
+      "cik": "0001328003",
+      "accession": "0001144204-12-021993",
+      "format": "standalone"
+    }
+  ],
+  "limitations": [
+    "Audit sample reused during parser development; confirmation requires disjoint issuers.",
+    "Verification coverage not task-weighted label accuracy or human audit.",
+    "Unresolved cases count against coverage; no population-wide zero-error claim."
+  ]
+}
